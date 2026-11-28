@@ -90,7 +90,6 @@ function AboutSettings() {
         <a href="https://github.com/runnova/indigo/pulls">contribute</a> too!
         issues go <a href="https://github.com/runnova/indigo/issues">here</a>.
       </p>
-      <p>Proudly ships less bugs than official client! ❤️</p>
       <div class="theme-actions">
         <button
           class="hl"
@@ -106,16 +105,6 @@ function AboutSettings() {
           }}
         >
           View Source
-        </button>
-        <button
-          onclick={() => {
-            window.open(
-              "https://darkdotblog.blogspot.com/2026/09/how-can-i-help-make-indigo-better.html",
-              "_blank",
-            );
-          }}
-        >
-          Make indigo better
         </button>
         <button
           onclick={clearCacheAndReload}

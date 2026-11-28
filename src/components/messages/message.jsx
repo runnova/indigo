@@ -304,7 +304,6 @@ export function Message(props) {
     if (meUsername && props.pings?.users?.includes(meUsername)) return true;
     if (meId && props.pings?.users?.includes(meId)) return true;
 
-    // Check if user has any mentioned roles in props.pings?.roles
     if (props.pings?.roles?.length && meUser?.roles?.length) {
       const roles = tempState?.conn?.roles?.() ?? {};
       const hasRolePing = props.pings.roles.some((pingRole) =>
@@ -328,8 +327,6 @@ export function Message(props) {
     ) {
       return true;
     }
-
-    // Check for <@{user_id}> where user_id could be meId or meUsername
     if (
       (meId && new RegExp(`<@${escapeRegex(meId)}>`).test(content)) ||
       (meUsername && new RegExp(`<@${escapeRegex(meUsername)}>`).test(content))
@@ -337,7 +334,6 @@ export function Message(props) {
       return true;
     }
 
-    // Check for role pings in markdown content: <@&{role_id}>
     if (meUser?.roles?.length) {
       const roles = tempState?.conn?.roles?.() ?? {};
       for (const myRole of meUser.roles) {

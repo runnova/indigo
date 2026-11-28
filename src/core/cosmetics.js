@@ -81,7 +81,6 @@ export async function fetchUserCosmetics(username) {
     const data = await res.json();
     if (!data || typeof data !== "object") return;
 
-    // data may have active_cosmetics directly or nested
     const activeCosmetics =
       data.active_cosmetics ||
       data[username]?.active_cosmetics ||
@@ -155,7 +154,6 @@ export async function fetchCosmeticsForUsers(usernames) {
     let membersList = tempState?.conn?.members?.() ?? [];
     let updated = false;
 
-    // Check if any returned user is not currently in membersList
     for (const [key, val] of Object.entries(data)) {
       if (!val) continue;
       const uname = val.username || key;

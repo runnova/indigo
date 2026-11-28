@@ -678,7 +678,6 @@ export function VirtualMessageList(props) {
         rebuildSectionsFromMessages(true);
         untrack(() => recomputeUnreadDivider(props.channel));
 
-        // Fetch cosmetics for users in chat and first 15 in member list
         const chatUsernames = messages()
           .map((m) => m?.user)
           .filter(Boolean);

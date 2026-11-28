@@ -8,41 +8,44 @@ export function GeneralSettings() {
         <div class="settings_section_label">Profile Overlays</div>
         <SettingCheckbox setting="profileOverlays" />
       </div>
-      <div class="settings_item x">
+      {/* <div class="settings_item x">
         <div class="settings_section_label y">
           <span>
             Auto reply on ping</span>
           <small>Automatically open reply box when mentioned.</small>
         </div>
         <SettingCheckbox setting="autoReplyOnPing" />
-      </div>
+      </div>*/}
       <div class="settings_item x">
         <div class="settings_section_label y">
-          <span>
-            Send typing</span>
+          <span>Send typing</span>
           <small>Turn this off and nobody knows you are typing.</small>
         </div>
         <SettingCheckbox setting="sendTypingStatus" />
       </div>
       <div class="settings_item x">
         <div class="settings_section_label y">
-          <span>
-            Strictly follow the user theme in popouts</span>
+          <span>Strictly follow the user theme in popouts</span>
           <small>Use user theme from their Rotur profile.</small>
         </div>
         <SettingCheckbox setting="customProfileThemes" />
       </div>
       <div class="settings_item x">
-        <div class="settings_section_label">Show send button</div>
+
+        <div class="settings_section_label y">
+          <span>Show a send button</span>
+          <small>Shows a button you can click to send messages.</small>
+        </div>
         <SettingCheckbox setting="showSendButton" />
       </div>
       <div class="settings_item x">
-        <div class="settings_section_label">
-          Use twemoji instead of system emojis
+        <div class="settings_section_label y">
+          <span>Twemoji</span>
+          <small>Use twemoji instead of system emojis.</small>
         </div>
         <SettingCheckbox setting="twemoji" />
       </div>
-
+{/*
       <div class="settings_item x">
         <div class="settings_section_label">Messages from blocked users</div>
         <SettingSelect setting="blockedMessages" disabled>
@@ -50,48 +53,52 @@ export function GeneralSettings() {
           <option value="show">Always Show</option>
           <option value="hide">Always Hide</option>
         </SettingSelect>
-      </div>
+      </div>*/}
       <div class="settings_item x">
-        <div class="settings_section_label">
-          Show unread counts in channel list
+        <div class="settings_section_label y">
+          <span>Show unread counts in channel list</span>
+          <small>Show the unread message count instead of a dot.</small>
         </div>
         <SettingCheckbox setting="showUnreadAmounts" />
       </div>
+
+
+      <h2 class="settings_title">Animations</h2>
       <div class="settings_item x">
         <div class="settings_section_label y">
-          <span>
-            Animate the message actions bar</span>
+          <span>Animate the message actions bar</span>
           <small>Smooth the action bar moving on message hover.</small>
         </div>
         <SettingCheckbox setting="smoothMessageActions" />
       </div>
       <div class="settings_item x">
-        <div class="settings_section_label">
-          Disable animations
+        <div class="settings_section_label y">
+          <span>Disable animations</span>
+          <small>Turn off all transitions and animations.</small>
         </div>
         <SettingCheckbox setting="reducedMotion" />
       </div>
-
 
       <h2 class="settings_title">Chat</h2>
 
       <div class="settings_item x">
         <div class="settings_section_label y">
-          <span>
-            Parse markdown in messages</span>
-          <small>Removes markdown rendering (emojis and inline attatchments too)</small>
+          <span>Parse markdown in messages</span>
+          <small>
+            Control all markdown rendering (emojis and inline attatchments too)
+          </small>
         </div>
         <SettingCheckbox setting="parseMarkdown" />
       </div>
       <div class="settings_item x">
         <div class="settings_section_label y">
-          <span>
-            Message logger</span>
-          <small>Display deleted messages in red instead of removing them.</small>
+          <span>Message logger</span>
+          <small>
+            Display deleted messages in red instead of removing them.
+          </small>
         </div>
         <SettingCheckbox setting="messageLogger" />
       </div>
-
 
       <h2 class="settings_title">Performance</h2>
 
@@ -123,7 +130,6 @@ export function GeneralSettings() {
           <option value="username">Username</option>
         </SettingSelect>
       </div>
-
     </>
   );
 }
