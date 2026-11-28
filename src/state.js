@@ -167,7 +167,8 @@ export var tempState = {};
 tempState.preAckUnreadCounts = {};
 
 createEffect(() => {
-  tempState.serverEmojis = { ...serverEmojis };
+  if (serverEmojis)
+    tempState.serverEmojis = { ...serverEmojis };
 });
 
 window.tempState = tempState;

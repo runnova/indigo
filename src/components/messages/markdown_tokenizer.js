@@ -17,11 +17,13 @@ const SHORTCODE_EMOJI_MAP = emojis.reduce((acc, entry) => {
 const NATIVE_EMOJI_REGEX =
   /^(?:\p{Extended_Pictographic}(?:\uFE0F)?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F)?)*)/u;
 
-const CUSTOM_EMOJI_REGEX = /^<emoji:([a-zA-Z0-9.:-]+)\/([a-zA-Z0-9_-]+)>/;
-const ORIGINCHATS_EMOJI_REGEX = /^originChats:<emoji>\/\/([a-zA-Z0-9.:-]+)\/([a-zA-Z0-9_-]+)/;
-const STICKER_REGEX = /^<sticker:([a-zA-Z0-9.:-]+)\/([a-zA-Z0-9_-]+)>/;
-const USER_MENTION_REGEX = /^<@([a-zA-Z0-9-]+)>/;
-const ROLE_MENTION_REGEX = /^<@&([a-zA-Z0-9-]+)>/;
+const CUSTOM_EMOJI_REGEX = /^<emoji:([a-zA-Z0-9.:-]+)\/([a-zA-Z0-9_.-]+)>/;
+const ORIGINCHATS_EMOJI_REGEX = /^originChats:<emoji>\/\/([a-zA-Z0-9.:-]+)\/([a-zA-Z0-9_.-]+)/;
+const STICKER_REGEX = /^<sticker:([a-zA-Z0-9.:-]+)\/([a-zA-Z0-9_.-]+)>/;
+const USER_MENTION_REGEX = /^<@([a-zA-Z0-9_.-]+)>/;
+const ROLE_MENTION_REGEX = /^<@&([a-zA-Z0-9_.-]+)>/;
+const ORIGINCHATS_CHANNEL_LINK_REGEX = /^https:\/\/originchats\.com\/app\/([a-zA-Z0-9_.:-]+)\/([a-zA-Z0-9_.-]+)/;
+const ORIGINCHATS_MESSAGE_LINK_REGEX = /^https:\/\/originchats\.com\/message\/([a-zA-Z0-9_.:-]+)\/([a-zA-Z0-9_.-]+)\/([a-zA-Z0-9_.-]+)/;
 
 function parseInlineContent(text, start = 0, endMarker = null) {
   const tokens = [];
@@ -116,6 +118,13 @@ function parseInlineContent(text, start = 0, endMarker = null) {
     if (mentionMatch) {
       tokens.push(mentionMatch.token);
       i = mentionMatch.end;
+      continue;
+    }
+
+    const customLinkMatch = tryParseChannelOrMessageLink(text, i);
+    if (customLinkMatch) {
+      tokens.push(customLinkMatch.token);
+      i = customLinkMatch.end;
       continue;
     }
 
@@ -305,6 +314,38 @@ function tryParseMaskedLink(text, i) {
     token: { type: 'link', label: labelTokens, url },
     end: k
   };
+}
+
+function tryParseChannelOrMessageLink(text, i) {
+  const slice = text.slice(i);
+  const msgMatch = slice.match(ORIGINCHATS_MESSAGE_LINK_REGEX);
+  if (msgMatch) {
+    return {
+      token: {
+        type: 'messageLink',
+        server: msgMatch[1],
+        channel: msgMatch[2],
+        messageId: msgMatch[3],
+        url: msgMatch[0]
+      },
+      end: i + msgMatch[0].length
+    };
+  }
+
+  const chMatch = slice.match(ORIGINCHATS_CHANNEL_LINK_REGEX);
+  if (chMatch) {
+    return {
+      token: {
+        type: 'channelLink',
+        server: chMatch[1],
+        channel: chMatch[2],
+        url: chMatch[0]
+      },
+      end: i + chMatch[0].length
+    };
+  }
+
+  return null;
 }
 
 function tryParseUrl(text, i) {

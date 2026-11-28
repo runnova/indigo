@@ -1,6 +1,11 @@
 import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { Show } from "solid-js";
 import { tempState, state } from "../../App";
+import {
+  hasUserCosmetics,
+  getUserTypingText,
+  fetchUserCosmetics,
+} from "../../core/cosmetics";
 
 export default function Typing() {
   const [typingUsers, setTypingUsers] = createSignal([]);
@@ -19,6 +24,10 @@ export default function Typing() {
 
     if (event.cmd === "typing") {
       const { user, duration = 3000 } = event;
+
+      if (user && !hasUserCosmetics(user)) {
+        fetchUserCosmetics(user);
+      }
 
       setTypingUsers(users =>
         users.includes(user) ? users : [...users, user]
@@ -48,6 +57,10 @@ export default function Typing() {
     if (users.length === 0) return "";
 
     if (users.length === 1) {
+      const customTypingText = getUserTypingText(users[0]);
+      if (customTypingText) {
+        return `${users[0]} ${customTypingText}`;
+      }
       return `${users[0]} is typing`;
     }
 

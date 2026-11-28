@@ -58,8 +58,10 @@ export function GeneralSettings() {
         <SettingCheckbox setting="showUnreadAmounts" />
       </div>
       <div class="settings_item x">
-        <div class="settings_section_label">
-          Animate the message actions bar
+        <div class="settings_section_label y">
+          <span>
+            Animate the message actions bar</span>
+          <small>Smooth the action bar moving on message hover.</small>
         </div>
         <SettingCheckbox setting="smoothMessageActions" />
       </div>

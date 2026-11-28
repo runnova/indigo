@@ -125,9 +125,9 @@ function recordTalker(key, message) {
 function getRecentTalkers(key) {
   const now = nowTick();
 
-  return (recentTalkers()[key] ?? []).filter(
-    (t) => now - t.ts < RECENT_WINDOW_MS,
-  );
+  return (recentTalkers()[key] ?? [])
+    .filter((t) => now - t.ts < RECENT_WINDOW_MS)
+    .sort((a, b) => a.ts - b.ts);
 }
 
 export default function ChannelList(props) {

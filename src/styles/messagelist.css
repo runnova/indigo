@@ -225,6 +225,7 @@
     overscroll-behavior: contain;
     position: relative;
     touch-action: pan-y;
+    padding-bottom: 2em;
 }
 
 .vml-scroll.is-swiping {

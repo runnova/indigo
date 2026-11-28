@@ -7,6 +7,8 @@ import hljs from "highlight.js";
 import "highlight.js/styles/atom-one-dark.css";
 import { state, tempState } from "../../App";
 import { parseMarkdown as tokenizeMarkdown } from "./markdown_tokenizer.js";
+import { switchToChannel, openMessageLink } from "../../state.js";
+import { HiOutlineHashtag } from "solid-icons/hi";
 
 const markdownCache = new Map();
 
@@ -37,11 +39,18 @@ function resolveUsername(id) {
 
 function resolveMention(id) {
   const members = tempState?.conn?.members?.() ?? [];
-  const member = members.find((m) => m.id === id);
+  const member = members.find((m) => m.id === id || m.username === id);
 
   if (!member) {
+    const me = tempState?.conn?.me?.();
+    if (me?.id === id || me?.username === id) {
+      return {
+        username: me.username,
+        displayName: me.nickname || me.username || id
+      };
+    }
     return {
-      username: null,
+      username: id,
       displayName: id
     };
   }
@@ -435,7 +444,7 @@ function renderToken(token, depth = 0) {
     case "mention": {
       const member = resolveMention(token.id);
       const me = tempState?.conn?.me?.();
-      const isMe = me?.id === token.id;
+      const isMe = me?.id === token.id || me?.username === token.id;
 
       const name = member.displayName;
       const username = member.username || name;
@@ -463,8 +472,9 @@ function renderToken(token, depth = 0) {
     }
 
     case "roleMention": {
-      const entry = Object.entries(tempState.conn?.roles?.() ?? {}).find(
-        ([, role]) => role.id === token.id,
+      const roles = tempState.conn?.roles?.() ?? {};
+      const entry = Object.entries(roles).find(
+        ([name, role]) => role.id === token.id || name === token.id,
       );
 
       if (entry) {
@@ -475,11 +485,61 @@ function renderToken(token, depth = 0) {
             class="mention role_mention"
             style={role.color ? { color: role.color } : undefined}
           >
-            @{name}
+            @{role.name || name}
           </span>
         );
       }
       return `@${token.id}`;
+    }
+
+    case "channelLink": {
+      const channelDisplay = () => {
+        const channels = tempState.conn?.channels?.() ?? [];
+        const found = channels.find((c) => c.name === token.channel);
+        return found?.display_name || token.channel;
+      };
+
+      return (
+        <a
+          key={key}
+          href={token.url}
+          class="mention channel_mention"
+          onClick={(e) => {
+            e.preventDefault();
+            switchToChannel(token.server, token.channel);
+          }}
+        >
+          <HiOutlineHashtag style={{ "margin-right": "2px" }} />
+          {channelDisplay()}
+        </a>
+      );
+    }
+
+    case "messageLink": {
+      const channelDisplay = () => {
+        const channels = tempState.conn?.channels?.() ?? [];
+        const found = channels.find((c) => c.name === token.channel);
+        return found?.display_name || token.channel;
+      };
+
+      return (
+        <a
+          key={key}
+          href={token.url}
+          class="mention message_mention"
+          onClick={(e) => {
+            e.preventDefault();
+            openMessageLink({
+              host: token.server,
+              channel: token.channel,
+              id: token.messageId,
+            });
+          }}
+        >
+          <HiOutlineHashtag style={{ "margin-right": "2px" }} />
+          {channelDisplay()} (message)
+        </a>
+      );
     }
 
     case "heading":
@@ -564,7 +624,7 @@ function renderTokens(tokens) {
   return parts;
 }
 
-const BIG_EMOJI_CUSTOM_REGEX = /^(?:<emoji:([a-zA-Z0-9.:-]+)\/([a-zA-Z0-9_-]+)>|originChats:<emoji>\/\/([a-zA-Z0-9.-]+)\/([a-zA-Z0-9_-]+))$/;
+const BIG_EMOJI_CUSTOM_REGEX = /^(?:<emoji:([a-zA-Z0-9.:-]+)\/([a-zA-Z0-9_.-]+)>|originChats:<emoji>\/\/([a-zA-Z0-9.-]+)\/([a-zA-Z0-9_.-]+))$/;
 
 function isBigEmojiMessage(input) {
   if (!input?.trim()) return false;
@@ -597,16 +657,11 @@ export function parseMarkdown(input) {
           return (
             <img
               key={getKey()}
-              class="inline_emoji big_emoji twemoji"
-              src={twemojiUrl(token)}
-              alt={token}
-              draggable={false}
-              loading="lazy"
-              onError={(e) => {
-                e.currentTarget.replaceWith(document.createTextNode(token));
-              }}
-              data-tooltip="System Emoji: This is a default emoji"
-              data-tooltip-icon={twemojiUrl(token)}
+              class="inline_emoji big_emoji"
+              src={src}
+              alt=""
+              data-tooltip={`${emojiOwnerLabel(host)} Emoji: Emoji from ${host}`}
+              data-tooltip-icon={src}
             />
           );
         }

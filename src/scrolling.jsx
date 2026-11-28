@@ -20,6 +20,7 @@ import { createChannelMessages } from "./core/useChannelMessages.jsx";
 import { tempState, state, setState, setEmojiPicker, unreads } from "./App.jsx";
 import { verifyMessage } from "./core/useMessageSigning.js";
 import { createUnreadTracking } from "./core/UseUnreadTracking.jsx";
+import { fetchCosmeticsForUsers } from "./core/cosmetics.js";
 
 import {
   pendingMessages,
@@ -118,12 +119,15 @@ export function VirtualMessageList(props) {
 
   const unreadTracking = createUnreadTracking();
 
+  let innerEl;
+
   function attachResizeObserver(el) {
     resizeObserver?.disconnect();
     resizeObserver = new ResizeObserver(() => {
       if (scrollLocked()) scrollToBottom(false);
     });
-    resizeObserver.observe(el);
+    if (el) resizeObserver.observe(el);
+    if (innerEl) resizeObserver.observe(innerEl);
   }
 
   createEffect(() => {
@@ -336,20 +340,19 @@ export function VirtualMessageList(props) {
   function stickToBottomThroughMediaLoad() {
     if (!scrollEl) return;
     const media = scrollEl.querySelectorAll("img, video");
-    let pending = 0;
     let scrollTimeout;
 
     media.forEach((el) => {
       const notReady = el.tagName === "IMG" ? !el.complete : el.readyState < 1;
       if (!notReady) return;
-      pending++;
 
       const onLoad = () => {
-        pending--;
-
+        if (scrollLocked()) {
+          scrollToBottom(false);
+        }
         clearTimeout(scrollTimeout);
         scrollTimeout = setTimeout(() => {
-          if (scrollLocked() && pending === 0) {
+          if (scrollLocked()) {
             scrollToBottom(false);
           }
         }, 50);
@@ -674,9 +677,24 @@ export function VirtualMessageList(props) {
         setShowNewIndicator(false);
         rebuildSectionsFromMessages(true);
         untrack(() => recomputeUnreadDivider(props.channel));
+
+        // Fetch cosmetics for users in chat and first 15 in member list
+        const chatUsernames = messages()
+          .map((m) => m?.user)
+          .filter(Boolean);
+        const memberUsernames = (tempState?.conn?.members?.() ?? [])
+          .slice(0, 15)
+          .map((m) => m?.username)
+          .filter(Boolean);
+        const combinedUsernames = Array.from(new Set([...chatUsernames, ...memberUsernames]));
+        if (combinedUsernames.length > 0) {
+          fetchCosmeticsForUsers(combinedUsernames);
+        }
+
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
             scrollToBottom(false);
+            stickToBottomThroughMediaLoad();
           });
         });
         return;
@@ -834,7 +852,13 @@ export function VirtualMessageList(props) {
           <Show when={!hasOlderMessages() && messages().length}>
             <div class="vml-beginning">You've reached the beginning.</div>
           </Show>
-          <div class="vml-inner">
+          <div
+            ref={(el) => {
+              innerEl = el;
+              if (resizeObserver && el) resizeObserver.observe(el);
+            }}
+            class="vml-inner"
+          >
             <Show when={messages().length === 0 && !loadingInitial()}>
               <div class="vml-empty">There's nothing here. Send a message?</div>
             </Show>

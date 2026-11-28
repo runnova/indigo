@@ -2092,12 +2092,13 @@ img.big_emoji {
     height: 1.2em;
     white-space: nowrap;
     color: var(--fg-dim);
-    margin: 0.5em 0.8em;
-    margin-top: 0;
+    padding: 0.5em 0.8em;
+    background: linear-gradient(0deg, var(--bg-one) 0%, transparent);
     align-items: center;
-    position: relative;
+    position: absolute;
     width: 100%;
     font-size: small;
+    top: -26px;
 }
 
 .loader {

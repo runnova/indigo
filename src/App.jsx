@@ -428,9 +428,9 @@ function App() {
   });
   const [fadeOut, setFadeOut] = createSignal(false);
   createEffect(async () => {
-    if (loaded.done) {
+    if (loaded.done && state.current.channel) {
       setFadeOut(true);
-      if (tempState.conn.me())
+      if (tempState.conn?.me())
         tempState.conn.me().friends = (
           await tempState?.rotur.friends.list()
         )?.friends;

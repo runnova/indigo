@@ -296,18 +296,63 @@ export function Message(props) {
   );
 
   const isMentioned = createMemo(() => {
-    const me = tempState?.conn?.me?.()?.username;
-    if (!me) return false;
+    const meUser = tempState?.conn?.me?.();
+    const meUsername = meUser?.username;
+    const meId = meUser?.id;
+    if (!meUsername && !meId) return false;
 
-    if (props.pings?.users?.includes(me)) return true;
+    if (meUsername && props.pings?.users?.includes(meUsername)) return true;
+    if (meId && props.pings?.users?.includes(meId)) return true;
+
+    // Check if user has any mentioned roles in props.pings?.roles
+    if (props.pings?.roles?.length && meUser?.roles?.length) {
+      const roles = tempState?.conn?.roles?.() ?? {};
+      const hasRolePing = props.pings.roles.some((pingRole) =>
+        meUser.roles.some((myRole) => {
+          const roleObj = roles[myRole];
+          return myRole === pingRole || roleObj?.id === pingRole;
+        }),
+      );
+      if (hasRolePing) return true;
+    }
 
     const content = props.content;
     if (typeof content !== "string") return false;
 
-    return new RegExp(
-      `(^|\\s)@${escapeRegex(me)}(?=[^a-zA-Z0-9_]|$)`,
-      "i",
-    ).test(content);
+    if (
+      meUsername &&
+      new RegExp(
+        `(^|\\s)@${escapeRegex(meUsername)}(?=[^a-zA-Z0-9_]|$)`,
+        "i",
+      ).test(content)
+    ) {
+      return true;
+    }
+
+    // Check for <@{user_id}> where user_id could be meId or meUsername
+    if (
+      (meId && new RegExp(`<@${escapeRegex(meId)}>`).test(content)) ||
+      (meUsername && new RegExp(`<@${escapeRegex(meUsername)}>`).test(content))
+    ) {
+      return true;
+    }
+
+    // Check for role pings in markdown content: <@&{role_id}>
+    if (meUser?.roles?.length) {
+      const roles = tempState?.conn?.roles?.() ?? {};
+      for (const myRole of meUser.roles) {
+        const roleObj = roles[myRole];
+        const roleId = roleObj?.id;
+        if (
+          new RegExp(`<@&${escapeRegex(myRole)}>`).test(content) ||
+          (roleId && new RegExp(`<@&${escapeRegex(roleId)}>`).test(content))
+        ) {
+          return true;
+        }
+      }
+    }
+
+    return false;
   });
 
   const displayUsername = () =>
