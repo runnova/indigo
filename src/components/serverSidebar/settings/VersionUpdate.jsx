@@ -1,6 +1,7 @@
 import { createSignal, onMount, Show } from "solid-js";
 import "./versionupdate.css";
 import { setState, state } from "../../../state";
+import updaterIcon from "/updaterIcon";
 
 let versionCheckPromise;
 
@@ -109,7 +110,7 @@ export default function VersionUpdate(props) {
 
         <img
           class="fill version-update-artwork"
-          src="/updaterIcon.svg"
+          src={updaterIcon}
           alt=""
         />
       </div>
