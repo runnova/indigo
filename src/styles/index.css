@@ -2213,10 +2213,10 @@ img.big_emoji {
 
 .scroll-to-bottom-btn {
     position: absolute;
-    bottom: 0em;
+    bottom: 1em;
     right: 1em;
     z-index: 99;
-    padding: 0.5em;
+    padding: .5em;
     background-color: var(--bg-three);
     border-radius: var(--br-mid);
     display: flex;
@@ -2236,6 +2236,11 @@ img.big_emoji {
         align-items: center;
         font-size: small;
         justify-content: center;
+    }
+
+    & svg {
+        height: 1.3em;
+        width: 1.3em;
     }
 }
 

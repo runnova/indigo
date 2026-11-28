@@ -161,6 +161,7 @@
   flex-direction: column;
   width: calc(100% - 1em);
   padding: .5em;
+  padding-top: 0;
 }
 
 .ws-pane-inner .realchannelcontent {
