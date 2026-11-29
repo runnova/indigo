@@ -12,7 +12,7 @@
     flex-direction: row;
     flex-wrap: wrap;
 
-    & > * {
+    & > *:not(.attachment_audio) {
         object-fit: cover;
         border-radius: var(--br-mid);
         width: 250px;
