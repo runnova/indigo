@@ -46,18 +46,18 @@ function resolveMention(id) {
     if (me?.id === id || me?.username === id) {
       return {
         username: me.username,
-        displayName: me.nickname || me.username || id
+        displayName: me.nickname || me.username || id,
       };
     }
     return {
       username: id,
-      displayName: id
+      displayName: id,
     };
   }
 
   return {
     username: member.username,
-    displayName: member.nickname || member.username || id
+    displayName: member.nickname || member.username || id,
   };
 }
 
@@ -222,30 +222,108 @@ function syntaxHighlight(code, language) {
   }
 }
 
+const languageAliases = {
+  js: "javascript",
+  ts: "typescript",
+  jsx: "javascript",
+  tsx: "typescript",
+
+  rs: "rust",
+
+  sh: "bash",
+  bash: "bash",
+  zsh: "bash",
+  fish: "bash",
+
+  py: "python",
+  python: "python",
+
+  yml: "yaml",
+  yaml: "yaml",
+
+  md: "markdown",
+  markdown: "markdown",
+  mdx: "markdown",
+
+  json: "json",
+
+  html: "xml",
+  xml: "xml",
+  css: "css",
+
+  c: "c",
+  h: "c",
+  cpp: "cpp",
+  cxx: "cpp",
+  cc: "cpp",
+
+  java: "java",
+  kt: "kotlin",
+  kotlin: "kotlin",
+
+  cs: "csharp",
+  csharp: "csharp",
+
+  php: "php",
+  rb: "ruby",
+  ruby: "ruby",
+
+  go: "go",
+  golang: "go",
+
+  swift: "swift",
+  dart: "dart",
+
+  sql: "sql",
+
+  toml: "ini",
+  ini: "ini",
+
+  dockerfile: "dockerfile",
+
+  wasm: "wasm",
+  wat: "wasm",
+};
+
 function CodeBlockDisplay(props) {
   const [copied, setCopied] = createSignal(false);
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(props.code);
+  const language = () => {
+    const lang = (props.language || "text").toLowerCase();
+    return languageAliases[lang] || lang;
+  };
+
+  const languageCode = () => {
+    const lang = props.language;
+    return lang
+      .split(/[-_]/)
+      .map((part) => part.slice(0, 2))
+      .join("")
+      .slice(0, 2)
+      .toUpperCase();
+  };
+
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(props.code);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const highlightedCode = syntaxHighlight(props.code, props.language);
+  const highlightedCode = () => syntaxHighlight(props.code, language());
 
   return (
     <div class="code_block_container">
       <div class="code_block_header">
-        <span class="code_block_language">{props.language || "text"}</span>
+        <span class="code_block_language">
+          <span class="code_block_language_code">{languageCode()}</span>
+          <span>{language()}</span>
+        </span>
         <button class="code_block_copy" onClick={handleCopy} title="Copy code">
           {copied() ? "Copied" : "Copy"}
         </button>
       </div>
       <pre class="code_block_content">
-        <code
-          class={`hljs lang-${props.language || "text"}`}
-          innerHTML={highlightedCode}
-        />
+        <code class={`hljs lang-${language()}`} innerHTML={highlightedCode()} />
       </pre>
     </div>
   );
@@ -624,7 +702,8 @@ function renderTokens(tokens) {
   return parts;
 }
 
-const BIG_EMOJI_CUSTOM_REGEX = /^(?:<emoji:([a-zA-Z0-9.:-]+)\/([a-zA-Z0-9_.-]+)>|originChats:<emoji>\/\/([a-zA-Z0-9.-]+)\/([a-zA-Z0-9_.-]+))$/;
+const BIG_EMOJI_CUSTOM_REGEX =
+  /^(?:<emoji:([a-zA-Z0-9.:-]+)\/([a-zA-Z0-9_.-]+)>|originChats:<emoji>\/\/([a-zA-Z0-9.-]+)\/([a-zA-Z0-9_.-]+))$/;
 
 function isBigEmojiMessage(input) {
   if (!input?.trim()) return false;
@@ -633,11 +712,11 @@ function isBigEmojiMessage(input) {
 
   if (tokens.length > 3) return false;
 
-  const emojiRegex = /^(?:\p{RGI_Emoji}|\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?)*|\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3)$/v;
+  const emojiRegex =
+    /^(?:\p{RGI_Emoji}|\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?)*|\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3)$/v;
 
   return tokens.every(
-    (token) =>
-      BIG_EMOJI_CUSTOM_REGEX.test(token) || emojiRegex.test(token)
+    (token) => BIG_EMOJI_CUSTOM_REGEX.test(token) || emojiRegex.test(token),
   );
 }
 

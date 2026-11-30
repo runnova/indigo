@@ -92,6 +92,15 @@ export function GeneralSettings() {
       </div>
       <div class="settings_item x">
         <div class="settings_section_label y">
+          <span>Parse markdown in status texts</span>
+          <small>
+            Let statuses use rich markdown. (allows videos and images)
+          </small>
+        </div>
+        <SettingCheckbox setting="parsemdinstatuses" />
+      </div>
+      <div class="settings_item x">
+        <div class="settings_section_label y">
           <span>Message logger</span>
           <small>
             Display deleted messages in red instead of removing them.

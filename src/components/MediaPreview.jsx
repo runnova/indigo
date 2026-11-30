@@ -1,4 +1,4 @@
-import { createSignal, createMemo, onCleanup } from "solid-js";
+import { createSignal, createMemo, onCleanup, Show } from "solid-js";
 import {
   HiOutlineMagnifyingGlassPlus,
   HiOutlineMagnifyingGlassMinus,
@@ -94,7 +94,7 @@ export default function MediaPreview(props) {
 
   async function copyLink() {
     await navigator.clipboard.writeText(props.src);
-  } ``
+  }
 
   return (
     <div
@@ -154,7 +154,19 @@ export default function MediaPreview(props) {
         onMouseDown={down}
         onDblClick={() => (scale() === 1 ? zoomTo(2) : reset())}
       >
-        {isVideo() ? (
+        <Show
+          when={isVideo()}
+          fallback={
+            <img
+              src={props.src}
+              draggable={false}
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                transform: `translate(${offset().x}px, ${offset().y}px) scale(${scale()})`,
+              }}
+            />
+          }
+        >
           <video
             src={props.src}
             controls
@@ -164,16 +176,7 @@ export default function MediaPreview(props) {
               transform: `translate(${offset().x}px, ${offset().y}px) scale(${scale()})`,
             }}
           />
-        ) : (
-          <img
-            src={props.src}
-            draggable={false}
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              transform: `translate(${offset().x}px, ${offset().y}px) scale(${scale()})`,
-            }}
-          />
-        )}
+        </Show>
       </div>
     </div>
   );

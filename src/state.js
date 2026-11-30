@@ -58,6 +58,7 @@ export const defaultState = {
     autoReplyOnPing: false,
     showUnreadAmounts: true,
     smoothMessageActions: false,
+    parsemdinstatuses: false
   },
 };
 

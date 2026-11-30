@@ -28,7 +28,6 @@ It correctly bundles the project in production mode and optimizes the build for 
 
 ## What Indigo does
 - Much faster and optimal than the official client, decreases much of the overall bloat.
-- 
 
 ## All Features
 - Multiple synchronous servers (idle server optimizations)

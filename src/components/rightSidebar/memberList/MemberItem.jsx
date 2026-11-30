@@ -7,6 +7,7 @@ import {
   HiOutlineDevicePhoneMobile,
   HiOutlineCommandLine,
 } from "solid-icons/hi";
+import { parseMarkdown } from "../../messages/ParseMarkdown";
 
 export default function MemberItem(props) {
   const member = createMemo(() =>
@@ -136,7 +137,7 @@ export default function MemberItem(props) {
           <small class="activity_display">
             {userStatus()?.activities?.length ? (
               userStatus().activities[0].image ? (
-                <img src={userStatus().activities[0].image} />
+                <img class="activity_image" src={userStatus().activities[0].image} />
               ) : (
                 <HiOutlinePlay />
               )
@@ -145,9 +146,23 @@ export default function MemberItem(props) {
             )}
             {userStatus()?.activities?.length
               ? `${userStatus().activities[0].title} ${
-                  userStatus()?.status ? `\u2022 ${userStatus()?.status}` : ""
+                  (state.settings.parsemdinstatuses
+                    ? parseMarkdown(userStatus()?.status)
+                    : userStatus()?.status)
+                    ? `\u2022 ${
+                        state.settings.parsemdinstatuses
+                          ? parseMarkdown(userStatus()?.status)
+                          : userStatus()?.status
+                      }`
+                    : ""
                 }`
-              : userStatus()?.status ?? props.user?.status?.text ?? ""}
+              : (state.settings.parsemdinstatuses
+                  ? parseMarkdown(userStatus()?.status)
+                  : userStatus()?.status) ??
+                (state.settings.parsemdinstatuses
+                  ? parseMarkdown(props.user?.status?.text)
+                  : props.user?.status?.text) ??
+                ""}
           </small>
         </Show>
       </div>

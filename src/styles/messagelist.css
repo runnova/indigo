@@ -139,10 +139,15 @@
             text-overflow: ellipsis;
             width: 0;
             flex: 1;
+            cursor: pointer;
 
             & > kbd {
                 background-color: var(--diff-two);
             }
+        }
+
+        &:hover > .reply_text {
+            opacity: 1;
         }
 
         & > .reply_author.x {

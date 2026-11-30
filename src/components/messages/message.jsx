@@ -167,6 +167,7 @@ function Attachment(props) {
         data-context="attachment"
         src={file.url}
         class="attachment_video"
+        controls
         onClick={previewFile(file)}
       />
     );
@@ -625,8 +626,14 @@ export function Message(props) {
 
           <Show when={props.attachments?.length}>
             <div class="attachments">
-              <For each={props.attachments}>
-                {(file) => <Attachment file={file} />}
+              <For each={props.attachments} fallback={null}>
+                {(file) => (
+                  <Attachment
+                    file={file}
+                    url={file.url}
+                    id={file.id || file.url}
+                  />
+                )}
               </For>
             </div>
           </Show>
