@@ -397,6 +397,7 @@ SystemContextMenu.init([
           notice.innerText = "Translated to English";
           notice.style.opacity = ".5";
           notice.style.cursor = "pointer";
+          notice.style.flexBasis = "100%";
 
           notice.onclick = () => {
             textElement.innerText = originalText;

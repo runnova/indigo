@@ -1,6 +1,7 @@
 
 import { For, createMemo, createSignal, createEffect } from "solid-js";
 import MemberItem from "./MemberItem";
+import { HiOutlineArrowDown, HiOutlineArrowUp, HiOutlineMagnifyingGlass, HiOutlineXMark } from "solid-icons/hi";
 
 const MEMBER_EVENT_TYPES = new Set([
   "user_join",
@@ -14,12 +15,18 @@ const MEMBER_EVENT_TYPES = new Set([
   "nickname_remove",
   "user_kick",
   "user_roles_get",
+  "user_cosmetics",
+  "cosmetics_update",
+  "user_cosmetics_update",
 ]);
 
 export default function MemberList(props) {
   const [collapsedSections, setCollapsedSections] = createSignal(new Set());
   const [memberVersion, setMemberVersion] = createSignal(0);
   const [onlineDirection, setOnlineDirection] = createSignal(null);
+
+  const [searchOpen, setSearchOpen] = createSignal(false);
+  const [searchQuery, setSearchQuery] = createSignal("");
 
   createEffect(() => {
     const event = tempState.conn.lastEvent();
@@ -203,6 +210,49 @@ export default function MemberList(props) {
 
   const renderOverlay = state.settings.profileOverlays;
 
+  const normalizeSearch = value =>
+    String(value ?? "")
+      .normalize("NFKD")
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
+
+  const filteredSections = createMemo(() => {
+    memberVersion();
+
+    const query = normalizeSearch(searchQuery());
+
+    const sections = memberSections();
+
+    if (!query) return sections;
+
+    const currentMembers = members();
+
+    const matches = new Set();
+
+    for (const user of currentMembers) {
+      let searchable = "";
+
+      try {
+        searchable = JSON.stringify(user);
+      } catch {
+        continue;
+      }
+
+      if (normalizeSearch(searchable).includes(query)) {
+        matches.add(user.username);
+      }
+    }
+
+    return sections
+      .map(section => ({
+        ...section,
+        users: section.users.filter(user =>
+          matches.has(user.username)
+        )
+      }))
+      .filter(section => section.users.length > 0);
+  });
+
   return (
     <div class="members_list y">
       <div class="members_list_header x">
@@ -210,36 +260,45 @@ export default function MemberList(props) {
         <span class="online_count fill">
           {onlineCount()}/{totalMembers()} Online ({onlinePercentage()}%)
         </span>
-        <span class="online_direction">
-          {onlineDirection() === "up" && (
-            <svg viewBox="0 0 16 16" width="14" height="14">
-              <path
-                d="M8 13V3 M3 8L8 3L13 8"
-                stroke="currentColor"
-                stroke-width="1.8"
-                fill="none"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          )}
+        <div className="group x" style={{"gap": ".5em"}}>
+          <span class="online_direction x">
+            {onlineDirection() === "up" && (
+              <HiOutlineArrowUp/>
+            )}
 
-          {onlineDirection() === "down" && (
-            <svg viewBox="0 0 16 16" width="14" height="14">
-              <path
-                d="M8 3V13 M3 8L8 13L13 8"
-                stroke="currentColor"
-                stroke-width="1.8"
-                fill="none"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          )}
-        </span>
+            {onlineDirection() === "down" && (
+              <HiOutlineArrowDown/>
+            )}
+          </span>
+
+          <span
+            class="member_search_toggle x"
+            classList={{ active: searchOpen() }}
+            onClick={() => {
+              setSearchOpen(!searchOpen());
+              setSearchQuery("");
+            }}
+            aria-label="Toggle member search"
+          >
+            {searchOpen() ? <HiOutlineXMark /> : <HiOutlineMagnifyingGlass />}
+          </span>
+        </div>
+
       </div>
-
-      <For each={memberSections()}>
+      {searchOpen() && (
+        <div class="searchbox x">
+          <input
+            type="text"
+            class="message_search_input"
+            placeholder="Search members..."
+            value={searchQuery()}
+            onInput={event => setSearchQuery(event.currentTarget.value)}
+            autofocus
+          />
+          <HiOutlineMagnifyingGlass />
+        </div>
+      )}
+      <For each={filteredSections()}>
         {section => {
           const isCollapsed = () => collapsedSections().has(section.label);
           const role = () =>

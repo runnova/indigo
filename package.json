@@ -14,6 +14,7 @@
     "@originchats/voice": "^0.1.0",
     "emoji-picker-element": "^1.29.1",
     "emoji-picker-element-data": "^1.8.0",
+    "fuse.js": "^7.5.0",
     "highlight.js": "^11.12.0",
     "lucide-solid": "^1.20.0",
     "peerjs": "^1.5.5",
