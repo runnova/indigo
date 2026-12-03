@@ -18,7 +18,9 @@ import {
   HiOutlineArrowDown,
   HiOutlineCheckCircle,
   HiOutlineUser,
+  HiOutlineNoSymbol,
 } from "solid-icons/hi";
+import { isUserBlocked, blockUser, unblockUser } from "./blocked.js";
 import SystemContextMenu from "../components/Systemcontextmenu.js";
 import { setState, state, switchToChannel } from "../App.jsx";
 import { getMessageById, addFakeMessage } from "../scrolling.jsx";
@@ -203,6 +205,21 @@ SystemContextMenu.init([
         icon: HiOutlineUser,
         fn: (el) =>
           window.open("https://rotur.dev/profile/" + el.dataset.username, "_blank"),
+      },
+      {
+        label: (el) =>
+          isUserBlocked(el?.dataset?.username) ? "Unblock" : "Block",
+        icon: HiOutlineNoSymbol,
+        color: "#ff99a3",
+        fn: async (el) => {
+          const username = el?.dataset?.username;
+          if (!username) return;
+          if (isUserBlocked(username)) {
+            await unblockUser(username);
+          } else {
+            await blockUser(username);
+          }
+        },
       },
     ],
   },

@@ -1,4 +1,5 @@
 import { setSocketReady, applyRoomState, applyStatusUpdate } from "../App";
+import { fetchBlockedUsers } from "./blocked";
 
 export default async function (conn, setState, state, Rotur, setLoadingProgress) {
   Object.assign(tempState, {
@@ -16,6 +17,7 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
   tempState.rotur = new Rotur({ token: settings.token });
   if (settings.type === "token" && settings.token) {
     conn.connect(server, settings.token);
+    fetchBlockedUsers();
   } else {
     conn.connectCracked(server, { username: "guest", password: "guest" });
   }

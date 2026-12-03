@@ -25,6 +25,7 @@ export const defaultState = {
   serverChannels: {},
   replying: null,
   editing: null,
+  blocked: [],
   thirdBarContext: "members",
   searchQuery: "",
   theme: {
@@ -58,7 +59,8 @@ export const defaultState = {
     autoReplyOnPing: false,
     showUnreadAmounts: true,
     smoothMessageActions: false,
-    parsemdinstatuses: false
+    parsemdinstatuses: false,
+    blocklists: []
   },
 };
 
@@ -128,6 +130,7 @@ export const [state, setState] = createStore({
   },
   replying: null,
   editing: null,
+  blocked: [],
   thirdBarContext: "members",
   searchQuery: "",
   theme: {

@@ -8,6 +8,7 @@ import {
   HiOutlinePaintBrush,
   HiOutlinePencilSquare,
   HiOutlinePuzzlePiece,
+  HiOutlineShieldExclamation,
   HiOutlineUser,
 } from "solid-icons/hi";
 
@@ -17,6 +18,7 @@ import Customize from "./settings/Customize.jsx";
 import { GeneralSettings } from "./settings/GeneralSettings.jsx";
 import { ConfigSettings } from "./settings/ConfigSettings.jsx";
 import { AddonsSettings } from "./settings/AddonsSettings.jsx";
+import { BlocklistsSettings } from "./settings/BlocklistsSettings.jsx";
 import VersionUpdate from "./settings/VersionUpdate.jsx";
 import { clearCacheAndReload } from "../../core/swClient.js";
 
@@ -171,6 +173,12 @@ const tabs = [
     title: "Addons",
     icon: HiOutlinePuzzlePiece,
     component: AddonsSettings,
+  },
+  {
+    id: "blocklists",
+    title: "Blocklists",
+    icon: HiOutlineShieldExclamation,
+    component: BlocklistsSettings,
   },
   {
     id: "you",

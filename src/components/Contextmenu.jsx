@@ -34,7 +34,11 @@ function MenuList(props) {
                       </span>
                     </Show>
 
-                    <span class="scm-item-label">{action.label}</span>
+                    <span class="scm-item-label">
+                      {typeof action.label === "function"
+                        ? action.label(props.contextElement)
+                        : action.label}
+                    </span>
                   </span>
                 </button>
               }

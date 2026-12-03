@@ -45,15 +45,15 @@ export function GeneralSettings() {
         </div>
         <SettingCheckbox setting="twemoji" />
       </div>
-{/*
+
       <div class="settings_item x">
         <div class="settings_section_label">Messages from blocked users</div>
-        <SettingSelect setting="blockedMessages" disabled>
+        <SettingSelect setting="blockedMessages">
           <option value="collapsed">Show collapsed</option>
           <option value="show">Always Show</option>
           <option value="hide">Always Hide</option>
         </SettingSelect>
-      </div>*/}
+      </div>
       <div class="settings_item x">
         <div class="settings_section_label y">
           <span>Show unread counts in channel list</span>

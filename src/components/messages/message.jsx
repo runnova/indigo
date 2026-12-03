@@ -20,6 +20,7 @@ import {
   HiOutlineLockClosed,
 } from "solid-icons/hi";
 import { sendMessageEdit } from "../../core/useMessageSigning.js";
+import { isUserBlocked } from "../../core/blocked.js";
 import { timeAgo } from "../Utility.jsx";
 import "./embeds/BeamEmbed.jsx";
 
@@ -275,6 +276,11 @@ export function Message(props) {
 
 
   const [revealed, setRevealed] = createSignal(false);
+  const [showBlocked, setShowBlocked] = createSignal(false);
+  const isBlocked = createMemo(
+    () => !props.webhook && isUserBlocked(props.username),
+  );
+  const blockedMode = () => state.settings.blockedMessages || "collapsed";
 
   const shownContent = () =>
     props.e2ee?.state === "untrusted" && revealed() ? props.e2ee.reveal : props.content;
@@ -425,10 +431,14 @@ export function Message(props) {
   };
 
   return (
-    <div
-      class={`message_single y ${props.grouped ? "grouped" : ""} ${props.fake || props.ephemeral ? "is-fake" : ""} ${props.deleted ? "deleted" : ""} ${isMentioned() ? "is-mention" : ""}`}
-      onClick={props.onClick}
-    >
+    <Show when={!(isBlocked() && blockedMode() === "hide")}>
+      <Show
+        when={isBlocked() && blockedMode() === "collapsed" && !showBlocked()}
+        fallback={
+          <div
+            class={`message_single y ${props.grouped ? "grouped" : ""} ${props.fake || props.ephemeral ? "is-fake" : ""} ${props.deleted ? "deleted" : ""} ${isMentioned() ? "is-mention" : ""}`}
+            onClick={props.onClick}
+          >
       <Show when={props.reply || props.interaction}>
         <div class="reply_preview x">
           <Show
@@ -662,5 +672,21 @@ export function Message(props) {
         </div>
       </div>
     </div>
+        }
+      >
+        <div
+          class="message_single y blocked_message_collapsed"
+          onClick={() => setShowBlocked(true)}
+          style={{
+            cursor: "pointer",
+            opacity: 0.65,
+            padding: "4px 16px",
+            "font-size": "0.85em",
+          }}
+        >
+          Blocked message from {props.username}: Click to show
+        </div>
+      </Show>
+    </Show>
   );
 }
