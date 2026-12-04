@@ -2,7 +2,7 @@
     display: none;
 }
 
-@media only screen and (max-width: 500px) {
+@media only screen and (max-width: 1000px) {
     .mobile_only {
         display: flex;
     }
