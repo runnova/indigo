@@ -91,46 +91,30 @@ export function removeToken() {
 }
 
 export async function fetchRoturValidator(validatorKey, roturToken) {
-  const url = `https://api.rotur.dev/generate_validator?key=${encodeURIComponent(validatorKey)}`;
+  if (!tempState.rotur) {
+    throw new Error("Not signed in to Rotur");
+  }
+  try {
+    const data = await tempState.rotur.validators.generate(validatorKey);
 
-  const res = await fetch(url, {
-    headers: {
-      Authorization: `Bearer ${roturToken}`,
-    },
-  });
-
-  if (!res.ok) {
-    let data = {};
-
-    try {
-      data = await res.json();
-    } catch {}
-
-    if (
-      data.error ||
-      data.message === "Invalid authentication key"
-    ) {
-      removeToken();
-      throw new Error(data.error || "Invalid authentication key");
+    if (data?.error) {
+      if (data.error === "Invalid authentication key") {
+        removeToken();
+      }
+      throw new Error(data.error);
     }
 
-    throw new Error(
-      data.message || data.error || `Rotur validator request failed: ${res.status}`
-    );
+    if (!data?.validator) {
+      throw new Error("Rotur response missing validator field");
+    }
+
+    return data.validator;
+  } catch (err) {
+    if (err?.message === "Invalid authentication key") {
+      removeToken();
+    }
+    throw err;
   }
-
-  const data = await res.json();
-
-  if (data.error) {
-    removeToken();
-    throw new Error(data.error);
-  }
-
-  if (!data.validator) {
-    throw new Error("Rotur response missing validator field");
-  }
-
-  return data.validator;
 }
 function showSigninDialog() {
   return new Promise((resolve, reject) => {
@@ -180,7 +164,7 @@ async function requestRoturToken() {
      requires: ["account:profile", "account:settings", "account:view", "account:signins", "credits:view", "credits:manage", "credits:daily", "friends:view", "friends:manage", "friends:request", "friends:accept", "friends:remove", "friends:cancel", "status:update", "notifications:view", "validators:generate", "signing:keys", "encryption:keys", "blocked:view", "blocked:manage", "cosmetics:view", "cosmetics:equip"]
   });
 
-  return tempState.rotur.token;
+  return await tempState.rotur.token();
 }
 
 export async function authenticate({
