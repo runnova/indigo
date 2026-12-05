@@ -80,7 +80,7 @@ function saveToken(token) {
   location.reload();
 }
 
-function removeToken() {
+export function removeToken() {
   const settings = JSON.parse(localStorage.getItem("settings") || "{}");
 
   delete settings.token;
@@ -107,11 +107,11 @@ export async function fetchRoturValidator(validatorKey, roturToken) {
     } catch {}
 
     if (
-      data.message === "Invalid authentication key" ||
-      data.error === "Invalid authentication key"
+      data.error ||
+      data.message === "Invalid authentication key"
     ) {
       removeToken();
-      throw new Error("Invalid authentication key");
+      throw new Error(data.error || "Invalid authentication key");
     }
 
     throw new Error(
@@ -120,6 +120,11 @@ export async function fetchRoturValidator(validatorKey, roturToken) {
   }
 
   const data = await res.json();
+
+  if (data.error) {
+    removeToken();
+    throw new Error(data.error);
+  }
 
   if (!data.validator) {
     throw new Error("Rotur response missing validator field");
@@ -169,10 +174,10 @@ function showSigninDialog() {
 }
 
 async function requestRoturToken() {
-  await tempState.rotur.login({
+  await tempState.rotur.signIn({
     system: "app_8e2233f6e4b5a577",
     timeout: 60_000,
-    requires: ["full", "encryption:keys"],
+     requires: ["account:profile", "account:settings", "account:view", "account:signins", "credits:view", "credits:manage", "credits:daily", "friends:view", "friends:manage", "friends:request", "friends:accept", "friends:remove", "friends:cancel", "status:update", "notifications:view", "validators:generate", "signing:keys", "encryption:keys", "blocked:view", "blocked:manage", "cosmetics:view", "cosmetics:equip"]
   });
 
   return tempState.rotur.token;

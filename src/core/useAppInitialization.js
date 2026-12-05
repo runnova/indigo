@@ -14,7 +14,8 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
   const settings = JSON.parse(localStorage.getItem("settings") || "{}");
   setLoadingProgress(35);
 
-  tempState.rotur = new Rotur({ token: settings.token,  app: "app_8e2233f6e4b5a577"  });
+
+  tempState.rotur = new Rotur({ token: settings.token, app: "app_8e2233f6e4b5a577" });
   if (settings.type === "token" && settings.token) {
     conn.connect(server, settings.token);
     fetchBlockedUsers();

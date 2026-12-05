@@ -51,6 +51,7 @@ import {
   connections,
   applyIdlePolicy,
   reconnectServer,
+  removeToken,
 } from "./core/server_connection.jsx";
 import MediaPreview from "./components/MediaPreview";
 import useAppInitialization from "./core/useAppInitialization.js";
@@ -932,6 +933,23 @@ function App() {
 
             <span class="loaderText">{loadingProgress()}%</span>
           </div>
+          <a
+            href="#"
+            class="loaderSignOut"
+            style={{
+              position: "absolute",
+              bottom: "16px",
+              right: "20px",
+              opacity: "0.7",
+              "font-size": "13px",
+            }}
+            onClick={(e) => {
+              e.preventDefault();
+              removeToken();
+            }}
+          >
+            Sign out
+          </a>
         </div>
       </Show>
     </div>

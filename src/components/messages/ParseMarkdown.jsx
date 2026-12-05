@@ -210,9 +210,102 @@ function getKey() {
   return `key_${keyCounter++}`;
 }
 
+const ANSI_COLORS = {
+  30: "#4f545c", 31: "#dc322f", 32: "#859900", 33: "#b58900",
+  34: "#268bd2", 35: "#d33682", 36: "#2aa198", 37: "#ffffff",
+  90: "#6c71c4", 91: "#cb4b16", 92: "#586e75", 93: "#657b83",
+  94: "#839496", 95: "#6c71c4", 96: "#93a1a1", 97: "#fdf6e3",
+};
+
+const ANSI_BG_COLORS = {
+  40: "#002b36", 41: "#dc322f", 42: "#859900", 43: "#b58900",
+  44: "#268bd2", 45: "#d33682", 46: "#2aa198", 47: "#eee8d5",
+  100: "#073642", 101: "#cb4b16", 102: "#586e75", 103: "#657b83",
+  104: "#839496", 105: "#6c71c4", 106: "#93a1a1", 107: "#fdf6e3",
+};
+
+const ANSI_REGEX = /(?:\x1b)?\[([0-9;]*)m/g;
+
+function escapeHtml(str) {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function parseAnsiToHtml(code) {
+  let out = "";
+  let lastIndex = 0;
+  let fg = null;
+  let bg = null;
+  let bold = false;
+  let dim = false;
+  let italic = false;
+  let underline = false;
+
+  const styleStr = () => {
+    const parts = [];
+    if (fg) parts.push(`color:${fg}`);
+    if (bg) parts.push(`background-color:${bg}`);
+    if (bold) parts.push("font-weight:bold");
+    if (dim) parts.push("opacity:0.6");
+    if (italic) parts.push("font-style:italic");
+    if (underline) parts.push("text-decoration:underline");
+    return parts.join(";");
+  };
+
+  const pushText = (text) => {
+    if (!text) return;
+    const escaped = escapeHtml(text);
+    const s = styleStr();
+    out += s ? `<span style="${s}">${escaped}</span>` : escaped;
+  };
+
+  ANSI_REGEX.lastIndex = 0;
+  let match;
+  while ((match = ANSI_REGEX.exec(code)) !== null) {
+    pushText(code.slice(lastIndex, match.index));
+    lastIndex = ANSI_REGEX.lastIndex;
+
+    const params = match[1] === "" ? [0] : match[1].split(";").map(Number);
+    for (let i = 0; i < params.length; i++) {
+      const p = params[i];
+      if (p === 0) {
+        fg = null; bg = null; bold = false; dim = false; italic = false; underline = false;
+      } else if (p === 1) bold = true;
+      else if (p === 2) dim = true;
+      else if (p === 3) italic = true;
+      else if (p === 4) underline = true;
+      else if (p === 22) { bold = false; dim = false; }
+      else if (p === 23) italic = false;
+      else if (p === 24) underline = false;
+      else if (p === 39) fg = null;
+      else if (p === 49) bg = null;
+      else if (ANSI_COLORS[p]) fg = ANSI_COLORS[p];
+      else if (ANSI_BG_COLORS[p]) bg = ANSI_BG_COLORS[p];
+      else if (p === 38 && params[i + 1] === 2 && i + 4 < params.length) {
+        fg = `rgb(${params[i + 2]},${params[i + 3]},${params[i + 4]})`;
+        i += 4;
+      } else if (p === 48 && params[i + 1] === 2 && i + 4 < params.length) {
+        bg = `rgb(${params[i + 2]},${params[i + 3]},${params[i + 4]})`;
+        i += 4;
+      }
+    }
+  }
+
+  pushText(code.slice(lastIndex));
+  return out;
+}
+
 function syntaxHighlight(code, language) {
+  if (language === "ansi" || (!language && /(?:\x1b)?\[[0-9;]*m/.test(code))) {
+    return parseAnsiToHtml(code);
+  }
+
   if (!language) {
-    return code;
+    return escapeHtml(code);
   }
 
   try {
