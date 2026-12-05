@@ -1,0 +1,71 @@
+:root {
+    --hl-one: rgb(41, 255, 134);
+    --hl-two: rgb(183, 255, 163);
+    --hl-three: rgb(0, 179, 30);
+    --hl-four: rgb(29, 63, 29);
+
+    --bg-one: #0d0d0d;
+    --bg-two: #010101;
+    --bg-three: #ffffff0a;
+    --bg-four: #ffffff0f;
+
+    --fg-one: #fff;
+    --fg-two: #ffffff7a;
+    --fg-dim: #ffffffb7;
+    --fg-three: rgb(174, 255, 163);
+
+    --br-big: 1.7em;
+    --br-mid: 1.5em;
+    --br-tiny: 1em;
+    --br-min: 0.5em;
+
+    --br-thicc: 0;
+    --diff-three: transparent !important;
+}
+
+body {
+    background-color: var(--bg-two) !important;
+}
+
+.third_bar {
+    background-color: var(--bg-two);
+}
+
+.ws-root .ws-content {
+    background: var(--bg-two);
+}
+.interactive_section {
+    background-color: var(--bg-one);
+    border-radius: var(--br-big);
+    overflow: hidden;
+    height: auto;
+    width: auto;
+    margin: 0 1em;
+    margin-bottom: 0.5em;
+}
+.settings_content {
+    overflow-y: auto;
+    padding-bottom: 7em !important;
+    border-radius: var(--br-big);
+    background: var(--bg-one);
+}
+.dialog {
+    background-color: var(--bg-two);
+    padding: .5em;
+}
+
+::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.settings_item.x {
+    padding: 1em;
+    background-color: var(--bg-two);
+    margin-bottom: .3em;
+    border-radius: var(--br-mid);
+    &:hover {
+        filter: brightness(1.2);
+        box-shadow: none !important;
+    }
+}

@@ -18,7 +18,7 @@
         bottom: 0;
         top: auto;
         width: calc(100% - 1.5em);
-        border-bottom: 1px solid var(--bg-three);
+        border-bottom: var(--br-thicc) solid var(--bg-three);
         box-shadow: 0 -2px 1em 1em var(--bg-two);
         align-items: center;
         padding-bottom: 0.7em;

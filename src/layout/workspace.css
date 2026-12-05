@@ -35,7 +35,7 @@
   overflow-y: hidden;
   scrollbar-width: none;
   background: var(--bg-two, #111);
-  border-bottom: 1px solid var(--ws-line);
+  border-bottom: var(--br-thicc) solid var(--ws-line);
 }
 
 .ws-tabbar::-webkit-scrollbar {
@@ -54,7 +54,7 @@
   font-size: 13px;
   font-weight: 500;
   color: var(--fg-dim, rgba(255, 255, 255, 0.6));
-  border-right: 1px solid var(--ws-line);
+  border-right: var(--br-thicc) solid var(--ws-line);
   box-sizing: border-box;
   background: transparent;
   transition: background 0.15s ease, color 0.15s ease;

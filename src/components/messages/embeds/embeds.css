@@ -37,7 +37,7 @@
     padding: 0.3em;
     padding-left: 0.5em;
     background: var(--bg-three);
-    border-bottom: 1px solid var(--bg-three);
+    border-bottom: var(--br-thicc) solid var(--bg-three);
     gap: 1em;
 }
 

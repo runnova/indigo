@@ -4,9 +4,19 @@
     "name": "Clean Dark",
     "author": "darkdot",
     "version": "1.0.0",
-    "description": "A clean dark theme inspired by Official Client.",
+    "description": "A dark theme inspired by Official Client.",
     "file": "official.css",
     "preview": "#bd93f9",
+    "type": "theme"
+  },
+  {
+    "id": "legacy",
+    "name": "Legacy",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "A minimal dark theme inspired by early Official Client.",
+    "file": "legacy.css",
+    "preview": "#29FF86",
     "type": "theme"
   },
   {

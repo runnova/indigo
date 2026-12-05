@@ -5,7 +5,7 @@
 .server_bar {
   flex-direction: row !important;
   border: 0;
-  border-bottom: 1px solid var(--diff-three);
+  border-bottom: var(--br-thicc) solid var(--diff-three);
   position: relative;
 
   &>*:last-child {

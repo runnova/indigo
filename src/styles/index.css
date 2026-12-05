@@ -6,13 +6,13 @@
 }
 
 .topbar {
-    border-bottom: 1px solid var(--diff-three);
+    border-bottom: var(--br-thicc) solid var(--diff-three);
 }
 
 .server_bar {
     border-radius: 0.5em 0 0 0.5em;
     padding: 0.5em;
-    border-right: 1px solid var(--diff-three);
+    border-right: var(--br-thicc) solid var(--diff-three);
     height: calc(100% - 1em);
     width: calc(100% - 1em);
     gap: 0.3em;
@@ -410,7 +410,7 @@ nav button.active {
 .first_bar {
     background-color: var(--bg-two);
     z-index: 2;
-    border-right: 1px solid var(--diff-three);
+    border-right: var(--br-thicc) solid var(--diff-three);
 
     & > * {
         &:last-child {
@@ -579,7 +579,7 @@ nav button.active {
         margin: 0.3em 0;
         width: calc(100% - 0.2em);
         border: 0;
-        border-bottom: 1px solid var(--diff-three);
+        border-bottom: var(--br-thicc) solid var(--diff-three);
         opacity: 1;
     }
 }
@@ -629,7 +629,7 @@ iframe#rotur-auth {
 
     & .dropdown {
         justify-content: space-between;
-        border-bottom: 1px solid var(--diff-three);
+        border-bottom: var(--br-thicc) solid var(--diff-three);
         padding: 0.5em 0.7em;
 
         & svg {
@@ -877,7 +877,7 @@ iframe#rotur-auth {
     width: 0;
     flex: 1;
     position: relative;
-    border-right: 1px solid var(--diff-three);
+    border-right: var(--br-thicc) solid var(--diff-three);
 }
 
 .channel_badge {
@@ -1024,7 +1024,7 @@ iframe#rotur-auth {
     }
 
     & .emoji_categories {
-        border-right: 1px solid var(--bg-four);
+        border-right: var(--br-thicc) solid var(--bg-four);
         padding-right: 0.3em;
 
         & .emoji_category {
@@ -1270,7 +1270,7 @@ img.channel_icon_image {
     align-items: center;
     background-color: var(--bg-two);
     padding: 0.2em;
-    border-bottom: 1px solid var(--diff-three);
+    border-bottom: var(--br-thicc) solid var(--diff-three);
 }
 
 .resize {
@@ -1550,7 +1550,7 @@ img.channel_icon_image {
 .settings_title {
     margin: 0.3em 0.3em;
     margin-top: 1em;
-    border-bottom: 1px solid var(--diff-three);
+    border-bottom: var(--br-thicc) solid var(--diff-three);
     padding-bottom: 0.3em;
     color: var(--fg-dim);
 }
@@ -1803,7 +1803,7 @@ img.big_emoji {
     background-color: var(--bg-two);
     align-items: flex-start;
     border-radius: var(--br-mid);
-    border-right: 1px solid var(--diff-three);
+    border-right: var(--br-thicc) solid var(--diff-three);
     overflow: hidden;
     align-items: stretch;
     margin-bottom: 0.5em;
@@ -1814,7 +1814,7 @@ img.big_emoji {
     gap: 0.4em;
     padding: 0.5em;
     align-items: center;
-    border-right: 1px solid var(--diff-one);
+    border-right: var(--br-thicc) solid var(--diff-one);
     max-height: 400px;
     overflow-y: auto;
     background-color: var(--bg-three);
@@ -2729,7 +2729,7 @@ hr.channelPageList {
     gap: 0.5em;
     padding: 0.5em 0em;
     padding-top: 1em;
-    border-bottom: 1px solid var(--diff-three);
+    border-bottom: var(--br-thicc) solid var(--diff-three);
     margin: 0 1em;
 }
 
@@ -2754,7 +2754,7 @@ hr.channelPageList {
     padding: 0 .5em;
     padding-bottom: .5em;
     opacity: .5;
-    border-bottom: 1px solid var(--diff-three);
+    border-bottom: var(--br-thicc) solid var(--diff-three);
     margin-bottom: .5em;
     box-sizing: border-box;
 }

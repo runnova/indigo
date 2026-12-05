@@ -27,6 +27,8 @@
   --br-mid: .5em;
   --br-tiny: .3em;
   --br-min: .2em
+
+  --br-thicc: 1px;
 }
 
 ::-webkit-scrollbar {
