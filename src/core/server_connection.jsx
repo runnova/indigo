@@ -170,7 +170,7 @@ function showSigninDialog() {
 
 async function requestRoturToken() {
   await tempState.rotur.login({
-    system: "app_bcdcfb6d22690806",
+    system: "app_8e2233f6e4b5a577",
     timeout: 60_000,
     requires: ["full", "encryption:keys"],
   });

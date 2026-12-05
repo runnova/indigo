@@ -8,6 +8,7 @@ import {
   emojiPicker,
   setEmojiPicker,
 } from "../../App";
+import { setChannelDraft, getChannelDraft } from "../../state.js";
 import {
   HiOutlineXMark,
   HiOutlinePlus,
@@ -106,6 +107,7 @@ export default function MessageComposer(props) {
 
     setAttachments([]);
     textarea.value = "";
+    setChannelDraft(state.current.server?.src, props.channel, "");
     autoResize();
   };
 
@@ -173,6 +175,21 @@ export default function MessageComposer(props) {
           const pos = textarea.value.length;
           textarea.setSelectionRange(pos, pos);
         });
+      },
+    ),
+  );
+
+  createEffect(
+    on(
+      () => [state.current.server?.src, props.channel],
+      ([serverSrc, channel]) => {
+        if (!textarea) return;
+        const draft = getChannelDraft(serverSrc, channel);
+        if (textarea.value !== draft) {
+          textarea.value = draft;
+          parseSlash(draft);
+          autoResize();
+        }
       },
     ),
   );
@@ -397,6 +414,7 @@ export default function MessageComposer(props) {
               requestAnimationFrame(autoResize);
             }}
             onInput={(e) => {
+              setChannelDraft(state.current.server?.src, props.channel, e.target.value);
               parseSlash(e.target.value);
 
               if (!slashState.active) {

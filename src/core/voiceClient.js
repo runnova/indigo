@@ -33,7 +33,6 @@ function writeSetting(key, value) {
   try {
     storage.setItem(STORAGE_PREFIX + key, JSON.stringify(value));
   } catch {
-    // ignore
   }
 }
 

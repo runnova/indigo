@@ -111,7 +111,6 @@ export function renameGroup(groups, groupId, name) {
   );
 }
 
-// Top-level sidebar items, built the same way ServerBar builds `items`
 function topLevelItems(servers, groups) {
   const order = renderedOrder(servers, groups);
   const items = [];
@@ -131,7 +130,6 @@ function topLevelItems(servers, groups) {
   return items;
 }
 
-// Flatten items back into a servers array (group members stay contiguous)
 function flattenItems(servers, items) {
   const order = items.flatMap((i) => i.srcs);
   const ordered = order.map((src) => serverBySrc(servers, src)).filter(Boolean);
@@ -151,7 +149,6 @@ function swap(arr, index, dir) {
 export function moveServer(servers, groups, src, dir) {
   const group = groups.find((g) => (g.servers ?? []).includes(src));
 
-  // Inside a group: reorder within that group
   if (group) {
     const nextGroups = groups.map((g) =>
       g.id === group.id
@@ -164,7 +161,6 @@ export function moveServer(servers, groups, src, dir) {
     };
   }
 
-  // Ungrouped: swap with the neighbouring server/group
   const items = topLevelItems(servers, groups);
   const idx = items.findIndex((i) => i.type === "server" && i.id === src);
   return { groups, servers: flattenItems(servers, swap(items, idx, dir)) };

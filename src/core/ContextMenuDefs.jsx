@@ -23,6 +23,7 @@ import {
 import { isUserBlocked, blockUser, unblockUser } from "./blocked.js";
 import SystemContextMenu from "../components/Systemcontextmenu.js";
 import { setState, state, switchToChannel } from "../App.jsx";
+import { isChannelPinned, togglePinChannel } from "../state.js";
 import { getMessageById, addFakeMessage } from "../scrolling.jsx";
 import { reconnectServer } from "./server_connection.jsx";
 import {
@@ -156,17 +157,29 @@ SystemContextMenu.init([
     ],
   },
   {
-    "data-context": "type_chat",
+    "data-context": "channel",
     actions: [
       {
-        label: "Pin DM",
+        label: (el) => {
+          const serverSrc = state.current.server?.src;
+          const channelName = el?.dataset?.name;
+          return isChannelPinned(serverSrc, channelName)
+            ? "Unpin Channel"
+            : "Pin Channel";
+        },
         icon: HiOutlineMapPin,
         fn: (el) => {
-          tempState.notify({
-            text: "Pinning isnt a thing yet."
-          });
+          const serverSrc = state.current.server?.src;
+          const channelName = el?.dataset?.name;
+          if (!serverSrc || !channelName) return;
+          togglePinChannel(serverSrc, channelName);
         },
       },
+    ]
+  },
+  {
+    "data-context": "type_chat",
+    actions: [
       {
         label: "Remove",
         color: "#ff99a3",

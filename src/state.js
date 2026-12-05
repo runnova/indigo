@@ -91,6 +91,36 @@ export function getServerPingTotal(src) {
     .reduce((sum, [, entry]) => sum + (entry?.ping_count ?? 0), 0);
 }
 
+export function setChannelDraft(serverSrc, channelName, draft) {
+  if (!serverSrc || !channelName) return;
+  if (!unreads.servers[serverSrc]) {
+    setUnreads("servers", serverSrc, {});
+  }
+  setUnreads("servers", serverSrc, channelName, (entry) => ({
+    ...(entry || {}),
+    draft: draft || "",
+  }));
+}
+
+export function getChannelDraft(serverSrc, channelName) {
+  if (!serverSrc || !channelName) return "";
+  return unreads.servers?.[serverSrc]?.[channelName]?.draft || "";
+}
+
+export function isChannelPinned(serverSrc, channelName) {
+  if (!serverSrc || !channelName) return false;
+  return (state.pinnedChannels?.[serverSrc] ?? []).includes(channelName);
+}
+
+export function togglePinChannel(serverSrc, channelName) {
+  if (!serverSrc || !channelName) return;
+  const current = state.pinnedChannels?.[serverSrc] ?? [];
+  const next = current.includes(channelName)
+    ? current.filter((c) => c !== channelName)
+    : [...current, channelName];
+  setState("pinnedChannels", serverSrc, next);
+}
+
 export async function previewServer(serverSrc) {
   const res = await fetch(`https://${serverSrc}/info`);
 
@@ -128,6 +158,7 @@ export const [state, setState] = createStore({
     ...defaultState.serverChannels,
     ...(savedState.serverChannels ?? {}),
   },
+  pinnedChannels: savedState.pinnedChannels ?? {},
   replying: null,
   editing: null,
   blocked: [],

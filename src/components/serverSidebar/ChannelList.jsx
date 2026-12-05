@@ -27,12 +27,15 @@ import {
   HiOutlineChevronRight,
   HiOutlineMicrophone,
   HiOutlineSpeakerXMark,
-HiOutlineArrowTopRightOnSquare,
-HiOutlineGlobeAlt
+  HiOutlineArrowTopRightOnSquare,
+  HiOutlineGlobeAlt,
+  HiOutlinePencil,
+  HiOutlineMapPin
 } from "solid-icons/hi";
 
 import { createHoverPreloadHandlers } from "../useHoverPreload";
 import { state, conn, unreads, setUnreads, setState } from "../../App";
+import { isChannelPinned } from "../../state.js";
 import { playPingSound } from "../../core/pingSound.js";
 import { channelDragProps } from "../../layout/layoutStore.js";
 
@@ -225,9 +228,25 @@ export default function ChannelList(props) {
     return channels.find(c => c.name === channelName);
   }
 
+  const sortedChannels = () => {
+    const serverSrc = props.serverSrc ?? state.current.server?.src;
+    const list = props.channels ?? [];
+    if (!serverSrc) return list;
+    const pinned = [];
+    const rest = [];
+    for (const ch of list) {
+      if (ch.type !== "separator" && ch.type !== "link" && isChannelPinned(serverSrc, ch.name)) {
+        pinned.push(ch);
+      } else {
+        rest.push(ch);
+      }
+    }
+    return [...pinned, ...rest];
+  };
+
   return (
     <div class="channel_list fill y">
-      <For each={props.channels}>
+      <For each={sortedChannels()}>
         {(ch) => {
           if (ch.type === "separator") {
             return <hr class="channel_separator" />;
@@ -282,6 +301,11 @@ export default function ChannelList(props) {
 
           const unreadCount = () => unreadEntry()?.count ?? 0;
           const pingCount = () => unreadEntry()?.ping_count ?? 0;
+          const hasDraft = () => Boolean(unreadEntry()?.draft?.trim());
+          const isPinned = () => {
+            const serverSrc = props.serverSrc ?? state.current.server?.src;
+            return isChannelPinned(serverSrc, ch.name);
+          };
 
           const hasThreads = () => (ch.threads?.length ?? 0) > 0;
 
@@ -305,7 +329,7 @@ export default function ChannelList(props) {
                   props.currentChannel === ch.name ? " channel_item--active" : ""
                 }`}
                 channelType={ch.type}
-                data-context={ch.type === "chat" ? "type_chat" : undefined}
+                data-context={ch.type === "chat" ? "type_chat" : "channel"}
                 data-name={ch.name}
                 onClick={() => handleSelect(ch.name)}
                 onMouseEnter={hover.onMouseEnter}
@@ -360,6 +384,18 @@ export default function ChannelList(props) {
                         />
                       )}
                     </For>
+                  </span>
+                </Show>
+
+                <Show when={hasDraft()}>
+                  <span class="channel_draft_icon" title="Draft" style={{ opacity: "0.7", display: "inline-flex", "align-items": "center", "margin-right": "4px" }}>
+                    <HiOutlinePencil />
+                  </span>
+                </Show>
+
+                <Show when={isPinned()}>
+                  <span class="channel_pin_icon" title="Pinned" style={{ opacity: "0.7", display: "inline-flex", "align-items": "center", "margin-right": "4px" }}>
+                    <HiOutlineMapPin />
                   </span>
                 </Show>
 
