@@ -36,8 +36,8 @@ importers:
         specifier: ^1.5.5
         version: 1.5.5
       rotur-sdk:
-        specifier: ^2.5.2
-        version: 2.5.2
+        specifier: ^3.14.1
+        version: 3.14.1
       solid-icons:
         specifier: ^1.2.0
         version: 1.2.0(solid-js@1.9.15)
@@ -1781,8 +1781,8 @@ packages:
     engines: {node: '>=18.0.0', npm: '>=8.0.0'}
     hasBin: true
 
-  rotur-sdk@2.5.2:
-    resolution: {integrity: sha512-pbTtUPu3hO0bQ0Wf693mW2vpA1XfKHQ+8f2lxvjpgmspQ+zj9Z8BQ27GC+WmSYGasRhDLgy2NloJ5QVUQhXNMw==}
+  rotur-sdk@3.14.1:
+    resolution: {integrity: sha512-o/XafVX7NOZDHVh5297Fidp488NjAku3JYYGw5AcYT6juIuc0+Aw28CvJAcKuFk5HxRVzdeNUuUDQTK7niWyKg==}
     peerDependencies:
       preact: ^10.0.0
       ts-morph: ^28.0.0
@@ -4033,7 +4033,7 @@ snapshots:
       '@rollup/rollup-win32-x64-msvc': 4.70.0
       fsevents: 2.3.3
 
-  rotur-sdk@2.5.2: {}
+  rotur-sdk@3.14.1: {}
 
   safe-array-concat@1.1.4:
     dependencies:

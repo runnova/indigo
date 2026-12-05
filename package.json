@@ -18,7 +18,7 @@
     "highlight.js": "^11.12.0",
     "lucide-solid": "^1.20.0",
     "peerjs": "^1.5.5",
-    "rotur-sdk": "^2.5.2",
+    "rotur-sdk": "^3.14.1",
     "solid-icons": "^1.2.0",
     "solid-js": "^1.9.12"
   },
