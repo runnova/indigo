@@ -427,6 +427,22 @@ function App() {
     }
   });
   const [fadeOut, setFadeOut] = createSignal(false);
+  createEffect(() => {
+    if (loaded.done && !state.current.channel) {
+      const serverSrc = state.current.server?.src;
+      const saved = serverSrc ? state.serverChannels?.[serverSrc] : null;
+      const first = (conn.channels?.() ?? []).find(
+        (c) => c.type !== "separator" && c.type !== "link",
+      )?.name;
+      const fallback = saved || first;
+      if (fallback) {
+        setState("current", "channel", fallback);
+        if (serverSrc) {
+          setState("serverChannels", serverSrc, fallback);
+        }
+      }
+    }
+  });
   createEffect(async () => {
     if (loaded.done && state.current.channel) {
       setFadeOut(true);

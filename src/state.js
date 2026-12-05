@@ -322,9 +322,15 @@ export async function switchToChannel(server, channel, threadId) {
   } else {
     setState("current", "server", normalizedServer);
   }
-  setState("current", "channel", channel);
-  if (normalizedServer.src) {
-    setState("serverChannels", normalizedServer.src, channel);
+  const resolvedChannel =
+    channel ||
+    state.serverChannels?.[normalizedServer.src] ||
+    conn.channels?.()?.find((c) => c.type !== "separator" && c.type !== "link")?.name ||
+    null;
+
+  setState("current", "channel", resolvedChannel);
+  if (normalizedServer.src && resolvedChannel) {
+    setState("serverChannels", normalizedServer.src, resolvedChannel);
   }
 
   if (threadId) {
