@@ -115,7 +115,7 @@ function askToSign(error) {
     dialog.innerHTML = `
       <form method="dialog">
         <h1>Your messages aren't signed</h1>
-        <p>Indigo needs your Rotur signing key so people can check your messages are really from you. Turn it on in the Rotur window.</p>
+        <p>Indigo needs your Rotur signing key so people can check your messages are really from you. In the Rotur window, turn on “Read your account's private signing key”.</p>
         <button class="rotur-signin-button" value="allow">Turn on signing</button>
         <button value="skip">Send unsigned</button>
       </form>
