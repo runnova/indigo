@@ -1,11 +1,6 @@
 import { state, setState } from "../state.js";
 
-const BLOCKED_API = "https://api.rotur.dev/v3/me/blocked";
-
-function getToken() {
-  const settings = JSON.parse(localStorage.getItem("settings") || "{}");
-  return settings.token || null;
-}
+const getToken = () => tempState.rotur?.token ?? null;
 
 function normalizeBlockedList(data) {
   const list = Array.isArray(data)
@@ -27,13 +22,7 @@ export async function fetchBlockedUsers() {
   if (!token) return;
 
   try {
-    const res = await fetch(BLOCKED_API, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-    if (!res.ok) return;
-    const data = await res.json();
+    const data = await tempState.rotur.me.blocked();
     setState("blocked", normalizeBlockedList(data));
     await syncBlocklists();
   } catch (err) {
@@ -96,15 +85,7 @@ export async function blockUser(username) {
   if (!token || !username) return false;
 
   try {
-    const res = await fetch(`${BLOCKED_API}/${encodeURIComponent(username)}`, {
-      method: "PUT",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({}),
-    });
-    if (!res.ok) return false;
+    await tempState.rotur.me.block(username);
     if (!isUserBlocked(username)) {
       setState("blocked", (prev) => [...prev, username]);
     }
@@ -120,13 +101,7 @@ export async function unblockUser(username) {
   if (!token || !username) return false;
 
   try {
-    const res = await fetch(`${BLOCKED_API}/${encodeURIComponent(username)}`, {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-    if (!res.ok) return false;
+    await tempState.rotur.me.unblock(username);
     const target = username.toLowerCase();
     setState("blocked", (prev) =>
       prev.filter((u) => u.toLowerCase() !== target),

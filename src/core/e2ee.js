@@ -51,40 +51,17 @@ export const isEncryptedServer = (src) => {
 export const isSealedMessage = (message) =>
   typeof message?.content === "string" && oce5.isSealed(message.content);
 
-const getToken = async () => {
-  const token =
-    (typeof tempState?.rotur?.token === "function"
-      ? await tempState.rotur.token()
-      : tempState?.rotur?.token) ||
-    JSON.parse(localStorage.getItem("settings") || "{}")?.token;
-  if (!token) throw new Error("No Rotur token with encryption:keys");
-  return token;
-};
-
-const roturError = async (res, what) =>
-  new Error((await res.json().catch(() => null))?.error ?? what);
-
 async function publishKey() {
-  const token = await getToken();
+  if (!tempState?.rotur?.token) throw new Error("Not signed in to Rotur");
 
   const privateKey = x25519.utils.randomSecretKey();
   const publicKey = x25519.getPublicKey(privateKey);
 
-  const res = await fetch(`${API}/v2/me/encryption-keys`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      public_key: oce5.b64encode(publicKey),
-      name: "originChats web",
-    }),
-  });
-
-  if (!res.ok) throw await roturError(res, "Rotur didn't take the key");
-
-  const { user_id, created_at } = await res.json();
+  const { user_id, created_at } = await tempState.rotur._http.request(
+    "POST",
+    "/me/encryption-keys",
+    { public_key: oce5.b64encode(publicKey), name: "originChats web" },
+  );
 
   write(ME_KEY, {
     userId: user_id,

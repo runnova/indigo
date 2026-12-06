@@ -44,12 +44,10 @@ async function uploadAttachment(id, file, serverSrc) {
     return;
   }
 
-  const settings = JSON.parse(localStorage.getItem("settings") || "{}");
-
   let validator;
 
   try {
-    validator = await fetchRoturValidator(validatorKey, settings.token);
+    validator = await fetchRoturValidator(validatorKey);
   } catch (err) {
     updateAttachment(id, { error: `Validator fetch failed: ${err.message}` });
     return;

@@ -107,12 +107,10 @@ export default function Spotlight(props) {
     for (const server of state.servers) {
       if (connections.has(server.src)) continue;
 
-      const settings = JSON.parse(localStorage.getItem("settings") || "{}");
-
       ensureConnected(
         server,
-        settings.type === "token"
-          ? { roturToken: settings.token }
+        tempState.rotur?.token
+          ? { roturToken: tempState.rotur.token }
           : { crackedUser: { username: "guest", password: "guest" } }
       );
     }

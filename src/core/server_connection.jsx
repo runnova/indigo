@@ -8,6 +8,11 @@ export const [serverStickers, setServerStickers] = createStore({});
 
 export const connections = new Map();
 
+export const ROTUR_APP = "app_8e2233f6e4b5a577";
+// Asked for at sign-in. signing:private signs messages; the SDK asks again
+// for anything here the person turned off, when a feature needs it.
+export const ROTUR_PERMISSIONS = ["account:profile", "account:settings", "account:view", "account:signins", "credits:view", "credits:manage", "credits:daily", "friends:view", "friends:manage", "friends:request", "friends:accept", "friends:remove", "friends:cancel", "status:update", "notifications:view", "validators:generate", "signing:keys", "signing:private", "encryption:keys", "blocked:view", "blocked:manage", "cosmetics:view", "cosmetics:equip"];
+
 const pinned = new Set();
 const [connVersion, bumpConn] = createSignal(0);
 
@@ -61,8 +66,7 @@ export function pinServer(src) {
   if (connections.has(src)) return;
   if (src === state.current.server?.src) return;
 
-  const settings = JSON.parse(localStorage.getItem("settings") || "{}");
-  const token = settings.type === "token" ? settings.token : null;
+  const token = tempState.rotur?.token ?? null;
   createConnection(
     { src },
     token,
@@ -70,51 +74,18 @@ export function pinServer(src) {
   );
 }
 
-function saveToken(token) {
-  const settings = JSON.parse(localStorage.getItem("settings") || "{}");
+// The page reloads once the SDK has signed them out (see useAppInitialization).
+export const removeToken = () => tempState.rotur?.signOut();
 
-  settings.type = "token";
-  settings.token = token;
-
-  localStorage.setItem("settings", JSON.stringify(settings));
-  location.reload();
-}
-
-export function removeToken() {
-  const settings = JSON.parse(localStorage.getItem("settings") || "{}");
-
-  delete settings.token;
-  settings.type = "";
-
-  localStorage.setItem("settings", JSON.stringify(settings));
-  location.reload();
-}
-
-export async function fetchRoturValidator(validatorKey, roturToken) {
-  if (!tempState.rotur) {
+export async function fetchRoturValidator(validatorKey) {
+  if (!tempState.rotur?.token) {
     throw new Error("Not signed in to Rotur");
   }
-  try {
-    const data = await tempState.rotur.validators.generate(validatorKey);
-
-    if (data?.error) {
-      if (data.error === "Invalid authentication key") {
-        removeToken();
-      }
-      throw new Error(data.error);
-    }
-
-    if (!data?.validator) {
-      throw new Error("Rotur response missing validator field");
-    }
-
-    return data.validator;
-  } catch (err) {
-    if (err?.message === "Invalid authentication key") {
-      removeToken();
-    }
-    throw err;
+  const data = await tempState.rotur.validators.generate(validatorKey);
+  if (!data?.validator) {
+    throw new Error("Rotur response missing validator field");
   }
+  return data.validator;
 }
 function showSigninDialog() {
   return new Promise((resolve, reject) => {
@@ -157,14 +128,11 @@ function showSigninDialog() {
   });
 }
 
+// A popup, or this tab goes to rotur.dev and comes back when it's blocked.
+// Either way the page reloads signed in (see useAppInitialization).
 async function requestRoturToken() {
-  await tempState.rotur.signIn({
-    system: "app_8e2233f6e4b5a577",
-    timeout: 60_000,
-     requires: ["account:profile", "account:settings", "account:view", "account:signins", "credits:view", "credits:manage", "credits:daily", "friends:view", "friends:manage", "friends:request", "friends:accept", "friends:remove", "friends:cancel", "status:update", "notifications:view", "validators:generate", "signing:keys", "encryption:keys", "blocked:view", "blocked:manage", "cosmetics:view", "cosmetics:equip"]
-  });
-
-  return await tempState.rotur.token();
+  await tempState.rotur.signIn();
+  return tempState.rotur.token;
 }
 
 export async function authenticate({
@@ -198,7 +166,7 @@ export async function authenticate({
     }
   }
 
-  const validator = await fetchRoturValidator(handshake.validator_key, token);
+  const validator = await fetchRoturValidator(handshake.validator_key);
 
   return {
     cmd: "auth",
@@ -478,7 +446,6 @@ function handlePacketInner(connection, packet) {
         crackedUser: connection.crackedUser,
         onToken(token) {
           connection.roturToken = token;
-          saveToken(token);
         },
       })
         .then((packet) => {

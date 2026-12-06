@@ -104,6 +104,49 @@ const normalizeContent = (payload) =>
 const normalizeAttachments = (payload) =>
   Array.isArray(payload.attachments) ? payload.attachments : [];
 
+// Someone who turned off signing at sign-in is asked again here, from a click
+// so the browser lets Rotur's popup open. "Not now" lasts until a reload.
+let signingSkipped = false;
+
+function askToSign(error) {
+  return new Promise((resolve) => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "rotur-login-prompt";
+    dialog.innerHTML = `
+      <form method="dialog">
+        <h1>Your messages aren't signed</h1>
+        <p>Indigo needs your Rotur signing key so people can check your messages are really from you. In the Rotur window, turn on “Read your account's private signing key”.</p>
+        <button class="rotur-signin-button" value="allow">Turn on signing</button>
+        <button value="skip">Send unsigned</button>
+      </form>
+    `;
+    dialog.querySelector('[value="allow"]').addEventListener("click", (event) => {
+      event.preventDefault();
+      resolve(error.request().then(() => true, () => false));
+      dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      resolve(false);
+    });
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  });
+}
+
+async function signOrAsk(sign) {
+  try {
+    return await sign();
+  } catch (error) {
+    if (error?.name !== "RoturPermissionError" || signingSkipped) throw error;
+    if (!(await askToSign(error))) {
+      signingSkipped = true;
+      throw error;
+    }
+    return await sign();
+  }
+}
+
 export async function signMessageNew(payload, signedAt, signingUrl) {
   const content = normalizeContent(payload);
   const attachments = normalizeAttachments(payload);
@@ -164,7 +207,7 @@ export async function sendMessage(content, attachments, onPayload) {
     const timestamp = getServerTime();
     const signingUrl = getSigningUrl();
     try {
-      const signed = await signMessageNew(outgoing, timestamp, signingUrl);
+      const signed = await signOrAsk(() => signMessageNew(outgoing, timestamp, signingUrl));
       tempState.conn.send(signed);
     } catch (error) {
       console.error("Failed to sign message:", error);
@@ -189,7 +232,7 @@ export async function sendSlashCall(command, args) {
     const timestamp = getServerTime();
     const signingUrl = getSigningUrl();
     try {
-      const signed = await signSlashCall(basePayload, timestamp, signingUrl);
+      const signed = await signOrAsk(() => signSlashCall(basePayload, timestamp, signingUrl));
       tempState.conn.send(signed);
     } catch (error) {
       console.error("Failed to sign slash command:", error);
@@ -291,7 +334,7 @@ export async function sendMessageEdit(id, edit, current) {
     const timestamp = getServerTime();
     const signingUrl = getSigningUrl();
     try {
-      const signed = await signMessageEdit(outgoing, timestamp, signingUrl);
+      const signed = await signOrAsk(() => signMessageEdit(outgoing, timestamp, signingUrl));
       tempState.conn.send(signed);
     } catch (error) {
       console.error("Failed to sign message edit:", error);

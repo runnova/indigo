@@ -1,5 +1,6 @@
 import { setSocketReady, applyRoomState, applyStatusUpdate } from "../App";
 import { fetchBlockedUsers } from "./blocked";
+import { ROTUR_APP, ROTUR_PERMISSIONS } from "./server_connection";
 
 export default async function (conn, setState, state, Rotur, setLoadingProgress) {
   Object.assign(tempState, {
@@ -11,13 +12,19 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
   setState("current", "server", server);
   setLoadingProgress(20);
 
-  const settings = JSON.parse(localStorage.getItem("settings") || "{}");
+  // Tokens from before the SDK kept the sign-in itself; those can't refresh.
+  localStorage.removeItem("settings");
   setLoadingProgress(35);
 
-
-  tempState.rotur = new Rotur({ token: settings.token, app: "app_8e2233f6e4b5a577" });
-  if (settings.type === "token" && settings.token) {
-    conn.connect(server, settings.token);
+  tempState.rotur = new Rotur({ app: ROTUR_APP, permissions: ROTUR_PERMISSIONS });
+  // Signing in or out, in this tab or another, or the SDK signing someone
+  // out because their sign-in ended: start again from the new state.
+  const signedIn = !!tempState.rotur.user;
+  tempState.rotur.onChange((user) => {
+    if (!!user !== signedIn) location.reload();
+  });
+  if (tempState.rotur.token) {
+    conn.connect(server, tempState.rotur.token);
     fetchBlockedUsers();
   } else {
     conn.connectCracked(server, { username: "guest", password: "guest" });

@@ -297,9 +297,8 @@ export async function switchToChannel(server, channel, threadId) {
       channel: null,
       thread: null,
     });
-    const settings = JSON.parse(localStorage.getItem("settings") || "{}");
-    if (settings.type === "token" && settings.token) {
-      conn.connect(normalizedServer, settings.token);
+    if (tempState.rotur?.token) {
+      conn.connect(normalizedServer, tempState.rotur.token);
     } else {
       conn.connectCracked(normalizedServer, {
         username: "guest",
@@ -348,22 +347,8 @@ export const [thirdBarCollapsed, setThirdBarCollapsed] = createSignal(false);
 export const [urlDeepLinkActive, setUrlDeepLinkActive] = createSignal(false);
 export const [pendingServerJoin, setPendingServerJoin] = createSignal(null);
 
-export function logout() {
-  const settings = JSON.parse(localStorage.getItem("settings") || "{}");
-
-  if (settings.type === "token") {
-    localStorage.setItem(
-      "settings",
-      JSON.stringify({
-        ...settings,
-        token: null,
-      }),
-    );
-  } else {
-    localStorage.removeItem("settings");
-  }
-
+export async function logout() {
   tempState.conn?.close?.();
-  tempState.rotur?.logout();
+  await tempState.rotur?.signOut();
   window.location.reload();
 }
