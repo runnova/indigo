@@ -405,8 +405,6 @@ function App() {
 
   createEffect(() => {
     // idle servers
-    const settings = JSON.parse(localStorage.getItem("settings") || "{}");
-
     for (const server of state.servers) {
       if (server.src === state.current.server?.src) {
         continue;
@@ -414,9 +412,9 @@ function App() {
 
       ensureConnected(
         server,
-        settings.type === "token"
+        tempState.rotur?.token
           ? {
-              roturToken: settings.token,
+              roturToken: tempState.rotur.token,
             }
           : {
               crackedUser: {
@@ -480,10 +478,8 @@ function App() {
       channel_type: "",
     });
 
-    const settings = JSON.parse(localStorage.getItem("settings") || "{}");
-
-    if (settings.type === "token" && settings.token) {
-      conn.connect(server, settings.token);
+    if (tempState.rotur?.token) {
+      conn.connect(server, tempState.rotur.token);
     } else {
       conn.connectCracked(server, {
         username: "guest",
