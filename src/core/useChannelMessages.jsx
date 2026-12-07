@@ -3,6 +3,7 @@ import { produce } from "solid-js/store";
 import { unreads, setUnreads, state, tempState } from "../App";
 import { playPingSound } from "./pingSound.js";
 import { verifyMessage } from "./useMessageSigning.js";
+import { executeHook } from "./addons/AddonsSystem.jsx";
 import { isEncryptedServer, isSealedMessage, openIncoming } from "./e2ee.js";
 import {
   cacheKey,
@@ -414,6 +415,15 @@ export function createChannelMessages({
       setLastUpdate({
         type: "append",
         message: incomingMessage,
+      });
+    }
+
+    if (updateType === "append") {
+      void executeHook("message:received", {
+        message: incomingMessage,
+        channel: event.channel ?? state.current?.channel ?? null,
+        isSelf: Boolean(myName && incomingMessage.user === myName),
+        currentUser: myName ?? null,
       });
     }
   }

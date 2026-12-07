@@ -179,14 +179,18 @@ export async function signSlashCall(payload, timestamp, signingUrl) {
   return { ...payload, timestamp, nonce, ...proof };
 }
 
-export async function sendMessage(content, attachments, onPayload) {
+export async function sendMessage(content, attachments = [], onPayload, options = {}) {
+  const targetChannel = options.channel ?? state.current.channel;
+  const targetThreadId = options.threadId ?? state.current.thread?.id;
+  const targetReplyTo = options.replyTo ?? state.replying?.id;
+
   let basePayload = {
     cmd: "message_new",
-    channel: state.current.channel,
-    ...(state.current.thread?.id && { thread_id: state.current.thread.id }),
+    channel: targetChannel,
+    ...(targetThreadId && { thread_id: targetThreadId }),
     content,
     attachments,
-    ...(state.replying && { reply_to: state.replying.id }),
+    ...(targetReplyTo && { reply_to: targetReplyTo }),
   };
 
   try {
@@ -198,8 +202,8 @@ export async function sendMessage(content, attachments, onPayload) {
 
   onPayload?.(basePayload);
   const outgoing = await protect(basePayload, {
-    thread: state.current.thread?.id,
-    replyTo: state.replying?.id,
+    thread: targetThreadId,
+    replyTo: targetReplyTo,
   });
   if (!outgoing) return;
 
@@ -216,7 +220,7 @@ export async function sendMessage(content, attachments, onPayload) {
   } else {
     tempState.conn.send(outgoing);
   }
-  if (state.replying) {
+  if (!options.replyTo && state.replying) {
     setState("replying", null);
   }
 }

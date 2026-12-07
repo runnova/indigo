@@ -1,5 +1,6 @@
 
 import { AddonUI, removeAddonPanel } from "./AddonsUI.jsx";
+import { sendMessage } from "../useMessageSigning.js";
 import {
   saveAddonData,
   getAddonData,
@@ -42,6 +43,9 @@ function getAddonIdForUrl(url) {
 
 export async function loadAddon(url) {
   const addonId = getAddonIdForUrl(url);
+  if (addons.has(addonId)) {
+    unloadAddon(addonId);
+  }
 
   try {
     const response = await fetch(url);
@@ -52,7 +56,12 @@ export async function loadAddon(url) {
     const code = await response.text();
 
     const addonAPI = {
-      registerHook,
+      registerHook: (hookName, callback) => {
+        if (typeof callback === "function") {
+          callback.__addonId = addonId;
+        }
+        return registerHook(hookName, callback);
+      },
       executeHook,
       id: addonId,
       UIClass: AddonUI,
@@ -61,6 +70,19 @@ export async function loadAddon(url) {
         getAddonData: (key, defaultValue) =>
           getAddonData(addonId, key, defaultValue),
         getAllAddonData: () => getAllAddonData(addonId),
+      },
+      messages: {
+        sendMessage: (content, options = {}) =>
+          sendMessage(content, options.attachments || [], options.onPayload, options),
+        replyToMessage: (message, content, options = {}) => {
+          const replyTo = typeof message === "object" && message !== null ? message.id : message;
+          const channel = options.channel ?? (typeof message === "object" && message !== null ? message.channel : undefined);
+          return sendMessage(content, options.attachments || [], options.onPayload, {
+            ...options,
+            replyTo,
+            channel,
+          });
+        },
       },
       utils: {
         replaceText: (text, from, to) =>

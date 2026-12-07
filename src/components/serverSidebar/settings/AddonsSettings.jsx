@@ -1,10 +1,21 @@
 import { createSignal, Show, For, onMount } from "solid-js";
-import { getLoadedAddons, loadAddon, unloadAddon } from "../../../core/addons/AddonsSystem";
+import {
+  getLoadedAddons,
+  loadAddon,
+  unloadAddon,
+} from "../../../core/addons/AddonsSystem";
 import { getAddonPanel } from "../../../core/addons/AddonsUI";
 import { renderAddonUIElement } from "../../../core/addons/AddonsUI";
-import { persistAddons, loadPersistedAddons, clearAddonData } from "../../../core/addons/AddonPersistence";
+import {
+  persistAddons,
+  loadPersistedAddons,
+  clearAddonData,
+  exportAddonData,
+  importAddonData,
+} from "../../../core/addons/AddonPersistence";
 import "../../../core/addons/addons.css";
 import { HiOutlineXCircle, HiOutlineChevronDown } from "solid-icons/hi";
+import { notify } from "../../utility/notifications/Notifications";
 
 export function AddonsSettings() {
   const [addonUrl, setAddonUrl] = createSignal("");
@@ -15,7 +26,8 @@ export function AddonsSettings() {
   const [availableAddons, setAvailableAddons] = createSignal([]);
   const [indexError, setIndexError] = createSignal(null);
 
-  const getAddonSrc = (name) => new URL(`addons/${name}.js`, document.baseURI).href;
+  const getAddonSrc = (name) =>
+    new URL(`addons/${name}.js`, document.baseURI).href;
   const findLoadedBySrc = (name) =>
     loadedAddons().find((a) => a.url === getAddonSrc(name));
 
@@ -41,13 +53,16 @@ export function AddonsSettings() {
           await loadAddon(addon.url);
           console.log(`[Settings] Restored addon: ${addon.url}`);
         } catch (error) {
-          console.warn(`[Settings] Failed to restore addon ${addon.url}:`, error);
+          console.warn(
+            `[Settings] Failed to restore addon ${addon.url}:`,
+            error,
+          );
         }
       }
 
       setLoadedAddons([...getLoadedAddons()]);
     } catch (error) {
-      console.error('[Settings] Failed to restore addons:', error);
+      console.error("[Settings] Failed to restore addons:", error);
     } finally {
       setIsLoading(false);
     }
@@ -60,9 +75,15 @@ export function AddonsSettings() {
       const updatedAddons = getLoadedAddons();
       setLoadedAddons([...updatedAddons]);
       persistAddons(updatedAddons);
-      alert(`Addon loaded successfully: ${addonId}`);
+      notify({
+        icon: "success",
+        text: `Addon loaded successfully: ${addonId}`,
+      });
     } catch (error) {
-      alert(`Failed to load addon: ${error.message}`);
+      notify({
+        icon: "warning",
+        text: `Failed to load addon: ${error.message}`,
+      });
     } finally {
       setIsLoading(false);
     }
@@ -71,7 +92,7 @@ export function AddonsSettings() {
   const handleLoadAddon = async () => {
     const url = addonUrl().trim();
     if (!url) {
-      alert("Please enter an addon URL");
+      notify({ icon: "error", text: "Please enter an addon URL" });
       return;
     }
     await installAddon(url);
@@ -89,13 +110,62 @@ export function AddonsSettings() {
         setExpandedAddon(null);
       }
 
-      alert(`Addon unloaded`);
+      notify({ icon: "success", text: "Addon unloaded" });
     }
   };
 
   const getAddonUIPanel = (addonId) => {
     const panelId = `panel-${addonId}`;
     return getAddonPanel(panelId);
+  };
+
+  const handleExportAddonSettings = (addonId) => {
+    try {
+      const json = exportAddonData(addonId);
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${addonId}-settings.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      notify({
+        icon: "error",
+        text: `Failed to export addon settings: ${error.message}`,
+      });
+    }
+  };
+
+  const handleImportAddonSettings = (addon) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".json,application/json";
+    input.onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        setIsLoading(true);
+        const text = await file.text();
+        importAddonData(addon.id, text);
+        unloadAddon(addon.id);
+        await loadAddon(addon.url);
+        const updatedAddons = getLoadedAddons();
+        setLoadedAddons([...updatedAddons]);
+        persistAddons(updatedAddons);
+        notify({ icon: "success", text: "Addon settings imported" });
+      } catch (error) {
+        notify({
+          icon: "error",
+          text: `Failed to import addon settings: ${error.message}`,
+        });
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    input.click();
   };
 
   return (
@@ -128,7 +198,9 @@ export function AddonsSettings() {
               when={availableAddons().length > 0}
               fallback={
                 <p class="addon-manager-empty">
-                  {indexError() ? `Couldn't load addon list (${indexError()})` : "No addons available"}
+                  {indexError()
+                    ? `Couldn't load addon list (${indexError()})`
+                    : "No addons available"}
                 </p>
               }
             >
@@ -141,7 +213,9 @@ export function AddonsSettings() {
                         <div class="addon-manager-item-header x">
                           <div class="addon-manager-item-info">
                             <strong>{item.name}</strong>
-                            <div class="addon-manager-item-url">{item.desc}</div>
+                            <div class="addon-manager-item-url">
+                              {item.desc}
+                            </div>
                           </div>
 
                           <div class="theme-actions">
@@ -151,7 +225,9 @@ export function AddonsSettings() {
                                 <button
                                   class="addon-manager-button addon-manager-button-primary"
                                   disabled={isLoading()}
-                                  onClick={() => installAddon(getAddonSrc(item.name))}
+                                  onClick={() =>
+                                    installAddon(getAddonSrc(item.name))
+                                  }
                                 >
                                   Load
                                 </button>
@@ -201,11 +277,29 @@ export function AddonsSettings() {
                     <div class="addon-manager-item y" data-addon-id={addon.id}>
                       <div class="addon-manager-item-header x">
                         <div class="addon-manager-item-info">
-                          <small class="addon-manager-item-id">{addon.id}</small>
+                          <small class="addon-manager-item-id">
+                            {addon.id}
+                          </small>
                           <div class="addon-manager-item-url">{addon.url}</div>
                         </div>
 
                         <div class="theme-actions">
+                          <button
+                            onClick={() => handleExportAddonSettings(addon.id)}
+                            class="addon-manager-button"
+                            title="Export addon settings as JSON"
+                            disabled={isLoading()}
+                          >
+                            Export
+                          </button>
+                          <button
+                            onClick={() => handleImportAddonSettings(addon)}
+                            class="addon-manager-button"
+                            title="Import addon settings from JSON"
+                            disabled={isLoading()}
+                          >
+                            Import
+                          </button>
                           <Show when={hasUI()}>
                             <button
                               onClick={() =>
@@ -243,7 +337,6 @@ export function AddonsSettings() {
                           </div>
                         )}
                       </Show>
-
                     </div>
                   );
                 }}

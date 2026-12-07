@@ -37,6 +37,8 @@
     padding: .5em;
     border: 1px solid var(--diff-three);
     border-radius: var(--br-tiny);
+    user-select: text;
+    margin-top: .5em;
 
     & h1, h2, h3, h4, h5 {
         margin: .3em 0;
@@ -96,4 +98,8 @@
         border-radius: var(--br-tiny);
         align-items: center;
     }
+}
+
+.addon-ui-text {
+  white-space: pre-line;
 }

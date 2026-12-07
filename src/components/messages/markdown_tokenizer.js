@@ -307,7 +307,10 @@ function tryParseMaskedLink(text, i) {
 
   if (depth !== 0) return null;
 
-  const url = text.slice(urlStart, k - 1);
+  let url = text.slice(urlStart, k - 1).trim();
+  if (url.startsWith('<') && url.endsWith('>')) {
+    url = url.slice(1, -1).trim();
+  }
   const { tokens: labelTokens } = parseInlineContent(label, 0);
 
   return {

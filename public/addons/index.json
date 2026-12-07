@@ -6,5 +6,9 @@
   {
     "name": "textReplace",
     "desc": "Replaces words in your text messages with a different text."
+  },
+  {
+    "name": "autoresponder",
+    "desc": "Automatically replies to incoming messages matching a string, with template support."
   }
 ]

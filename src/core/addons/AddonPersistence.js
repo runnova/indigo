@@ -135,3 +135,39 @@ export function getAddonStorageInfo() {
     return null;
   }
 }
+
+export function exportAddonData(addonId) {
+  const data = getAllAddonData(addonId);
+  return JSON.stringify(
+    {
+      addonId,
+      exportedAt: new Date().toISOString(),
+      data,
+    },
+    null,
+    2,
+  );
+}
+
+export function importAddonData(addonId, jsonInput) {
+  const parsed = typeof jsonInput === 'string' ? JSON.parse(jsonInput) : jsonInput;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Invalid addon settings JSON');
+  }
+
+  const nextData =
+    parsed.data && typeof parsed.data === 'object' && !Array.isArray(parsed.data)
+      ? parsed.data
+      : parsed;
+
+  let allData = {};
+  const stored = localStorage.getItem(ADDON_DATA_KEY);
+  if (stored) {
+    allData = JSON.parse(stored);
+  }
+
+  allData[addonId] = nextData;
+  localStorage.setItem(ADDON_DATA_KEY, JSON.stringify(allData));
+  console.log(`[Persistence] Imported data for addon: ${addonId}`);
+  return nextData;
+}
