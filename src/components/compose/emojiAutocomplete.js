@@ -120,7 +120,7 @@ export function createEmojiAutocomplete() {
     const before = value.slice(0, triggerPos);
     const after = value.slice(cursorPos);
     const text = emoji.custom
-      ? `originChats:<emoji>//${emoji.src}/${emoji.id}`
+      ? `originChats:<emoji>://${emoji.src}/${emoji.id}`
       : emoji.emoji;
     const insertion = `${text} `;
 

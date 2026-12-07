@@ -1453,7 +1453,7 @@ img.channel_icon_image {
         max-height: 200px;
         background-color: var(--bg-three);
         padding: 0.5em;
-        border-radius: var(--br-tiny);
+        border-radius: var(--br-mid);
         display: flex;
         flex-direction: column;
         position: relative;
@@ -1502,6 +1502,7 @@ img.channel_icon_image {
         height: 100%;
         overflow: hidden;
         max-height: 100px;
+        border-radius: var(--br-tiny);
         object-fit: contain;
 
         & > svg {

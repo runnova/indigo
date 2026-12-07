@@ -461,7 +461,7 @@ function renderToken(token, depth = 0) {
       );
 
     case "codeInline":
-      return <kbd key={key}>{token.code}</kbd>;
+      return <code key={key}>{token.code}</code>;
 
     case "codeBlock":
       return (
@@ -796,7 +796,7 @@ function renderTokens(tokens) {
 }
 
 const BIG_EMOJI_CUSTOM_REGEX =
-  /^(?:<emoji:([a-zA-Z0-9.:-]+)\/([a-zA-Z0-9_.-]+)>|originChats:<emoji>\/\/([a-zA-Z0-9.-]+)\/([a-zA-Z0-9_.-]+))$/;
+  /^(?:<emoji:([a-zA-Z0-9.:-]+)\/([a-zA-Z0-9_.-]+)>|originChats:<emoji>:\/\/([a-zA-Z0-9.-]+)\/([a-zA-Z0-9_.-]+))$/;
 
 function isBigEmojiMessage(input) {
   if (!input?.trim()) return false;

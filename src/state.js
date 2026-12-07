@@ -58,6 +58,8 @@ export const defaultState = {
     quickReactions: "👍, ❤️, 😂, 🎉, 👎",
     autoReplyOnPing: false,
     showUnreadAmounts: true,
+    autoApplyUpdates: false,
+    disableClientCache: false,
     smoothMessageActions: false,
     parsemdinstatuses: false,
     blocklists: []

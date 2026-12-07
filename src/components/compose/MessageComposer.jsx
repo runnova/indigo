@@ -7,6 +7,7 @@ import {
   tempState,
   emojiPicker,
   setEmojiPicker,
+  setPreview,
 } from "../../App";
 import { setChannelDraft, getChannelDraft } from "../../state.js";
 import {
@@ -55,6 +56,7 @@ export default function MessageComposer(props) {
   const sendTypinghuh = state.settings.sendTypingStatus;
 
   const [giftOpen, setGiftOpen] = createSignal(false);
+  const [hasText, setHasText] = createSignal(false);
 
   const {
     slashState,
@@ -107,6 +109,7 @@ export default function MessageComposer(props) {
 
     setAttachments([]);
     textarea.value = "";
+    setHasText(false);
     setChannelDraft(state.current.server?.src, props.channel, "");
     autoResize();
   };
@@ -266,6 +269,8 @@ export default function MessageComposer(props) {
                     src={attachment.preview}
                     alt={attachment.name}
                     class="attachment_preview"
+                    style={{ cursor: "pointer" }}
+                    onClick={() => setPreview({ src: attachment.preview, type: "image" })}
                   />
                 </Show>
               </div>
@@ -414,6 +419,7 @@ export default function MessageComposer(props) {
               requestAnimationFrame(autoResize);
             }}
             onInput={(e) => {
+              setHasText(e.currentTarget.value.trim().length > 0);
               setChannelDraft(state.current.server?.src, props.channel, e.target.value);
               parseSlash(e.target.value);
 
@@ -637,7 +643,12 @@ export default function MessageComposer(props) {
             </Show>
           </div>
           <Show when={!slashState.command && state.settings.showSendButton}>
-            <button class="icon_button send_message_button" onClick={handleSend}>
+            <button
+              class="icon_button send_message_button"
+              onClick={handleSend}
+              disabled={!hasText()}
+              style={{ opacity: hasText() ? 1 : 0.5 }}
+            >
               <HiOutlinePaperAirplane />
             </button>
           </Show>

@@ -1,4 +1,5 @@
-import { state } from "../state";
+import { state, setState } from "../state";
+import { getLatestVersion, compareVersions } from "../components/serverSidebar/settings/VersionUpdate.jsx";
 
 export async function registerSW(swUrl = './sw.js') {
   if (!('serviceWorker' in navigator)) return null;
@@ -37,4 +38,33 @@ export async function clearCacheAndReload() {
 
 window.appCache = { register: registerSW, clearCacheAndReload };
 
-window.addEventListener('load', () => registerSW());
+window.addEventListener('load', async () => {
+  const reg = await registerSW();
+
+  if (state.settings.disableClientCache) {
+    try {
+      if (reg?.active) {
+        reg.active.postMessage({ type: 'CLEAR_CACHE' });
+      }
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch (err) {
+      console.error('Failed to clear client cache:', err);
+    }
+  }
+
+  if (state.settings.autoApplyUpdates) {
+    try {
+      const latest = await getLatestVersion();
+      const current = state.settings.version;
+      if (current != null && latest != null && compareVersions(current, latest) < 0) {
+        setState("settings", "version", latest);
+        await clearCacheAndReload();
+      }
+    } catch (err) {
+      console.error('Auto-apply updates failed:', err);
+    }
+  }
+});

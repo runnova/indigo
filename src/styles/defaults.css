@@ -135,7 +135,7 @@ kbd,
 .code_block,
 code {
   background-color: var(--diff-one);
-  padding: 3px 5px;
+  padding: 1px 3px;
   border-radius: var(--br-mid);
   margin: 0;
 }

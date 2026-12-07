@@ -46,21 +46,11 @@ const findMember = (username) => {
 };
 
 const computeRoleIcon = (member, roles) => {
-  const colorMatch = member.roles.find(
-    (roleId) => roles[roleId]?.color === member.color,
-  );
-  const matched = colorMatch && roles[colorMatch];
-  if (matched?.icon) return { icon: matched.icon, name: matched.name };
-
-  const sorted = [...member.roles].sort(
-    (a, b) => (roles[b]?.position ?? -1) - (roles[a]?.position ?? -1),
-  );
-
-  for (const roleId of sorted) {
+  if (!member?.roles?.length || !roles) return null;
+  for (const roleId of member.roles) {
     const role = roles[roleId];
     if (role?.icon) return { icon: role.icon, name: role.name };
   }
-
   return null;
 };
 
@@ -456,7 +446,7 @@ export function Message(props) {
                 </div>
 
                 <div class="reply_text">
-                  <kbd>/{props.interaction.command}</kbd>
+                  <code>/{props.interaction.command}</code>
                 </div>
               </>
             }

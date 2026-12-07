@@ -9,7 +9,7 @@ import {
 import { Portal } from "solid-js/web";
 import { popout, closePopout } from "./popout";
 import MemberProfile from "./MemberPopoutContent";
-import { state } from "../../../App";
+import { state, tempState } from "../../../App";
 
 export default function MemberPopout() {
   let popupRef;
@@ -140,6 +140,10 @@ export default function MemberPopout() {
           typeof data.user === "string"
             ? { username: data.user, roles: [], theme: {} }
             : data.user;
+        const connMember = tempState.conn
+          ?.members?.()
+          ?.find((m) => m.username === user.username || m.name === user.username);
+        const roles = connMember?.roles ?? user.roles ?? [];
 
         return (
           <Portal>
@@ -163,7 +167,7 @@ export default function MemberPopout() {
               <MemberProfile
                 username={user.username}
                 status={data.status?.()}
-                roles={user.roles}
+                roles={roles}
               />
             </div>
           </Portal>

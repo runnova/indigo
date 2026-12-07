@@ -58,7 +58,24 @@ export function ConfigSettings() {
                         Test
                     </button>
                 </div>
-            </div>
+        </div>
+
+        <h2 class="settings_title">Client Updates</h2>
+        <div class="settings_item x">
+          <div class="settings_section_label y">
+            <span>Automatically apply pending updates on load</span>
+            <small>Keep the client up to date.</small>
+          </div>
+          <SettingCheckbox setting="autoApplyUpdates" />
+        </div>
+        <div class="settings_item x">
+          <div class="settings_section_label y">
+            <span>Download the client on every load</span>
+            <small>Never serve a cached client, only useful for developers.</small>
+          </div>
+          <SettingCheckbox setting="disableClientCache" />
+        </div>
+
             <h2 class="settings_title">Client UI</h2>
             <div class="settings_item x">
               <div class="settings_section_label y">

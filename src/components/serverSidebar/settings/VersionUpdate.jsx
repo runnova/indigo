@@ -4,7 +4,7 @@ import { setState, state } from "../../../state";
 
 let versionCheckPromise;
 
-function getLatestVersion() {
+export function getLatestVersion() {
   if (!versionCheckPromise) {
     versionCheckPromise = fetch("version.json", {
       cache: "no-store",
@@ -27,7 +27,7 @@ function getLatestVersion() {
   return versionCheckPromise;
 }
 
-function compareVersions(current, latest) {
+export function compareVersions(current, latest) {
   const a = String(current).split(".").map(Number);
   const b = String(latest).split(".").map(Number);
   const length = Math.max(a.length, b.length);
@@ -59,6 +59,7 @@ function getVersionDifference(current, latest) {
 }
 
 export async function isVersionOutdated() {
+  if (state.settings.disableClientCache) return false;
   const latest = await getLatestVersion();
   const current = state.settings.version;
 

@@ -62,7 +62,6 @@ export function GeneralSettings() {
         <SettingCheckbox setting="showUnreadAmounts" />
       </div>
 
-
       <h2 class="settings_title">Animations</h2>
       <div class="settings_item x">
         <div class="settings_section_label y">

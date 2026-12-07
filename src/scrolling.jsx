@@ -1085,7 +1085,12 @@ export function VirtualMessageList(props) {
                 });
               }}
               onQuickReact={(emoji, messageId, channel) => {
-                props.conn.send({ cmd: "message_react_add", channel, id: messageId, emoji });
+                props.conn.send({
+                  cmd: "message_react_add",
+                  channel: channel ?? props.channel,
+                  id: messageId ?? hoveredMessage()?.id,
+                  emoji,
+                });
               }}
             />
           </div>

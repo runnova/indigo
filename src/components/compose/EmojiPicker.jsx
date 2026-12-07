@@ -472,7 +472,7 @@ export default function EmojiPicker(props) {
                   onClick={() => {
                     props.onSelect(
                       emoji.custom
-                        ? `originChats:<emoji>//${emoji.src}/${emoji.id}`
+                        ? `originChats:<emoji>://${emoji.src}/${emoji.id}`
                         : emoji.emoji,
                     );
                   }}
