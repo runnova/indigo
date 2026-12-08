@@ -88,7 +88,7 @@ export function YouSettings() {
           {(account) => {
             const isActive = () =>
               currentToken()
-                ? account.token === currentToken()
+                ? account.data.access_token === currentToken()
                 : currentUsername() && account.username === currentUsername();
 
             return (
@@ -117,7 +117,7 @@ export function YouSettings() {
                     <button
                       class="hl"
                       onclick={async () => {
-                        await switchAccount(account.token);
+                        await switchAccount(account.data.access_token);
                         setAccounts(getAccounts());
                       }}
                     >
@@ -126,7 +126,7 @@ export function YouSettings() {
                   </Show>
                   <button
                     onclick={() => {
-                      setAccounts(removeAccount(account.token));
+                      setAccounts(removeAccount(account.data.access_token));
                     }}
                   >
                     <HiOutlineXMark></HiOutlineXMark>

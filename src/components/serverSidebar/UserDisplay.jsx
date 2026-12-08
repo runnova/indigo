@@ -77,7 +77,7 @@ export default function UserDisplay(props) {
                         <button
                           class="hl"
                           onclick={async () => {
-                            await switchAccount(account.token);
+                            await switchAccount(account.data.access_token);
                             setAccounts(getAccounts());
                           }}
                         >
@@ -86,7 +86,7 @@ export default function UserDisplay(props) {
                       </Show>
                       <button
                         onclick={() => {
-                          setAccounts(removeAccount(account.token));
+                          setAccounts(removeAccount(account.data.access_token));
                         }}
                       >
                         <HiOutlineXMark></HiOutlineXMark>
