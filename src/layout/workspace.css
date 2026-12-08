@@ -17,12 +17,13 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--ws-line);
   pointer-events: none;
+  opacity: .9;
+  z-index: 99;
 }
 
 .ws-group.focused {
-  border-color: var(--ws-accent);
+    opacity: 1;
 }
 
 .ws-tabbar {
@@ -58,6 +59,7 @@
   box-sizing: border-box;
   background: transparent;
   transition: background 0.15s ease, color 0.15s ease;
+  border-radius: var(--br-mid) var(--br-mid) var(--br-tiny) var(--br-tiny);
 }
 
 .ws-tab:hover {
@@ -68,11 +70,6 @@
 .ws-tab.active {
   color: var(--fg-one, #fff);
   background: var(--bg-one, #000);
-  box-shadow: inset 0 -2px 0 var(--ws-accent);
-}
-
-.ws-group.focused .ws-tab.active {
-  box-shadow: inset 0 -2px 0 var(--ws-accent);
 }
 
 .ws-tab-icon {
@@ -96,12 +93,11 @@
   height: 18px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--br-tiny);
   background: transparent;
   color: inherit;
   opacity: 0.4;
   cursor: pointer;
-  transition: opacity 0.15s, background 0.15s;
 }
 
 .ws-tab:hover .ws-tab-close,
@@ -111,7 +107,7 @@
 
 .ws-tab-close:hover {
   opacity: 1;
-  background: var(--diff-two, rgba(255, 255, 255, 0.15));
+  background: var(--diff-two);
 }
 
 .ws-tab-add {

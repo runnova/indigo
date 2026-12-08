@@ -69,3 +69,11 @@ body {
         box-shadow: none !important;
     }
 }
+
+.ws-tabbar {
+    padding: 0 2em;
+}
+.ws-tab {
+    height: 2em;
+    margin: .35em 0;
+}
