@@ -9,8 +9,6 @@ export const [serverStickers, setServerStickers] = createStore({});
 export const connections = new Map();
 
 export const ROTUR_APP = "app_8e2233f6e4b5a577";
-// Asked for at sign-in. signing:private signs messages; the SDK asks again
-// for anything here the person turned off, when a feature needs it.
 export const ROTUR_PERMISSIONS = ["account:profile", "account:settings", "account:view", "account:signins", "credits:view", "credits:manage", "credits:daily", "friends:view", "friends:manage", "friends:request", "friends:accept", "friends:remove", "friends:cancel", "status:update", "notifications:view", "validators:generate", "signing:keys", "signing:private", "encryption:keys", "blocked:view", "blocked:manage", "cosmetics:view", "cosmetics:equip"];
 
 const pinned = new Set();
@@ -73,8 +71,6 @@ export function pinServer(src) {
     token ? null : { username: "guest", password: "guest" },
   );
 }
-
-// The page reloads once the SDK has signed them out (see useAppInitialization).
 export const removeToken = () => tempState.rotur?.signOut();
 
 export async function fetchRoturValidator(validatorKey) {
@@ -128,8 +124,6 @@ function showSigninDialog() {
   });
 }
 
-// A popup, or this tab goes to rotur.dev and comes back when it's blocked.
-// Either way the page reloads signed in (see useAppInitialization).
 async function requestRoturToken() {
   await tempState.rotur.signIn();
   return tempState.rotur.token;

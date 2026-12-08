@@ -1,0 +1,86 @@
+.you-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 2em 0 1em;
+}
+
+.you-avatar {
+    width: 3.5em;
+    height: 3.5em;
+    border-radius: var(--br-mid);
+    object-fit: cover;
+}
+
+.you-username {
+    margin: 0;
+    font-size: 3em;
+}
+
+.you-section-title {
+    margin-top: 1em;
+}
+
+.you-account-list {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: .5em;
+    margin-bottom: 12px;
+}
+
+.you-empty {
+    opacity: 0.7;
+    margin: 0;
+}
+
+.you-account {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5em;
+    border-radius: var(--br-mid);
+    background: var(--bg-two);
+}
+
+.you-account-info {
+    display: flex;
+    align-items: center;
+    gap: 1em;
+}
+
+.you-account-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--br-tiny);
+    object-fit: cover;
+}
+
+.you-active {
+    font-size: 12px;
+    opacity: 0.7;
+}
+
+.you-account-actions {
+    display: flex;
+    gap: 0.5em;
+
+    &>*{
+        display: flex;
+        border-radius: 1em;
+        aspect-ratio: 1/1;
+        align-items: center;
+        justify-content: center;
+        &:hover {
+       background-color: var(--diff-two);
+    }}
+}
+
+.you-token-input {
+    display: flex;
+    gap: 0.5em;
+    margin-top: 0.5em;
+}
+
+.you-token-input input {
+    flex: 1;
+}

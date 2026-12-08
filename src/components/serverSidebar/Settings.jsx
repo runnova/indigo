@@ -1,6 +1,6 @@
-import { createSignal, For, onMount } from "solid-js";
+import { createSignal, For } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { logout, tempState, state, setState } from "../../App";
+import { state, setState } from "../../App";
 
 import {
   HiOutlineAdjustmentsHorizontal,
@@ -21,6 +21,7 @@ import { AddonsSettings } from "./settings/AddonsSettings.jsx";
 import { BlocklistsSettings } from "./settings/BlocklistsSettings.jsx";
 import VersionUpdate from "./settings/VersionUpdate.jsx";
 import { clearCacheAndReload } from "../../core/swClient.js";
+import { YouSettings } from "./settings/YouSettings.jsx";
 
 function AppIcon(props) {
   return <img src={appIcon} alt="" {...props} />;
@@ -112,31 +113,6 @@ function AboutSettings() {
           onclick={clearCacheAndReload}
         >
           Update Now
-        </button>
-      </div>
-    </>
-  );
-}
-
-function YouSettings() {
-  return (
-    <>
-      <p>Logged in as {tempState.conn.me()?.username}</p>
-      <div class="theme-actions">
-        <button
-          class="hl"
-          onclick={() => {
-            logout();
-          }}
-        >
-          Log Out or Switch Accounts
-        </button>
-        <button
-          onclick={() => {
-            window.open("https://rotur.dev/me/profile", "_blank");
-          }}
-        >
-          Edit Profile
         </button>
       </div>
     </>

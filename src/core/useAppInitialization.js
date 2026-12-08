@@ -1,4 +1,5 @@
 import { setSocketReady, applyRoomState, applyStatusUpdate } from "../App";
+import { isSwitchingAccount } from "./accounts";
 import { fetchBlockedUsers } from "./blocked";
 import { ROTUR_APP, ROTUR_PERMISSIONS } from "./server_connection";
 
@@ -12,15 +13,15 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
   setState("current", "server", server);
   setLoadingProgress(20);
 
-  // Tokens from before the SDK kept the sign-in itself; those can't refresh.
   localStorage.removeItem("settings");
   setLoadingProgress(35);
 
   tempState.rotur = new Rotur({ app: ROTUR_APP, permissions: ROTUR_PERMISSIONS });
-  // Signing in or out, in this tab or another, or the SDK signing someone
-  // out because their sign-in ended: start again from the new state.
+
+  // start auth in fresh state
   const signedIn = !!tempState.rotur.user;
   tempState.rotur.onChange((user) => {
+    if (isSwitchingAccount()) return;
     if (!!user !== signedIn) location.reload();
   });
   if (tempState.rotur.token) {

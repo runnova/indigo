@@ -104,8 +104,6 @@ const normalizeContent = (payload) =>
 const normalizeAttachments = (payload) =>
   Array.isArray(payload.attachments) ? payload.attachments : [];
 
-// Someone who turned off signing at sign-in is asked again here, from a click
-// so the browser lets Rotur's popup open. "Not now" lasts until a reload.
 let signingSkipped = false;
 
 function askToSign(error) {

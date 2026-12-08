@@ -1,72 +1,28 @@
-import { Show, createResource, createEffect, createSignal, onCleanup } from "solid-js";
-import { conn, state, tempState } from "../../App";
+import { Show, createSignal, onCleanup, onMount } from "solid-js";
+import { conn, tempState } from "../../App";
 import { Dynamic } from "solid-js/web";
 
 import {
-  HiOutlineCheckCircle,
-  HiOutlineClock,
-  HiOutlineMinusCircle,
-  HiOutlineEyeSlash,
   HiOutlineChevronDown,
-  HiOutlineChevronUp
+  HiOutlineChevronUp,
+  HiOutlineArrowsRightLeft,
+  HiOutlineXMark
 } from "solid-icons/hi";
 
-const PRESENCES = {
-  online: {
-    icon: HiOutlineCheckCircle,
-    color: "#22c55e"
-  },
-  idle: {
-    icon: HiOutlineClock,
-    color: "#f59e0b"
-  },
-  dnd: {
-    icon: HiOutlineMinusCircle,
-    color: "#ef4444"
-  },
-  invisible: {
-    icon: HiOutlineEyeSlash,
-    color: "#6b7280"
-  }
-};
+import { getAccounts, switchAccount, removeAccount, addAccountWithSignIn } from "../../core/accounts";
 
 export default function UserDisplay(props) {
   const [expanded, setExpanded] = createSignal(false);
+  const [accounts, setAccounts] = createSignal(getAccounts());
+  const [roturUser, setRoturUser] = createSignal(tempState.rotur?.user ?? null);
 
-  const [status] = createResource(
-    () => conn.me()?.username,
-    async username => {
-      if (!username) return null;
-
-      try {
-        return await tempState.rotur.status.get(username);
-      } catch {
-        return null;
-      }
-    }
-  );
-
-  const [presence, setPresence] = createSignal("online");
-
-  const [customStatus, setCustomStatus] = createSignal("");
-
-  let statusTimeout;
-
-  createEffect(() => {
-    const value = customStatus();
-
-    clearTimeout(statusTimeout);
-
-    statusTimeout = setTimeout(() => {
-      tempState.rotur.socket.send({
-        cmd: "set_status",
-        presence: presence(),
-        status: value,
-      });
-    }, 400);
+  onMount(() => {
+    setRoturUser(tempState.rotur?.user ?? null);
+    const unsub = tempState.rotur?.onChange?.((user) => {
+      setRoturUser(user);
+    });
+    onCleanup(() => unsub?.());
   });
-
-  onCleanup(() => clearTimeout(statusTimeout));
 
   const toggle = () => {
     const value = !expanded();
@@ -74,31 +30,9 @@ export default function UserDisplay(props) {
     props.onExpand?.(value);
   };
 
-  const updatePresence = async (value) => {
+  const currentUsername = () =>
+    tempState.conn?.me?.()?.username || roturUser()?.username;
 
-    setPresence(value);
-
-    tempState.rotur.socket.send({
-      cmd: "set_status",
-      presence: value,
-      status: status()?.status,
-    });
-  };
-
-  const updateStatus = async (value) => {
-    setCustomStatus(value);
-
-    tempState.rotur.socket.setStatus();
-
-    tempState.rotur.socket.send({
-      cmd: "set_status",
-      presence: status()?.presence || "online",
-      status: value,
-    });
-  };
-
-  const [menuOpen, setMenuOpen] = createSignal(false);
-  const current = PRESENCES[presence()];
   return (
     <div
       class="user_display"
@@ -106,51 +40,64 @@ export default function UserDisplay(props) {
     >
       <Show when={expanded()}>
         <div class="editor y">
+          <div class="y" style={{ "gap": ".3em", "margin-bottom": ".3em" }}>
+            <For
+              each={accounts()}
+              fallback={
+                <p class="you-empty">No saved accounts yet.</p>
+              }
+            >
+              {(account) => {
+                const isActive = () =>
+                  currentUsername() && account.username === currentUsername();
 
-          <div class="presence">
-
-            <button onClick={() => setMenuOpen(v => !v)}>
-              <Dynamic
-                component={current.icon}
-                size={18}
-                color={current.color}
-              />
-              <span>{presence()}</span>
-
-              <Dynamic
-                component={menuOpen() ? HiOutlineChevronDown : HiOutlineChevronUp}
-                size={16}
-              />
-            </button>
-
-            <Show when={menuOpen()}>
-              <div class="dropup">
-                <For each={Object.entries(PRESENCES)}>
-                  {([name, data]) => (
-                    <button
-                      onClick={() => {
-                        updatePresence(name);
-                        setMenuOpen(false);
-                      }}
-                    >
-                      <Dynamic
-                        component={data.icon}
-                        size={18}
-                        color={data.color}
+                return (
+                  <div class="you-account">
+                    <div class="you-account-info">
+                      <img
+                        src={
+                          account.pfp ||
+                          `https://avatars.rotur.dev/${account.username}`
+                        }
+                        alt={account.username}
+                        class="you-account-avatar"
                       />
-                      <span>{name}</span>
-                    </button>
-                  )}
-                </For>
-              </div>
-            </Show>
+                      <div>
+                        <div class="you-account-name">
+                          {account.username}
+                        </div>
+                        <Show when={isActive()}>
+                          <div class="you-active">Active</div>
+                        </Show>
+                      </div>
+                    </div>
+
+                    <div class="you-account-actions">
+                      <Show when={!isActive()}>
+                        <button
+                          class="hl"
+                          onclick={async () => {
+                            await switchAccount(account.token);
+                            setAccounts(getAccounts());
+                          }}
+                        >
+                          <HiOutlineArrowsRightLeft></HiOutlineArrowsRightLeft>
+                        </button>
+                      </Show>
+                      <button
+                        onclick={() => {
+                          setAccounts(removeAccount(account.token));
+                        }}
+                      >
+                        <HiOutlineXMark></HiOutlineXMark>
+                      </button>
+                    </div>
+                  </div>
+                );
+              }}
+            </For>
           </div>
-          <input
-            type="text"
-            placeholder="What's happening?"
-            value={status()?.status}
-            onInput={e => setCustomStatus(e.currentTarget.value)}
-          />
+
         </div>
       </Show>
       <div class="header x" onClick={toggle}>
@@ -171,9 +118,7 @@ export default function UserDisplay(props) {
 
         <div class="data y fill">
           <span>{conn.me()?.username}</span>
-          <small>
-            {status()?.presence} &bull; {status()?.status}
-          </small>
+          <small>Online</small>
         </div>
 
         <Dynamic
@@ -181,7 +126,6 @@ export default function UserDisplay(props) {
           size={18}
         />
       </div>
-
     </div>
   );
 }

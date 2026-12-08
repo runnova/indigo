@@ -311,6 +311,16 @@ function App() {
   }
   createEffect(() => {
     localStorage.setItem("state", JSON.stringify(getPersistedState()));
+    const token = tempState.rotur?.token;
+    if (token) {
+      localStorage.setItem(
+        `indigo_user_state:${token}`,
+        JSON.stringify({
+          servers: state.servers,
+          serverGroups: state.serverGroups,
+        }),
+      );
+    }
   });
   createEffect(() => {
     const info = conn.serverInfo();

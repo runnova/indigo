@@ -1976,10 +1976,6 @@ img.big_emoji {
 }
 
 .user_display .editor {
-    & > * {
-        padding: 0.5em;
-    }
-
     & .presence {
         position: relative;
         display: flex;

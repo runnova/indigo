@@ -1,5 +1,6 @@
 import { createSignal, createEffect } from "solid-js";
 import { createStore } from "solid-js/store";
+import { getActiveAccountToken } from "./core/accounts.js";
 import {
   ensureConnected,
   serverEmojis,
@@ -148,10 +149,17 @@ export async function previewServer(serverSrc) {
 }
 
 const savedState = JSON.parse(localStorage.getItem("state") || "{}");
+const activeToken = getActiveAccountToken();
+const savedUserState = activeToken
+  ? JSON.parse(localStorage.getItem(`indigo_user_state:${activeToken}`) || "{}")
+  : {};
 
 export const [state, setState] = createStore({
-  servers: savedState.servers ?? defaultState.servers,
-  serverGroups: savedState.serverGroups ?? defaultState.serverGroups,
+  servers: savedUserState.servers ?? savedState.servers ?? defaultState.servers,
+  serverGroups:
+    savedUserState.serverGroups ??
+    savedState.serverGroups ??
+    defaultState.serverGroups,
   current: {
     ...defaultState.current,
     ...(savedState.current ?? {}),
