@@ -1,6 +1,6 @@
 import { Show, For, createSignal, createEffect, onMount, on } from "solid-js";
 import { twemojiUrl } from "../messages/twemoji.js";
-import EmojiPicker from "./EmojiPicker";
+import EmojiPicker from "./composer/EmojiPicker";
 import {
   state,
   setState,
@@ -20,7 +20,7 @@ import {
   HiOutlinePaperAirplane,
   HiOutlineCheck,
 } from "solid-icons/hi";
-import Typing from "./Typing";
+import Typing from "./composer/Typing";
 import {
   attachments,
   setAttachments,
@@ -33,9 +33,9 @@ import {
   SlashForm,
   SlashCloseButton,
   SlashSendButton,
-} from "./SlashComposer";
+} from "./composer/SlashComposer";
 
-import Autocomplete from "./Autocomplete";
+import Autocomplete from "./composer/Autocomplete";
 import { createMentionAutocomplete } from "./mentionAutocomplete";
 import { createChannelAutocomplete } from "./channelAutocomplete";
 import { createEmojiAutocomplete } from "./emojiAutocomplete.js";
@@ -43,7 +43,7 @@ import { sendMessage, sendSlashCall } from "../../core/useMessageSigning";
 
 import { enqueue, flushQueue } from "../../core/pendingQueue.js";
 
-import GiftPopup from "./GiftPopup";
+import GiftPopup from "./composer/GiftPopup";
 
 const MAX_TEXTAREA_HEIGHT = 200;
 const MIN_TEXTAREA_HEIGHT = 26;
@@ -257,21 +257,31 @@ export default function MessageComposer(props) {
                   </div>
                 </div>
 
-                <span style={{ "font-size": "0.75em" }}>
-                  {attachment.progress}%
-                  <span class="cooking">
-                    {attachment.progress === 100 ? <HiOutlineCheck></HiOutlineCheck> :
-                      <div class="loader_spinner"></div>}
-                  </span>
-                </span>
                 <Show when={attachment.preview}>
-                  <img
-                    src={attachment.preview}
-                    alt={attachment.name}
-                    class="attachment_preview"
-                    style={{ cursor: "pointer" }}
-                    onClick={() => setPreview({ src: attachment.preview, type: "image" })}
-                  />
+                  <div className="image_container">
+                    <img
+                      src={attachment.preview}
+                      alt={attachment.name}
+                      class="attachment_preview"
+                      style={{ cursor: "pointer" }}
+                      onClick={() => setPreview({ src: attachment.preview, type: "image" })}
+                    />
+
+                    <Show when={attachment.progress < 100}>
+                      <span class="upload_progress_bar">
+                        <Show when={attachment.progress === 100}>
+                          <span class="upload_progress_bar uploaded">
+                            Uploaded
+                          </span>
+                        </Show>
+                        <div
+                          className="progress"
+                          style={{ width: `${attachment.progress}%` }}
+                        />
+                      </span>
+                    </Show>
+
+                  </div>
                 </Show>
               </div>
             )}

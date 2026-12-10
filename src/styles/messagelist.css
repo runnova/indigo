@@ -381,7 +381,7 @@
 .embed_card {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: .5em;
     padding: 10px;
     border-left: 4px solid var(--hl-two);
     background: var(--diff-two);
@@ -389,6 +389,7 @@
     text-decoration: none;
     color: inherit;
     max-width: 520px;
+    align-items: stretch;
 
     & > * {
         white-space: pre-wrap;
@@ -396,15 +397,18 @@
     }
 
     & img {
-        max-width: 200px;
-        max-height: 200px;
-        object-fit: contain;
+        width: 100%;
+        max-height: 330px;
+        height: auto;
+        object-fit: scale-down;
+        border-radius: var(--br-mid);
+        object-position: left;
     }
 
     & > .col {
         display: inherit;
         flex-direction: column;
-        gap: 0.5em;
+        gap: 0.3em;
 
         &:first-child {
             width: 0;
@@ -437,6 +441,8 @@
 .embed_timestamp {
     font-size: 12px;
     color: var(--fg-dim);
+    display: flex;
+    height: 100%;
 }
 
 .forum-thread-header {

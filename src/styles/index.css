@@ -1490,25 +1490,31 @@ img.channel_icon_image {
         }
     }
 
-    & .attachment_preview {
-        color: var(--hl-one);
+    .image_container {
+        position: relative;
         display: flex;
         align-items: center;
         justify-content: center;
         flex: 1;
         gap: 0.5em;
         margin-top: 5px;
-        background-color: var(--bg-one);
         height: 100%;
         overflow: hidden;
-        max-height: 100px;
-        border-radius: var(--br-tiny);
-        object-fit: contain;
 
-        & > svg {
-            font-size: 3em;
-            text-shadow: 0 0 5px;
-            transform: translate(-40px, 13px);
+        & .attachment_preview {
+            color: var(--hl-one);
+            background-color: var(--bg-one);
+            max-height: 100px;
+            height: 100%;
+            width: 100%;
+            border-radius: var(--br-tiny);
+            object-fit: contain;
+
+            & > svg {
+                font-size: 3em;
+                text-shadow: 0 0 5px;
+                transform: translate(-40px, 13px);
+            }
         }
     }
 }
@@ -2779,4 +2785,23 @@ hr.channelPageList {
 .pane_message_list {
     margin: .5em;
     margin-top: 0;
+}
+
+.upload_progress_bar {
+    display: flex;
+    position: absolute;
+    height: 5px;
+    background: var(--diff-two);
+    margin: .5em;
+    padding: 3px;
+    width: calc(100% - 1em);
+    bottom: 0;
+    border-radius: 2em;
+
+    &>.progress {
+        height: 100%;
+        width: 0;
+        background: var(--hl-one);
+        border-radius: 2em;
+    }
 }

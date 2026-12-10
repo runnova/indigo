@@ -71,16 +71,18 @@ export function Embed(props) {
     return <Custom url={embed.url} embed={embed} />;
   }
 
+  const [isHorizontal, setIsHorizontal] = createSignal(false);
+
   return (
     <a
       href={embed.url}
       target="_blank"
       rel="noopener noreferrer"
-      class="embed_card x"
+      class={`embed_card ${isHorizontal() ? "y" : "x"}`}
     >
-      <div className="col fill">
+      <div className="col fill" style={{ width: !isHorizontal() ? "0" : "100%" }}>
         {embed.url && (
-          <div class="embed_url">{embed.url.replace(/(^\w+:|^)\/\//, "")}</div>
+          <div class="embed_url">{embed.url.replace(/^(?:https?:\/\/)?(?:www\.)?([^\/:?#]+).*$/i, '$1')}</div>
         )}
         {embed.author && (
           <div class="embed_author">
@@ -113,10 +115,18 @@ export function Embed(props) {
           </div>
         )}
       </div>
-      <div className="col">
+      <div className={`col`} style={{"width": isHorizontal() ? "100%" : "fit-content", "height": isHorizontal() ? "fit-content" : "8em"}}>
         {embed.image && (
           <div class="embed_timestamp">
-            <img src={embed.image.url} alt="" />
+            <img
+              src={embed.image.url}
+              alt=""
+              onLoad={(e) => {
+                const img = e.currentTarget;
+                setIsHorizontal(img.naturalWidth / img.naturalHeight >= 1.5);
+                console.log(img.src, img.naturalWidth / img.naturalHeight, isHorizontal())
+              }}
+            />
           </div>
         )}
       </div>
