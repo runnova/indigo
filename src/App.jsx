@@ -25,7 +25,7 @@ import {
 import { Workspace, TabBarToggle } from "./layout/Workspace.jsx";
 
 import FavoritesSidebar from "./components/favorites/FavoritesSidebar.jsx";
-import { isFavorite, toggleFavorite, openFavorites } from "./core/favorites.js";
+import { isFavorite, toggleFavorite } from "./core/favorites.js";
 
 const appIcon = `${import.meta.env.BASE_URL}icon.svg`;
 
@@ -307,6 +307,7 @@ function App() {
       serverChannels: state.serverChannels,
       theme: state.theme,
       settings: state.settings,
+      validators: state.validators,
     };
   }
   createEffect(() => {
@@ -399,7 +400,7 @@ function App() {
     setUnreads("servers", serverSrc, channel, { count: 0, ping_count: 0 });
   });
   createEffect(() => {
-    console.log("current.server =", state.current.server);
+    console.log("Opening", state.current.server?.name, (state.current.channel || ""), (state.current.thread?.name || ""));
   });
 
   createEffect(() => {

@@ -1,4 +1,4 @@
-import { createSignal, createEffect, on, batch } from "solid-js";
+import { createSignal, createEffect, on, onCleanup, batch } from "solid-js";
 import { produce } from "solid-js/store";
 import { unreads, setUnreads, state, tempState } from "../App";
 import { playPingSound } from "./pingSound.js";
@@ -15,6 +15,8 @@ import {
 } from "../components/channelCache.js";
 
 const LOAD_OLDER_COOLDOWN_MS = 500;
+const LOAD_NEWER_COOLDOWN_MS = 500;
+const LOAD_REQUEST_TIMEOUT_MS = 10000;
 
 const MAX_MESSAGES = 200;
 const TRIM_TO = 150;
@@ -136,13 +138,39 @@ export function createChannelMessages({
   const [loadingOlder, setLoadingOlder] = createSignal(false);
   const [loadingInitial, setLoadingInitial] = createSignal(true);
   const [hasOlderMessages, setHasOlderMessages] = createSignal(true);
+  const [hasNewerMessages, setHasNewerMessages] = createSignal(false);
   const [lastUpdate, setLastUpdate] = createSignal(null);
 
   let loadingOlderLock = false;
+  let loadingNewerLock = false;
   let lastLoadTime = 0;
+  let lastNewerLoadTime = 0;
   let pendingDirection = null;
   let pendingAnchorId = null;
+  let pendingLoadTimer = null;
   let loadedKey = null;
+
+  function clearPendingLoad() {
+    if (pendingLoadTimer) clearTimeout(pendingLoadTimer);
+    pendingLoadTimer = null;
+    pendingDirection = null;
+    pendingAnchorId = null;
+    loadingOlderLock = false;
+    loadingNewerLock = false;
+    setLoadingOlder(false);
+  }
+
+  function armPendingLoadTimeout(direction) {
+    if (pendingLoadTimer) clearTimeout(pendingLoadTimer);
+    pendingLoadTimer = setTimeout(() => {
+      if (pendingDirection !== direction) return;
+      clearPendingLoad();
+    }, LOAD_REQUEST_TIMEOUT_MS);
+  }
+
+  onCleanup(() => {
+    if (pendingLoadTimer) clearTimeout(pendingLoadTimer);
+  });
 
   function request(payload) {
     sendRequest({
@@ -171,9 +199,10 @@ export function createChannelMessages({
     const sig = `${serverSrc()}|${channel()}|${threadId?.() ?? ""}`;
     if (sig === lastLoadSig) return;
     lastLoadSig = sig;
-    pendingDirection = null;
-    pendingAnchorId = null;
-    loadingOlderLock = false;
+    clearPendingLoad();
+    lastLoadTime = 0;
+    lastNewerLoadTime = 0;
+    setHasNewerMessages(false);
 
     loadedKey = currentKey();
 
@@ -182,6 +211,7 @@ export function createChannelMessages({
       batch(() => {
         setMessages(hit.messages);
         setHasOlderMessages(hit.hasOlder);
+        setHasNewerMessages(false);
         setLoadingOlder(false);
         setLoadingInitial(false);
         setLastUpdate({ type: "initial" });
@@ -192,6 +222,7 @@ export function createChannelMessages({
     batch(() => {
       setMessages([]);
       setHasOlderMessages(true);
+      setHasNewerMessages(false);
       setLastUpdate(null);
     });
     fetchInitial();
@@ -199,14 +230,14 @@ export function createChannelMessages({
 
   function reload() {
     loadedKey = currentKey();
-    loadingOlderLock = false;
+    clearPendingLoad();
     lastLoadTime = 0;
-    pendingDirection = null;
-    pendingAnchorId = null;
+    lastNewerLoadTime = 0;
 
     batch(() => {
       setMessages([]);
       setHasOlderMessages(true);
+      setHasNewerMessages(false);
       setLoadingOlder(false);
       setLastUpdate(null);
     });
@@ -218,7 +249,7 @@ export function createChannelMessages({
     const now = Date.now();
 
     if (now - lastLoadTime < LOAD_OLDER_COOLDOWN_MS) return;
-    if (loadingOlderLock || loadingOlder() || !hasOlderMessages()) return;
+    if (loadingOlderLock || loadingNewerLock || pendingDirection || loadingOlder() || !hasOlderMessages()) return;
 
     const anchor = oldestId();
     if (!anchor) return;
@@ -228,6 +259,7 @@ export function createChannelMessages({
     pendingDirection = "older";
     pendingAnchorId = anchor;
     setLoadingOlder(true);
+    armPendingLoadTimeout("older");
 
     request({
       cmd: "messages_around",
@@ -245,11 +277,20 @@ export function createChannelMessages({
   }
 
   function loadNewer() {
+    const now = Date.now();
+
+    if (now - lastNewerLoadTime < LOAD_NEWER_COOLDOWN_MS) return;
+    if (loadingNewerLock || loadingOlderLock || pendingDirection) return;
+    if (!hasNewerMessages()) return;
+
     const anchor = newestId();
     if (!anchor) return;
 
+    lastNewerLoadTime = now;
+    loadingNewerLock = true;
     pendingDirection = "newer";
     pendingAnchorId = anchor;
+    armPendingLoadTimeout("newer");
 
     request({
       cmd: "messages_around",
@@ -262,8 +303,10 @@ export function createChannelMessages({
   }
 
   function jumpToMessage(id) {
+    clearPendingLoad();
     pendingDirection = "jump";
     pendingAnchorId = id;
+    armPendingLoadTimeout("jump");
 
     request({
       cmd: "messages_around",
@@ -320,10 +363,19 @@ export function createChannelMessages({
     const direction = pendingDirection;
     const targetId = pendingAnchorId;
 
-    const anchor = targetId ? captureAnchorPosition(targetId) : null;
+    if (!direction) return;
 
+    const anchor = targetId ? captureAnchorPosition(targetId) : null;
+    const previousNewestId = newestId();
+
+    if (pendingLoadTimer) clearTimeout(pendingLoadTimer);
+    pendingLoadTimer = null;
     pendingDirection = null;
     pendingAnchorId = null;
+    loadingOlderLock = false;
+    loadingNewerLock = false;
+
+    let reachedLiveEnd = false;
 
     batch(() => {
       setMessages((prev) => {
@@ -337,22 +389,35 @@ export function createChannelMessages({
           map.set(m.id, m);
         }
 
-        return [...map.values()].sort((a, b) => {
+        const merged = [...map.values()].sort((a, b) => {
           const ta = Number(a.timestamp);
           const tb = Number(b.timestamp);
 
           if (ta !== tb) return ta - tb;
           return String(a.id).localeCompare(String(b.id));
         });
+
+        if (direction === "newer") {
+          const previousNewestIndex = merged.findIndex(
+            (m) => m.id === previousNewestId,
+          );
+          reachedLiveEnd =
+            previousNewestIndex === -1 ||
+            previousNewestIndex === merged.length - 1;
+        }
+
+        return merged;
       });
 
       if (direction === "older") {
         setHasOlderMessages(incoming.length >= PAGE_SIZE);
         setLoadingOlder(false);
+      } else if (direction === "jump") {
+        setHasNewerMessages(true);
+      } else if (direction === "newer") {
+        setHasNewerMessages(!reachedLiveEnd);
       }
     });
-
-    loadingOlderLock = false;
 
     restoreAnchorPosition(anchor);
 
@@ -364,6 +429,10 @@ export function createChannelMessages({
     } else if (direction === "older") {
       setLastUpdate({
         type: "prepend",
+      });
+    } else if (direction === "newer") {
+      setLastUpdate({
+        type: "newer",
       });
     }
   }
@@ -614,8 +683,10 @@ export function createChannelMessages({
     loadingOlder,
     loadingInitial,
     hasOlderMessages,
+    hasNewerMessages,
     lastUpdate,
     loadOlder,
+    loadNewer,
     jumpToMessage,
     reload,
   };

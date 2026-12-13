@@ -121,6 +121,8 @@ export default function ServerBar(props) {
   const [dragOverServerSrc, setDragOverServerSrc] = createSignal(null);
   const [outdated] = createResource(() => state.settings.version, isVersionOutdated);
 
+  console.log(`Indigo ${state.settings.version || "Developer"}`)
+
   const groups = () => props.groups ?? [];
 
   function showSettings(id = "general") {

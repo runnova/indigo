@@ -1,4 +1,4 @@
-import { createSignal, createEffect } from "solid-js";
+import { createSignal, createEffect, createRoot } from "solid-js";
 
 const STORAGE_KEY = "themes";
 
@@ -64,17 +64,20 @@ function syncQuickCss() {
   ensureQuickStyle().textContent = quickCss();
 }
 
-createEffect(() => {
-  syncThemes();
-  syncQuickCss();
 
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify({
-      themes: themes(),
-      quickCss: quickCss()
-    })
-  );
+createRoot((dispose) => {
+  createEffect(() => {
+    syncThemes();
+    syncQuickCss();
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        themes: themes(),
+        quickCss: quickCss()
+      })
+    );
+  });
 });
 
 export function listThemes() {

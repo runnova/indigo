@@ -1,11 +1,9 @@
-import { createSignal, createEffect } from "solid-js";
+import { createSignal, createEffect, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
 import { getActiveAccountToken } from "./core/accounts.js";
 import {
-  ensureConnected,
   serverEmojis,
 } from "./core/server_connection.jsx";
-import { updateClockOffset } from "./core/useMessageSigning.js";
 
 export const [emojiPicker, setEmojiPicker] = createStore({
   open: false,
@@ -27,6 +25,7 @@ export const defaultState = {
   replying: null,
   editing: null,
   blocked: [],
+  validators: {},
   thirdBarContext: "members",
   searchQuery: "",
   theme: {
@@ -182,6 +181,7 @@ export const [state, setState] = createStore({
     ...defaultState.settings,
     ...(savedState.settings ?? {}),
   },
+  validators: savedState.validators ?? {},
 });
 
 export const [serverBarWidth, setServerBarWidth] = createSignal(
@@ -196,25 +196,31 @@ export const [thirdBarWidth, setThirdBarWidth] = createSignal(
   state.settings.thirdBarWidth,
 );
 
-createEffect(() => {
-  setState("settings", "firstBarWidth", firstBarWidth());
-});
-
-createEffect(() => {
-  setState("settings", "thirdBarWidth", thirdBarWidth());
-});
-
-createEffect(() => {
-  setState("settings", "serverBarWidth", serverBarWidth());
-});
-
 export var tempState = {};
 tempState.preAckUnreadCounts = {};
 
-createEffect(() => {
-  if (serverEmojis)
-    tempState.serverEmojis = { ...serverEmojis };
+const dispose = createRoot((dispose) => {
+    createEffect(() => {
+        setState("settings", "firstBarWidth", firstBarWidth());
+    });
+
+    createEffect(() => {
+        setState("settings", "thirdBarWidth", thirdBarWidth());
+    });
+
+    createEffect(() => {
+        setState("settings", "serverBarWidth", serverBarWidth());
+    });
+
+    createEffect(() => {
+      if (serverEmojis)
+        tempState.serverEmojis = { ...serverEmojis };
+    });
+
+    return dispose;
 });
+
+
 
 window.tempState = tempState;
 window.state = state;

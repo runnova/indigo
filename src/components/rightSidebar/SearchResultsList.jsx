@@ -60,7 +60,6 @@ export default function SearchResultsList(props) {
           {(msg, i) => (
             <Message
               onClick={() => {
-                console.log(32, msg);
                 tempState.virtMsgList.jumpToMessage(msg.id);
               }}
               username={msg.user}

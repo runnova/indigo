@@ -1,3 +1,4 @@
+import { notify } from "../components/utility/notifications/Notifications.jsx";
 import { state, setState, switchToChannel } from "../state.js";
 
 export const getFavorites = () => state.settings.favoriteSpace ?? [];
@@ -22,9 +23,11 @@ export function toggleFavorite(server, channel) {
 
   if (isFavorite(server.src, channel.name)) {
     removeFavorite(server.src, channel.name);
+    notify({text: `#${channel.name} removed from favorites.`})
     return;
   }
 
+  notify({text: `#${channel.name} added to favorites.`})
   setState("settings", "favoriteSpace", (favs) => [
     ...(favs ?? []),
     {

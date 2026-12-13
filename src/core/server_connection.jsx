@@ -9,14 +9,42 @@ export const [serverStickers, setServerStickers] = createStore({});
 export const connections = new Map();
 
 export const ROTUR_APP = "app_8e2233f6e4b5a577";
-export const ROTUR_PERMISSIONS = ["account:profile", "account:settings", "account:view", "account:signins", "credits:view", "credits:manage", "credits:daily", "friends:view", "friends:manage", "friends:request", "friends:accept", "friends:remove", "friends:cancel", "status:update", "notifications:view", "validators:generate", "signing:keys", "signing:private", "encryption:keys", "blocked:view", "blocked:manage", "cosmetics:view", "cosmetics:equip"];
+export const ROTUR_PERMISSIONS = [
+  "account:profile",
+  "account:settings",
+  "account:view",
+  "account:signins",
+  "credits:view",
+  "credits:manage",
+  "credits:daily",
+  "friends:view",
+  "friends:manage",
+  "friends:request",
+  "friends:accept",
+  "friends:remove",
+  "friends:cancel",
+  "status:update",
+  "notifications:view",
+  "validators:generate",
+  "signing:keys",
+  "signing:private",
+  "encryption:keys",
+  "blocked:view",
+  "blocked:manage",
+  "cosmetics:view",
+  "cosmetics:equip",
+];
 
 const pinned = new Set();
 const [connVersion, bumpConn] = createSignal(0);
 
 function sendOn(connection, payload) {
   const ws = connection.ws;
-  if (!ws || ws.readyState !== WebSocket.OPEN || connection.state.status !== "ready") {
+  if (
+    !ws ||
+    ws.readyState !== WebSocket.OPEN ||
+    connection.state.status !== "ready"
+  ) {
     connection.pending.push(payload);
     return;
   }
@@ -37,7 +65,16 @@ function createView(connection) {
   const [lastEvent, setLastEvent] = createSignal(null);
 
   return {
-    status, error, serverInfo, me, channels, roles, emojis, members, membersOnline, lastEvent,
+    status,
+    error,
+    serverInfo,
+    me,
+    channels,
+    roles,
+    emojis,
+    members,
+    membersOnline,
+    lastEvent,
     send: (payload) => sendOn(connection, payload),
     emit: (packet) => setLastEvent({ ...packet, _ts: Date.now() }),
     sync() {
@@ -74,15 +111,33 @@ export function pinServer(src) {
 export const removeToken = () => tempState.rotur?.signOut();
 
 export async function fetchRoturValidator(validatorKey) {
+  const FIVE_MINUTES = 5 * 60 * 1000;
+  const now = Date.now();
+
+  const cached = state.validators?.[validatorKey];
+
+  if (cached && cached.expiry > now) {
+    return cached.validator;
+  }
+
   if (!tempState.rotur?.token) {
     throw new Error("Not signed in to Rotur");
   }
+
   const data = await tempState.rotur.validators.generate(validatorKey);
+
   if (!data?.validator) {
     throw new Error("Rotur response missing validator field");
   }
+
+  setState("validators", validatorKey, {
+    validator: data.validator,
+    expiry: Date.now() + FIVE_MINUTES,
+  });
+
   return data.validator;
 }
+
 function showSigninDialog() {
   return new Promise((resolve, reject) => {
     const dialog = document.createElement("dialog");
@@ -475,6 +530,7 @@ function handlePacketInner(connection, packet) {
       setUnreads("servers", connection.src, "online", true);
       connection.state.status = "ready";
       connection.state.me = packet.user ?? null;
+      connection.state.channels = packet.channels ?? [];
 
       while (connection.pending.length) {
         connection.ws.send(JSON.stringify(connection.pending.shift()));
@@ -626,7 +682,8 @@ function handlePacketInner(connection, packet) {
           }),
         );
 
-        connection.ws.send(JSON.stringify({ cmd: "channels_get" }));
+        if (!packet.channels.length > 0)
+          connection.ws.send(JSON.stringify({ cmd: "channels_get" }));
         connection.ws.send(JSON.stringify({ cmd: "users_list" }));
         connection.ws.send(JSON.stringify({ cmd: "users_online" }));
         connection.ws.send(JSON.stringify({ cmd: "roles_list" }));

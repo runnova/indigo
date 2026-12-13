@@ -641,7 +641,7 @@ iframe#rotur-auth {
 .member_section_label {
     color: var(--fg-dim);
     font-size: small;
-    padding: .3em .7em;
+    padding: 0.3em 0.7em;
     text-transform: capitalize;
     transition: color 0.2s;
     outline: none;
@@ -687,16 +687,39 @@ iframe#rotur-auth {
         max-width: calc(100% - 0.4em);
         margin: 0 0.3em;
 
-        & .activity_display img{
+        & .activity_display img {
             max-width: 100%;
             &.activity_image {
-            width: 10pt;
-        }}
+                width: 10pt;
+            }
+        }
 
         & > * {
             overflow: hidden;
             white-space: nowrap;
             text-overflow: ellipsis;
+        }
+
+        & .device_indicator {
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            width: fit-content;
+            height: 20px;
+            color: rgb(53 184 53);
+            background: var(--bg-one);
+            z-index: 2;
+            padding: 2px;
+            border-radius: 4px;
+        }
+
+        & .device_indicator svg {
+            width: fit-content;
+            height: 10px;
+            stroke-width: 2;
         }
 
         & .pfpWO {
@@ -2228,7 +2251,7 @@ img.big_emoji {
     bottom: 1em;
     right: 1em;
     z-index: 99;
-    padding: .5em;
+    padding: 0.5em;
     background-color: var(--bg-three);
     border-radius: var(--br-mid);
     display: flex;
@@ -2531,22 +2554,20 @@ hr.channelPageList {
     position: absolute;
     bottom: -3%;
     right: -3%;
-    width: 25% !important;
+    max-width: 25% !important;
     height: 25% !important;
-    border-radius: 50%;
-    border: 2px solid var(--bg-one);
 }
 
 .status_dot.online {
-    background: #43b581;
+    color: #43b581;
 }
 
 .status_dot.idle {
-    background: #faa61a;
+    color: #faa61a;
 }
 
 .status_dot.offline {
-    background: #f04747;
+    color: #f04747;
 }
 
 .loader_overlay {
@@ -2754,11 +2775,11 @@ hr.channelPageList {
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    padding: 0 .5em;
-    padding-bottom: .5em;
-    opacity: .5;
+    padding: 0 0.5em;
+    padding-bottom: 0.5em;
+    opacity: 0.5;
     border-bottom: var(--br-thicc) solid var(--diff-three);
-    margin-bottom: .5em;
+    margin-bottom: 0.5em;
     box-sizing: border-box;
 }
 
@@ -2783,7 +2804,7 @@ hr.channelPageList {
 }
 
 .pane_message_list {
-    margin: .5em;
+    margin: 0.5em;
     margin-top: 0;
 }
 
@@ -2792,13 +2813,13 @@ hr.channelPageList {
     position: absolute;
     height: 5px;
     background: var(--diff-two);
-    margin: .5em;
+    margin: 0.5em;
     padding: 3px;
     width: calc(100% - 1em);
     bottom: 0;
     border-radius: 2em;
 
-    &>.progress {
+    & > .progress {
         height: 100%;
         width: 0;
         background: var(--hl-one);

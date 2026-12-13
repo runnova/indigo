@@ -2,10 +2,12 @@ import { Show, createMemo } from "solid-js";
 import { openPopout } from "./popout";
 import { tempState, presenceStore } from "../../../App";
 import {
-  HiOutlinePlay,
   HiOutlineComputerDesktop,
-  HiOutlineDevicePhoneMobile,
+  HiOutlineGlobeAlt,
+  HiSolidDevicePhoneMobile,
   HiOutlineCommandLine,
+  HiOutlinePlay,
+  HiSolidComputerDesktop,
 } from "solid-icons/hi";
 import { parseMarkdown } from "../../messages/ParseMarkdown";
 
@@ -18,6 +20,19 @@ export default function MemberItem(props) {
 
   const roleId = () => props.getHoistedRole(member()) ?? member().roles?.[0];
   const role = () => props.roles?.[roleId()];
+
+  const bestDevice = createMemo(() => {
+    const devices = [
+      ...(member()?.clients ?? []),
+      ...(member()?.devices ?? []),
+    ];
+
+    if (devices.includes("computer")) return HiSolidComputerDesktop;
+    if (devices.includes("web")) return HiSolidGlobeAlt;
+    if (devices.includes("mobile")) return HiSolidDevicePhoneMobile;
+
+    return null;
+  });
 
   return (
     <div
@@ -40,16 +55,13 @@ export default function MemberItem(props) {
             loading="lazy"
           />
         )}
-        {userStatus() && (
-          <span
-            class="status_dot"
-            data-tooltip={userStatus().presence}
-            classList={{
-              online: userStatus().presence === "online",
-              idle: userStatus().presence === "idle",
-              offline: userStatus().presence === "dnd" || !userStatus().presence,
-            }}
-          />
+        {bestDevice() && (
+          <span class="status_dot device_indicator" data-tooltip={bestDevice() === HiOutlineComputerDesktop ? "Desktop" : bestDevice() === HiOutlineGlobeAlt ? "Web" : "Mobile"}>
+            {(() => {
+              const Icon = bestDevice();
+              return <Icon />;
+            })()}
+          </span>
         )}
       </div>
       <div class="data y fill">
@@ -82,12 +94,8 @@ export default function MemberItem(props) {
             ...(props.user.devices ?? []),
           ].map((item) => {
             const icons = {
-              computer: HiOutlineComputerDesktop,
-              mobile: HiOutlineDevicePhoneMobile,
-              console: HiOutlineCommandLine,
-              terminal: HiOutlineCommandLine,
             };
-            if (item === "indigo") {
+            if (item === "indigo" && props.user.username != tempState.conn?.me?.()?.username) {
               return (
                 <img
                   class="client_icon"

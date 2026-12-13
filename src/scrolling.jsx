@@ -34,7 +34,6 @@ let fakeId = 0;
 
 export function addFakeMessage(data) {
   const now = Math.floor(Date.now() / 1000);
-  console.log(data);
 
   setFakeMessages((messages) => [
     ...messages,
@@ -62,30 +61,10 @@ export function clearFakeMessages() {
   setFakeMessages([]);
 }
 
-const [fetchedReplies, setFetchedReplies] = createSignal(new Map());
-const pendingReplyFetches = new Set();
-
-function getCachedReply(id) {
-  return fetchedReplies().get(id);
-}
-
-function requestReplyMessage(channel, id) {
-  if (!id || pendingReplyFetches.has(id)) return;
-  if (fetchedReplies().has(id)) return;
-  if (!tempState?.conn?.send) return;
-
-  pendingReplyFetches.add(id);
-  tempState.conn.send({
-    cmd: "message_get",
-    channel,
-    id,
-  });
-}
-
-let getMessage = () => undefined;
-
 let activeLookup = () => undefined;
-export function getMessageById(id) { return activeLookup(id); }
+export function getMessageById(id) {
+  return activeLookup(id);
+}
 
 export function createMessageLookup(messages) {
   return createMemo(() => {
@@ -98,12 +77,19 @@ export function createMessageLookup(messages) {
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 const SCROLL_NEAR_TOP = 100;
 const SCROLL_NEAR_BOTTOM = 80;
+const SCROLL_LOAD_NEWER_PX = 400;
+const SECTION_SIZE = 15;
+const MAX_SECTIONS = 6;
 
 export function VirtualMessageList(props) {
   let rootEl;
   let scrollEl;
+  let innerEl;
   let resizeObserver;
   let shiftWindowRaf = null;
+  let scrollToMessageTimeout;
+  let hideTimer;
+  let windowStart = 0;
 
   const isActive = () => (props.active ? props.active() : true);
 
@@ -119,7 +105,16 @@ export function VirtualMessageList(props) {
 
   const unreadTracking = createUnreadTracking();
 
-  let innerEl;
+  const [scrollLocked, setScrollLocked] = createSignal(true);
+  const [sectionList, setSectionList] = createSignal([]);
+  const [showNewIndicator, setShowNewIndicator] = createSignal(false);
+  const [hoveredMessage, setHoveredMessage] = createSignal(null);
+  const [hoverRect, setHoverRect] = createSignal(null);
+  const [showScrollButton, setShowScrollButton] = createSignal(false);
+  const [unreadCount, setUnreadCount] = createSignal(0);
+  const [pendingJumpId, setPendingJumpId] = createSignal(null);
+  const [pendingReadSnapshot, setPendingReadSnapshot] = createSignal(null);
+  const [unreadDividerId, setUnreadDividerId] = createSignal(null);
 
   function attachResizeObserver(el) {
     resizeObserver?.disconnect();
@@ -151,7 +146,6 @@ export function VirtualMessageList(props) {
   onCleanup(() => {
     if (shiftWindowRaf) cancelAnimationFrame(shiftWindowRaf);
   });
-  let scrollToMessageTimeout;
 
   function scrollToMessage(messageId, behavior = "smooth") {
     const el = scrollEl?.querySelector(`[data-id="${messageId}"]`);
@@ -185,11 +179,12 @@ export function VirtualMessageList(props) {
 
   const {
     messages: realMessages,
-    loadingOlder,
     loadingInitial,
     hasOlderMessages,
+    hasNewerMessages,
     lastUpdate,
     loadOlder,
+    loadNewer,
     jumpToMessage,
     reload,
   } = createChannelMessages({
@@ -205,8 +200,10 @@ export function VirtualMessageList(props) {
 
   const messages = createMemo(() => [...realMessages(), ...fakeMessages()]);
   const messageMap = createMessageLookup(messages);
-  const getMessageById = (id) => messageMap().get(id);
-  createEffect(() => { if (isActive()) activeLookup = getMessageById; });
+  const getLocalMessageById = (id) => messageMap().get(id);
+  createEffect(() => {
+    if (isActive()) activeLookup = getLocalMessageById;
+  });
 
   const prevById = createMemo(() => {
     const map = new Map();
@@ -240,11 +237,13 @@ export function VirtualMessageList(props) {
     const channel = props.channel;
     if (!channel) return;
 
-    if (update.type === "append" && !(scrollLocked() && isActive())) { unreadTracking.addUnread(channel); }
+    if (update.type === "append" && !(scrollLocked() && isActive())) {
+      unreadTracking.addUnread(channel);
+    }
   });
 
   createEffect(() => {
-   if (!scrollLocked() || !isActive()) return;
+    if (!scrollLocked() || !isActive()) return;
 
     const channel = props.channel;
     if (!channel) return;
@@ -257,8 +256,6 @@ export function VirtualMessageList(props) {
 
     unreadTracking.markAsRead(channel, lastMsg.id, toMs(lastMsg.timestamp));
   });
-
-  const [pendingReadSnapshot, setPendingReadSnapshot] = createSignal(null);
 
   createEffect(
     on(
@@ -283,17 +280,12 @@ export function VirtualMessageList(props) {
 
   createEffect(() => {
     const snap = pendingReadSnapshot();
-    if (!snap?.channel) {
-      console.log("[Unread Effect] No snapshot, returning");
-      return;
-    }
+    if (!snap?.channel) return;
 
-    const msgs = messages();
-    console.log("[Unread Effect] Snapshot changed. Channel:", snap.channel, "Messages loaded:", msgs.length, "Snapshot:", snap);
+    messages();
 
     requestAnimationFrame(() => {
       recomputeUnreadDivider(snap.channel);
-      console.log("[Unread Effect] After recompute, dividerId:", unreadDividerId());
     });
   });
 
@@ -363,15 +355,7 @@ export function VirtualMessageList(props) {
       el.addEventListener("load", onLoad);
       el.addEventListener("loadeddata", onLoad);
     });
-
-    onCleanup(() => clearTimeout(scrollTimeout));
   }
-
-  const SECTION_SIZE = 15;
-  const MAX_SECTIONS = 4;
-
-  const [scrollLocked, setScrollLocked] = createSignal(true);
-  const [sectionList, setSectionList] = createSignal([]);
 
   function createSection(messages) {
     const [sectionMessages, setSectionMessages] = createSignal(messages);
@@ -383,35 +367,71 @@ export function VirtualMessageList(props) {
     };
   }
 
-  function rebuildSectionsFromMessages(forceFresh = false) {
+  function getAnchor() {
+    if (!scrollEl) return null;
+    const box = scrollEl.getBoundingClientRect();
+    const items = scrollEl.querySelectorAll('[data-context="message"]');
+    let first = null;
+    let lastId = null;
+    for (const el of items) {
+      const rect = el.getBoundingClientRect();
+      if (rect.bottom <= box.top) continue;
+      if (rect.top >= box.bottom) break;
+      const id = el.getAttribute("data-id");
+      if (!first) first = { id, offset: rect.top - box.top };
+      lastId = id;
+    }
+    return first ? { ...first, lastId } : null;
+  }
+
+  function restoreAnchor(anchor) {
+    if (!anchor || !scrollEl) return;
+    const el = scrollEl.querySelector(
+      `[data-context="message"][data-id="${anchor.id}"]`,
+    );
+    if (!el) return;
+    const top = scrollEl.getBoundingClientRect().top;
+    scrollEl.scrollTop += el.getBoundingClientRect().top - top - anchor.offset;
+  }
+
+  function windowAtEnd() {
+    const list = sectionList();
+    const msgs = messages();
+    if (!list.length || !msgs.length) return true;
+    const lastSection = list[list.length - 1].messages();
+    return lastSection[lastSection.length - 1]?.id === msgs[msgs.length - 1].id;
+  }
+
+  function renderedCount() {
+    let n = 0;
+    for (const section of sectionList()) n += section.messages().length;
+    return n;
+  }
+
+  function computeAlignedStart(centerId) {
     const msgs = messages();
     const totalCap = SECTION_SIZE * MAX_SECTIONS;
-    let alignedStart;
+    if (msgs.length <= totalCap) return 0;
 
-    if (msgs.length <= totalCap) {
-      alignedStart = 0;
-    } else if (scrollLocked()) {
-      const overflow = msgs.length - totalCap;
-      alignedStart = Math.ceil(overflow / SECTION_SIZE) * SECTION_SIZE;
-    } else {
-      const anchorId = oldestVisibleId();
-      const anchorIdx = anchorId
-        ? msgs.findIndex((m) => m.id === anchorId)
-        : -1;
+    const maxStart =
+      Math.ceil((msgs.length - totalCap) / SECTION_SIZE) * SECTION_SIZE;
+    if (scrollLocked()) return maxStart;
 
-      if (anchorIdx === -1) {
-        const overflow = msgs.length - totalCap;
-        alignedStart = Math.ceil(overflow / SECTION_SIZE) * SECTION_SIZE;
-      } else {
-        const raw = anchorIdx - SECTION_SIZE;
-        const maxStart = msgs.length - totalCap;
+    const centerIdx = centerId ? msgs.findIndex((m) => m.id === centerId) : -1;
+    if (centerIdx === -1) return maxStart;
 
-        alignedStart = Math.min(
-          Math.max(0, Math.floor(raw / SECTION_SIZE) * SECTION_SIZE),
-          Math.ceil(maxStart / SECTION_SIZE) * SECTION_SIZE,
-        );
-      }
-    }
+    const raw =
+      Math.floor((centerIdx - totalCap / 2) / SECTION_SIZE) * SECTION_SIZE;
+    return Math.min(Math.max(0, raw), maxStart);
+  }
+
+  function rebuildSectionsFromMessages(
+    forceFresh = false,
+    centerId = getAnchor()?.id,
+  ) {
+    const msgs = messages();
+    const alignedStart = computeAlignedStart(centerId);
+    windowStart = alignedStart;
 
     const windowed = msgs.slice(alignedStart);
     const result = [];
@@ -439,7 +459,27 @@ export function VirtualMessageList(props) {
     if (shiftWindowRaf) return;
     shiftWindowRaf = requestAnimationFrame(() => {
       shiftWindowRaf = null;
-      rebuildSectionsFromMessages(false);
+      const anchor = getAnchor();
+      if (!anchor) return;
+
+      const msgs = messages();
+      if (msgs.length <= SECTION_SIZE * MAX_SECTIONS) return;
+
+      const firstIdx = msgs.findIndex((m) => m.id === anchor.id);
+      const lastIdx = msgs.findIndex((m) => m.id === anchor.lastId);
+      if (firstIdx === -1 || lastIdx === -1) return;
+
+      const windowEnd = windowStart + renderedCount() - 1;
+      const needsUp = windowStart > 0 && firstIdx - windowStart < SECTION_SIZE;
+      const needsDown = !windowAtEnd() && windowEnd - lastIdx < SECTION_SIZE;
+      if (!needsUp && !needsDown) return;
+
+      const centerId = msgs[Math.floor((firstIdx + lastIdx) / 2)]?.id;
+      const nextStart = computeAlignedStart(centerId);
+      if (nextStart === windowStart) return;
+
+      rebuildSectionsFromMessages(false, centerId);
+      restoreAnchor(anchor);
     });
   }
 
@@ -454,25 +494,17 @@ export function VirtualMessageList(props) {
 
       const next = [...prev, createSection([msg])];
 
-      return next.length > MAX_SECTIONS
-        ? next.slice(next.length - MAX_SECTIONS)
-        : next;
+      if (next.length > MAX_SECTIONS) {
+        windowStart += SECTION_SIZE;
+        return next.slice(next.length - MAX_SECTIONS);
+      }
+      return next;
     });
   }
 
-  const [showNewIndicator, setShowNewIndicator] = createSignal(false);
-  const [hoveredMessage, setHoveredMessage] = createSignal(null);
-  const [hoverRect, setHoverRect] = createSignal(null);
-  const [showScrollButton, setShowScrollButton] = createSignal(false);
-  const [hasUnreadBelow, setHasUnreadBelow] = createSignal(false);
-  const [unreadCount, setUnreadCount] = createSignal(0);
-  const [pendingJumpId, setPendingJumpId] = createSignal(null);
-
   const smoothMessageActions = createMemo(
-    () => !!state.settings.smoothMessageActions
+    () => !!state.settings.smoothMessageActions,
   );
-
-  let hideTimer;
 
   function scrollToBottom(instant = false) {
     scrollEl.scrollTo({
@@ -481,21 +513,21 @@ export function VirtualMessageList(props) {
     });
   }
 
-  const [oldestVisibleId, setOldestVisibleId] = createSignal(null);
-
   function onScroll() {
     if (!scrollEl) return;
 
-    const nearBottom = isNearBottom();
+    const atWindowEnd = windowAtEnd();
+    const nearBottom =
+      isNearBottom() && atWindowEnd && !hasNewerMessages();
     setScrollLocked(nearBottom);
     setShowScrollButton(!nearBottom);
+
     if (nearBottom) {
       setUnreadCount(0);
       if (isActive()) {
         const msgs = messages();
         if (msgs.length > 0) {
           const lastMsg = msgs[msgs.length - 1];
-
           unreadTracking.markAsRead(
             props.channel,
             lastMsg.id,
@@ -503,18 +535,17 @@ export function VirtualMessageList(props) {
           );
         }
       }
+    } else {
+      scheduleWindowShift();
     }
 
-    const firstItem = scrollEl.querySelector('[data-context="message"]');
-    if (firstItem) {
-      const newOldest = firstItem.getAttribute("data-id");
-      if (newOldest !== oldestVisibleId()) {
-        setOldestVisibleId(newOldest);
-        if (!nearBottom) scheduleWindowShift();
-      }
-    }
+    if (windowStart === 0 && scrollEl.scrollTop < SCROLL_NEAR_TOP) loadOlder();
 
-    if (scrollEl.scrollTop < SCROLL_NEAR_TOP) loadOlder();
+    if (atWindowEnd && hasNewerMessages()) {
+      const remaining =
+        scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight;
+      if (remaining < SCROLL_LOAD_NEWER_PX) loadNewer();
+    }
   }
 
   function onVisibilityChange() {
@@ -623,7 +654,7 @@ export function VirtualMessageList(props) {
     if (cancelled) return;
 
     if (dx <= -SWIPE_REPLY_PX && messageId) {
-      const m = getMessageById(messageId);
+      const m = getLocalMessageById(messageId);
 
       if (m && !m.ephemeral && !m.__fake && !m.deleted) {
         setState("replying", {
@@ -669,6 +700,33 @@ export function VirtualMessageList(props) {
     ),
   );
 
+  createEffect(() => {
+    const id = pendingJumpId();
+    if (!id) return;
+
+    let attempts = 0;
+    const maxAttempts = 50;
+
+    const tryScroll = () => {
+      const el = scrollEl?.querySelector(`[data-id="${id}"]`);
+
+      if (!el) {
+        if (attempts < maxAttempts) {
+          attempts++;
+          requestAnimationFrame(tryScroll);
+        }
+        return;
+      }
+
+      requestAnimationFrame(() => {
+        scrollToMessage(id, "auto");
+        setPendingJumpId(null);
+      });
+    };
+
+    requestAnimationFrame(tryScroll);
+  });
+
   createEffect(
     on(lastUpdate, (update) => {
       if (!update) return;
@@ -685,7 +743,9 @@ export function VirtualMessageList(props) {
           .slice(0, 15)
           .map((m) => m?.username)
           .filter(Boolean);
-        const combinedUsernames = Array.from(new Set([...chatUsernames, ...memberUsernames]));
+        const combinedUsernames = Array.from(
+          new Set([...chatUsernames, ...memberUsernames]),
+        );
         if (combinedUsernames.length > 0) {
           fetchCosmeticsForUsers(combinedUsernames);
         }
@@ -701,9 +761,10 @@ export function VirtualMessageList(props) {
 
       if (update.type === "append") {
         resolvePending(update.message, props.channel);
-        appendMessageToSections(update.message);
         setUnreadDividerId(null);
+
         if (scrollLocked()) {
+          appendMessageToSections(update.message);
           requestAnimationFrame(() => {
             requestAnimationFrame(() => {
               scrollToBottom(false);
@@ -711,44 +772,36 @@ export function VirtualMessageList(props) {
             });
           });
         } else {
+          const anchor = getAnchor();
+          rebuildSectionsFromMessages(false, anchor?.id);
+          restoreAnchor(anchor);
           setShowScrollButton(true);
           setUnreadCount((c) => c + 1);
         }
         return;
       }
 
-      rebuildSectionsFromMessages(false);
-
-      if (update.type === "jump") {
-        setPendingJumpId(update.targetId);
+      if (update.type === "newer") {
+        const anchor = getAnchor();
+        rebuildSectionsFromMessages(false, anchor?.id);
+        restoreAnchor(anchor);
+        requestAnimationFrame(() => {
+          if (!scrollEl || !hasNewerMessages()) return;
+          const remaining =
+            scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight;
+          if (remaining < SCROLL_LOAD_NEWER_PX) loadNewer();
+        });
+        return;
       }
 
-      createEffect(() => {
-        const id = pendingJumpId();
-        if (!id) return;
+      if (update.type === "jump") {
+        setScrollLocked(false);
+        rebuildSectionsFromMessages(false, update.targetId);
+        setPendingJumpId(update.targetId);
+        return;
+      }
 
-        let attempts = 0;
-        const maxAttempts = 50;
-
-        const tryScroll = () => {
-          const el = scrollEl?.querySelector(`[data-id="${id}"]`);
-
-          if (!el) {
-            if (attempts < maxAttempts) {
-              attempts++;
-              requestAnimationFrame(tryScroll);
-            }
-            return;
-          }
-
-          requestAnimationFrame(() => {
-            scrollToMessage(id, "auto");
-            setPendingJumpId(null);
-          });
-        };
-
-        requestAnimationFrame(tryScroll);
-      });
+      rebuildSectionsFromMessages(false);
 
       if (update.type === "reset") {
         requestAnimationFrame(() => scrollToBottom(true));
@@ -758,11 +811,8 @@ export function VirtualMessageList(props) {
 
   const renderOverlay = state.settings.profileOverlays;
 
-  const [unreadDividerId, setUnreadDividerId] = createSignal(null);
-
   function recomputeUnreadDivider(channel) {
     const snap = pendingReadSnapshot();
-    console.log("[recomputeUnreadDivider] Called for channel:", channel, "snap:", snap);
 
     const hasLocalRead = snap?.channel === channel && snap.id;
 
@@ -771,17 +821,14 @@ export function VirtualMessageList(props) {
       const unreadMessage = msgs.find(
         (msg) => toMs(msg.timestamp) > snap.timestamp,
       );
-      console.log("[recomputeUnreadDivider] Using local read. Found unread message:", unreadMessage?.id);
       setUnreadDividerId(unreadMessage?.id ?? null);
       setPendingReadSnapshot(null);
       return;
     }
 
     const serverCount = snap?.channel === channel ? snap.serverCount : 0;
-    console.log("[recomputeUnreadDivider] Using server count:", serverCount);
 
     if (!serverCount || serverCount <= 0) {
-      console.log("[recomputeUnreadDivider] No unread count, clearing divider");
       setUnreadDividerId(null);
       setPendingReadSnapshot(null);
       return;
@@ -790,10 +837,10 @@ export function VirtualMessageList(props) {
     const msgs = messages();
     const dividerIdx = Math.max(0, msgs.length - serverCount);
     const dividerId = msgs[dividerIdx]?.id ?? null;
-    console.log("[recomputeUnreadDivider] Setting divider. dividerIdx:", dividerIdx, 'dividerId:', dividerId, 'totalMsgs:', msgs.length);
     setUnreadDividerId(dividerId);
     setPendingReadSnapshot(null);
   }
+
   return (
     <>
       <Show when={props.onBack}>
@@ -820,9 +867,9 @@ export function VirtualMessageList(props) {
         </div>
       </Show>
       <div className="realchannelcontent" ref={rootEl}>
-      <Show when={loadingInitial()}>
-        <div class="chatloading">Loading...</div>
-      </Show>
+        <Show when={loadingInitial()}>
+          <div class="chatloading">Loading...</div>
+        </Show>
         <Show when={showScrollButton()}>
           <button
             class="scroll-to-bottom-btn"
@@ -877,14 +924,15 @@ export function VirtualMessageList(props) {
                         const replyId = m.reply_to.id;
 
                         const fullMessage =
-                          getMessageById(replyId) ??
+                          getLocalMessageById(replyId) ??
                           getCachedReply(replyId);
 
                         if (fullMessage) {
                           return {
                             ...m.reply_to,
                             ...fullMessage,
-                            preview: fullMessage.content ?? m.reply_to.preview ?? "",
+                            preview:
+                              fullMessage.content ?? m.reply_to.preview ?? "",
                           };
                         }
 
@@ -893,15 +941,19 @@ export function VirtualMessageList(props) {
                         return m.reply_to;
                       });
 
-                      const isUnreadDivider = () => message.id === unreadDividerId();
+                      const isUnreadDivider = () =>
+                        message.id === unreadDividerId();
 
                       const grouped = createMemo(() => {
                         const prev = prevById().get(message.id);
                         if (!prev) return false;
                         if (prev.user !== message.user) return false;
                         if (isUnreadDivider()) return false;
-                        return timestamp - toMs(prev.timestamp) <= TEN_MINUTES_MS;
+                        return (
+                          timestamp - toMs(prev.timestamp) <= TEN_MINUTES_MS
+                        );
                       });
+
                       return (
                         <>
                           <Show when={isUnreadDivider()}>
@@ -960,7 +1012,9 @@ export function VirtualMessageList(props) {
                               attachments={msg()?.attachments}
                               embeds={msg().embeds}
                               pings={msg()?.pings}
-                              grouped={grouped() && !replyMessage() && !interaction}
+                              grouped={
+                                grouped() && !replyMessage() && !interaction
+                              }
                               interaction={interaction}
                               reply={replyMessage()}
                               fake={msg().__fake}
@@ -972,9 +1026,13 @@ export function VirtualMessageList(props) {
                               signed={verifyMessage(msg())}
                               onDismiss={() => {
                                 const id = msg().id;
-                                setFakeMessages((ms) => ms.filter((m) => m.id !== id));
+                                setFakeMessages((ms) =>
+                                  ms.filter((m) => m.id !== id),
+                                );
                                 for (const section of sectionList()) {
-                                  section.setMessages((ms) => ms.filter((m) => m.id !== id));
+                                  section.setMessages((ms) =>
+                                    ms.filter((m) => m.id !== id),
+                                  );
                                 }
                               }}
                             />
@@ -995,7 +1053,10 @@ export function VirtualMessageList(props) {
                   const prev = i > 0 ? list[i - 1] : all[all.length - 1];
                   if (!prev) return false;
                   if (prev.user !== item.user) return false;
-                  return toMs(item.timestamp) - toMs(prev.timestamp) <= TEN_MINUTES_MS;
+                  return (
+                    toMs(item.timestamp) - toMs(prev.timestamp) <=
+                    TEN_MINUTES_MS
+                  );
                 });
 
                 return (
@@ -1010,10 +1071,13 @@ export function VirtualMessageList(props) {
                       username={item.user}
                       avatar={`https://avatars.rotur.dev/${item.user}`}
                       timeRaw={toMs(item.timestamp)}
-                      time={new Date(toMs(item.timestamp)).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      time={new Date(toMs(item.timestamp)).toLocaleTimeString(
+                        [],
+                        {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        },
+                      )}
                       content={item.content}
                       id={item.id}
                       renderOverlay={renderOverlay}
@@ -1026,8 +1090,12 @@ export function VirtualMessageList(props) {
                     <Show when={item.status === "failed"}>
                       <div class="vml-pending-actions">
                         <span>Failed to send</span>
-                        <button onClick={() => retryPending(item.id)}>Retry</button>
-                        <button onClick={() => removePending(item.id)}>Dismiss</button>
+                        <button onClick={() => retryPending(item.id)}>
+                          Retry
+                        </button>
+                        <button onClick={() => removePending(item.id)}>
+                          Dismiss
+                        </button>
                       </div>
                     </Show>
                   </div>
@@ -1040,12 +1108,12 @@ export function VirtualMessageList(props) {
           <div
             class="message-actions"
             classList={{
-              rough: !smoothMessageActions()
+              rough: !smoothMessageActions(),
             }}
             onMouseEnter={() => clearTimeout(hideTimer)}
             onMouseLeave={() => {
-                setHoveredMessage(null);
-                setHoverRect(null);
+              setHoveredMessage(null);
+              setHoverRect(null);
             }}
             style={{
               position: "absolute",
@@ -1058,29 +1126,43 @@ export function VirtualMessageList(props) {
               channel={props.channel}
               canEdit={hoveredMessage().user === props.conn.me()?.username}
               canDelete={hoveredMessage().user === props.conn.me()?.username}
-              onReply={() => { scrollToMessage(hoveredMessage().id); setState("replying", {
-                id: hoveredMessage().id,
-                user: hoveredMessage().user,
-                content: hoveredMessage().content,
-              }); }}
-              onEdit={() => { scrollToMessage(hoveredMessage().id); setState("editing", {
-                id: hoveredMessage().id,
-                user: hoveredMessage().user,
-                content: hoveredMessage().content,
-              }); }}
-              onDelete={() => props.conn.send({ cmd: "message_delete", id: hoveredMessage().id,
-                channel: props.channel, ...(props.threadId && { thread_id: props.threadId }) })}
+              onReply={() => {
+                scrollToMessage(hoveredMessage().id);
+                setState("replying", {
+                  id: hoveredMessage().id,
+                  user: hoveredMessage().user,
+                  content: hoveredMessage().content,
+                });
+              }}
+              onEdit={() => {
+                scrollToMessage(hoveredMessage().id);
+                setState("editing", {
+                  id: hoveredMessage().id,
+                  user: hoveredMessage().user,
+                  content: hoveredMessage().content,
+                });
+              }}
+              onDelete={() =>
+                props.conn.send({
+                  cmd: "message_delete",
+                  id: hoveredMessage().id,
+                  channel: props.channel,
+                  ...(props.threadId && { thread_id: props.threadId }),
+                })
+              }
               quickReactions={state.settings.quickReactions}
-              onReact={(e) => {
-                console.log("send??", hoveredMessage());
-                const rect = hoverRect();
-
+              onReact={() => {
                 const messageId = hoveredMessage().id;
 
                 setEmojiPicker({
                   open: true,
                   onSelect: (emoji) => {
-                    props.conn.send({ cmd: "message_react_add", channel: props.channel, id: messageId, emoji });
+                    props.conn.send({
+                      cmd: "message_react_add",
+                      channel: props.channel,
+                      id: messageId,
+                      emoji,
+                    });
                   },
                 });
               }}

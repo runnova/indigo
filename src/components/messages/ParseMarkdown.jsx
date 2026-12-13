@@ -135,35 +135,39 @@ export function Embed(props) {
 }
 
 function EmbeddedLink(props) {
-  const [info] = createResource(async () => {
-    try {
-      const res = await fetch(props.url, {
-        method: "HEAD",
-      });
+  const [info] = createResource(
+    () => props.url,
+    async (url, { signal }) => {
+      try {
+        const res = await fetch(url, {
+          method: "HEAD",
+          signal,
+        });
 
-      const type = res.headers.get("content-type") || "";
+        if (!res.ok) return null;
 
-      return {
-        type,
-      };
-    } catch {
-      return null;
+        return {
+          type: res.headers.get("content-type")?.split(";")[0].trim() || "",
+        };
+      } catch {
+        return null;
+      }
     }
-  });
+  );
 
   return (
     <Show
-      when={info()}
+      when={info()?.type}
       fallback={
         <a href={props.url} target="_blank" rel="noopener noreferrer">
           {props.url}
         </a>
       }
     >
-      {(data) => {
-        const type = data().type;
+      {(type) => {
+        const mime = type();
 
-        if (type.startsWith("image/")) {
+        if (mime.startsWith("image/")) {
           return (
             <img
               src={props.url}
@@ -171,36 +175,26 @@ function EmbeddedLink(props) {
               alt=""
               class="embedded_image"
               loading="lazy"
-              onClick={() =>
-                setPreview({
-                  src: props.url,
-                  type,
-                })
-              }
+              onClick={() => setPreview({ src: props.url, type: mime })}
             />
           );
         }
 
-        if (type.startsWith("video/")) {
+        if (mime.startsWith("video/")) {
           return (
             <video
               src={props.url}
               data-context="attachment"
               controls
               class="embedded_video"
-              loading="lazy"
+              preload="metadata"
             />
           );
         }
 
-        if (type.startsWith("audio/")) {
+        if (mime.startsWith("audio/")) {
           return (
-            <audio
-              data-context="attachment"
-              src={props.url}
-              controls
-              loading="lazy"
-            />
+            <audio src={props.url} controls preload="metadata" />
           );
         }
 
