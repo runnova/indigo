@@ -19,10 +19,12 @@ import {
   HiOutlineCheckCircle,
   HiOutlineUser,
   HiOutlineNoSymbol,
+  HiOutlineChatBubbleOvalLeft,
+  HiOutlineInformationCircle,
 } from "solid-icons/hi";
 import { isUserBlocked, blockUser, unblockUser } from "./blocked.js";
 import SystemContextMenu from "../components/Systemcontextmenu.js";
-import { setState, state, switchToChannel } from "../App.jsx";
+import { setState, state, switchToChannel, tempState } from "../App.jsx";
 import { isChannelPinned, togglePinChannel } from "../state.js";
 import { getMessageById, addFakeMessage } from "../scrolling.jsx";
 import { reconnectServer } from "./server_connection.jsx";
@@ -41,6 +43,7 @@ import {
   moveGroup,
 } from "../components/serverSidebar/groups.js";
 import { translateTextToEnglish } from "./services/translate.js";
+import { openTreeDialog } from "../components/utility/treeDialog/TreeDialog.jsx";
 
 const removeServer = (src) => {
   setState("servers", (servers) =>
@@ -175,6 +178,14 @@ SystemContextMenu.init([
           togglePinChannel(serverSrc, channelName);
         },
       },
+      {
+        label: "View Channel Information",
+        icon: HiOutlineInformationCircle,
+        fn: (el) => {
+          const channel = tempState.conn.channels().find(c => c.name === el?.dataset?.name);
+          openTreeDialog("Channel Information", <HiOutlineChatBubbleOvalLeft/>, channel)
+        },
+      },
     ]
   },
   {
@@ -218,6 +229,13 @@ SystemContextMenu.init([
         icon: HiOutlineUser,
         fn: (el) =>
           window.open("https://rotur.dev/profile/" + el.dataset.username, "_blank"),
+      },
+      {
+        label: "View Raw",
+        icon: HiOutlineInformationCircle,
+        fn: (el) => openTreeDialog("User Information", <HiOutlineUser />,
+          tempState.conn.members().find(c => c.username === el.dataset.username)
+        ),
       },
       {
         label: (el) =>
@@ -367,12 +385,7 @@ SystemContextMenu.init([
             icon: HiOutlineCommandLine,
             fn: (el) => {
               const msg = getMessageById(el.dataset.id);
-              console.log(el.dataset.id, msg);
-              addFakeMessage({
-                user: "Indigo",
-                avatar: `${import.meta.env.BASE_URL}icon_small.svg`,
-                content: `\`\`\`json\n${JSON.stringify(msg, null, 2)}\n\`\`\`\n-# Only you can see this.`,
-              });
+              openTreeDialog("Message packet", <HiOutlineChatBubbleOvalLeft/>, msg)
             },
           },
           {

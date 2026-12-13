@@ -37,6 +37,8 @@ export default function MemberItem(props) {
   return (
     <div
       class="member_item x"
+      data-context="member_profile"
+      data-username={member()?.username}
       style={{ opacity: props.online ? 1 : 0.5 }}
       onClick={(e) => openPopout(member(), e.currentTarget, userStatus)}
     >
@@ -71,10 +73,9 @@ export default function MemberItem(props) {
             role()?.gradient
               ? {
                   background: `linear-gradient(90deg, ${role().gradient.join(", ")})`,
-                  "-webkit-background-clip": "text",
-                  "-webkit-text-fill-color": "transparent",
                   "background-clip": "text",
-                  color: "transparent",
+                  "-webkit-background-clip": "text",
+                  color: props.user.color,
                 }
               : { color: props.user.color }
           }
@@ -91,7 +92,6 @@ export default function MemberItem(props) {
           ) : null}
           {[
             ...(props.user.clients ?? []),
-            ...(props.user.devices ?? []),
           ].map((item) => {
             const icons = {
             };
@@ -137,8 +137,8 @@ export default function MemberItem(props) {
                 </svg>
               );
             }
-            const Icon = icons[item];
-            return Icon ? <Icon class="client_icon" data-tooltip={item} /> : null;
+            const Icon = icons[item] ?? HiOutlineGlobeAlt;
+            return <Icon class="client_icon" data-tooltip={item} />;
           })}
         </span>
         <Show when={props.online}>
