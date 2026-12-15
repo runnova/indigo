@@ -308,6 +308,7 @@ function App() {
       theme: state.theme,
       settings: state.settings,
       validators: state.validators,
+      emojiCache: state.emojiCache,
     };
   }
   createEffect(() => {
@@ -382,6 +383,13 @@ function App() {
 
     return ready;
   }, false);
+
+  createEffect(() => {
+    const src = state.current?.server?.src;
+    if (src) {
+      conn?.hydrateEmojiData?.(src);
+    }
+  });
 
   createEffect(() => {
     // mark as read

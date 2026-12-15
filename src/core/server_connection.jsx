@@ -1,6 +1,6 @@
-import { createEffect, createSignal } from "solid-js";
+import { createSignal } from "solid-js";
 
-import { state, setState, unreads, setUnreads, setLoaded } from "../App";
+import { state, setState, setUnreads, setLoaded } from "../App";
 import { createStore, reconcile } from "solid-js/store";
 
 export const [serverEmojis, setServerEmojis] = createStore({});
@@ -101,12 +101,7 @@ export function pinServer(src) {
   if (connections.has(src)) return;
   if (src === state.current.server?.src) return;
 
-  const token = tempState.rotur?.token ?? null;
-  createConnection(
-    { src },
-    token,
-    token ? null : { username: "guest", password: "guest" },
-  );
+  openIdle(src);
 }
 export const removeToken = () => tempState.rotur?.signOut();
 
@@ -184,6 +179,212 @@ async function requestRoturToken() {
   return tempState.rotur.token;
 }
 
+const sleepers = new Map();
+const DEEP_SLEEP_POLL_MS = 60 * 1000;
+const DEEP_SLEEP_SWEEP_MS = 30 * 1000;
+
+function deepSleepDelay() {
+  return (state.settings.deepSleepMinutes ?? 10) * 60 * 1000;
+}
+
+function deepSleepEnabled() {
+  return deepSleepDelay() > 0;
+}
+
+function neverSleeps(src) {
+  return pinned.has(src) || src === state.settings.dmsServer;
+}
+
+function pollable(src) {
+  if (!deepSleepEnabled() || neverSleeps(src)) return false;
+  const server = state.servers.find((s) => s.src === src);
+  return Boolean(server?.session_token && server.unreads_http);
+}
+
+function isStale(src) {
+  const last = state.lastActive?.[src] ?? 0;
+  return Date.now() - last > deepSleepDelay();
+}
+
+function canSleep(src) {
+  return pollable(src) && isStale(src);
+}
+
+function markUsed(src) {
+  setState("lastActive", (prev) => ({ ...prev, [src]: Date.now() }));
+}
+
+function cacheEmojiData(src, patch) {
+  if (!state.emojiCache) setState("emojiCache", {});
+  if (!state.emojiCache[src]) setState("emojiCache", src, {});
+
+  for (const [key, value] of Object.entries(patch)) {
+    setState("emojiCache", src, key, reconcile(value));
+  }
+}
+
+function hydrateEmojiData(src) {
+  const cached = state.emojiCache?.[src];
+  if (!cached) return;
+
+  if (cached.emojis && !serverEmojis[src]) {
+    setServerEmojis(src, cached.emojis);
+  }
+  if (cached.stickers && !serverStickers[src]) {
+    setServerStickers(src, reconcile(cached.stickers));
+  }
+  if (cached.emojis) {
+    const connection = connections.get(src);
+    if (connection) {
+      connection.state.emojis = cached.emojis;
+    }
+  }
+}
+
+function applyUnreadsPayload(src, unreadsMap) {
+  const channels = {};
+
+  for (const [name, info] of Object.entries(unreadsMap ?? {})) {
+    channels[name] = {
+      count: info.unread_count ?? 0,
+      ping_count: info.ping_count ?? 0,
+    };
+  }
+
+  setUnreads("servers", src, (prev) => ({
+    ...prev,
+    ...channels,
+  }));
+}
+
+class SessionExpired extends Error {}
+
+async function fetchUnreadsHttp(src, entry, signal) {
+  const server = state.servers.find((s) => s.src === src);
+  const headers = { Authorization: `Bearer ${server.session_token}` };
+  if (entry.etag) headers["If-None-Match"] = entry.etag;
+
+  const res = await fetch(`https://${src}/unreads`, { headers, signal });
+
+  if (res.status === 304) return null;
+  if (res.status === 401 || res.status === 403) throw new SessionExpired();
+  if (!res.ok) throw new Error(`unreads ${res.status}`);
+
+  entry.etag = res.headers.get("ETag");
+  return res.json();
+}
+
+function expireSession(src) {
+  const idx = state.servers.findIndex((s) => s.src === src);
+  if (idx !== -1) setState("servers", idx, "session_token", null);
+  stopSleepPoll(src);
+  openIdle(src);
+}
+
+async function refreshServerInfo(src, signal) {
+  const res = await fetch(`https://${src}/info`, { signal });
+  if (!res.ok) return;
+
+  const data = await res.json();
+  const name = data.server?.name;
+  const icon = data.server?.icon || null;
+  const idx = state.servers.findIndex((s) => s.src === src);
+  if (idx === -1) return;
+
+  if (name && state.servers[idx].name !== name) {
+    setState("servers", idx, "name", name);
+  }
+  if (state.servers[idx].icon !== icon) {
+    setState("servers", idx, "icon", icon);
+  }
+}
+
+function startSleepPoll(src) {
+  if (sleepers.has(src)) return;
+
+  setUnreads("servers", src, (prev) => prev ?? { online: false });
+  hydrateEmojiData(src);
+
+  const entry = {
+    timer: null,
+    controller: null,
+    stopped: false,
+    infoDone: false,
+    etag: null,
+  };
+  sleepers.set(src, entry);
+
+  const tick = async () => {
+    entry.controller = new AbortController();
+    const { signal } = entry.controller;
+
+    try {
+      if (!entry.infoDone) {
+        entry.infoDone = true;
+        await refreshServerInfo(src, signal).catch(() => {});
+      }
+      const data = await fetchUnreadsHttp(src, entry, signal);
+      if (entry.stopped) return;
+      if (data) applyUnreadsPayload(src, data.unreads);
+      setUnreads("servers", src, "online", true);
+    } catch (err) {
+      if (entry.stopped) return;
+      if (err instanceof SessionExpired) {
+        expireSession(src);
+        return;
+      }
+      setUnreads("servers", src, "online", false);
+    }
+
+    if (!entry.stopped) {
+      entry.timer = setTimeout(tick, DEEP_SLEEP_POLL_MS);
+    }
+  };
+
+  tick();
+}
+
+function stopSleepPoll(src) {
+  const entry = sleepers.get(src);
+  if (!entry) return;
+
+  entry.stopped = true;
+  clearTimeout(entry.timer);
+  entry.controller?.abort();
+  sleepers.delete(src);
+}
+
+function enterDeepSleep(src) {
+  const connection = connections.get(src);
+
+  if (connection) {
+    if (connection.mode === "active") return;
+    closeConnection(connection, { sleep: true });
+  }
+
+  startSleepPoll(src);
+}
+
+function openIdle(src) {
+  const token = tempState.rotur?.token ?? null;
+  createConnection(
+    { src },
+    token,
+    token ? null : { username: "guest", password: "guest" },
+  );
+}
+
+function sweepDeepSleep() {
+  if (!deepSleepEnabled()) return;
+
+  for (const connection of [...connections.values()]) {
+    if (connection.mode === "active") continue;
+    if (canSleep(connection.src)) enterDeepSleep(connection.src);
+  }
+}
+
+setInterval(sweepDeepSleep, DEEP_SLEEP_SWEEP_MS);
+
 export async function authenticate({
   handshake,
   roturToken,
@@ -257,11 +458,20 @@ export function ensureConnected(
   server,
   { roturToken = null, crackedUser = null } = {},
 ) {
-  if (connections.has(server.src)) {
-    return connections.get(server.src);
+  const src = server.src;
+
+  if (connections.has(src)) return connections.get(src);
+  if (sleepers.has(src)) return null;
+
+  if (canSleep(src)) {
+    startSleepPoll(src);
+    return null;
   }
 
-  if (!shouldKeepIdle(server.src)) return null;
+  if (!shouldKeepIdle(src)) {
+    if (pollable(src) && getIdlePolicy() !== "none") startSleepPoll(src);
+    return null;
+  }
 
   return createConnection(server, roturToken, crackedUser);
 }
@@ -323,7 +533,7 @@ function shouldKeepIdle(src) {
   }
 }
 
-function closeConnection(connection) {
+function closeConnection(connection, { sleep = false } = {}) {
   if (connection.reconnectTimer) {
     clearTimeout(connection.reconnectTimer);
     connection.reconnectTimer = null;
@@ -331,7 +541,7 @@ function closeConnection(connection) {
 
   connections.delete(connection.src);
   bumpConn((v) => v + 1);
-  setUnreads("servers", connection.src, "online", false);
+  if (!sleep) setUnreads("servers", connection.src, "online", false);
 
   const ws = connection.ws;
 
@@ -349,12 +559,34 @@ function closeConnection(connection) {
 export function applyIdlePolicy() {
   for (const connection of [...connections.values()]) {
     if (connection.mode === "active") continue;
-    if (!shouldKeepIdle(connection.src)) closeConnection(connection);
+
+    const src = connection.src;
+
+    if (!shouldKeepIdle(src)) {
+      if (pollable(src) && getIdlePolicy() !== "none") enterDeepSleep(src);
+      else closeConnection(connection);
+    } else if (canSleep(src)) {
+      enterDeepSleep(src);
+    }
+  }
+
+  for (const src of [...sleepers.keys()]) {
+    if (pollable(src)) continue;
+
+    stopSleepPoll(src);
+
+    if (shouldKeepIdle(src)) openIdle(src);
+    else setUnreads("servers", src, "online", false);
   }
 }
 
 function handleDisconnect(connection) {
   setUnreads("servers", connection.src, "online", false);
+
+  if (connection.mode === "idle" && pollable(connection.src)) {
+    enterDeepSleep(connection.src);
+    return;
+  }
 
   if (
     connection.state.status === "error" &&
@@ -413,6 +645,7 @@ function createConnection(server, roturToken, crackedUser) {
       loaded: false,
     },
   };
+  stopSleepPoll(server.src);
   connection.view = createView(connection);
 
   setUnreads("servers", server.src, (prev) => prev ?? { online: false });
@@ -464,15 +697,21 @@ function handlePacketInner(connection, packet) {
         owner: val.server?.owner ?? null,
       };
 
-      if (!state.servers.some((server) => server.src === info.src)) {
+      const serverIdx = state.servers.findIndex((s) => s.src === info.src);
+      const unreadsHttp = (val.capabilities ?? []).includes("unreads_http_v1");
+
+      if (serverIdx === -1) {
         setState("servers", (servers) => [
           ...servers,
           {
             src: info.src,
             name: info.name,
             icon: info.icon,
+            unreads_http: unreadsHttp,
           },
         ]);
+      } else {
+        setState("servers", serverIdx, "unreads_http", unreadsHttp);
       }
 
       connection.state.serverInfo = {
@@ -526,11 +765,16 @@ function handlePacketInner(connection, packet) {
 
       break;
 
-    case "ready":
+    case "ready": {
       setUnreads("servers", connection.src, "online", true);
       connection.state.status = "ready";
       connection.state.me = packet.user ?? null;
       connection.state.channels = packet.channels ?? [];
+
+      const readyIdx = state.servers.findIndex((s) => s.src === connection.src);
+      if (readyIdx !== -1 && packet.session_token) {
+        setState("servers", readyIdx, "session_token", packet.session_token);
+      }
 
       while (connection.pending.length) {
         connection.ws.send(JSON.stringify(connection.pending.shift()));
@@ -692,6 +936,7 @@ function handlePacketInner(connection, packet) {
       }
 
       break;
+    }
     case "channels_get":
       connection.state.channels = packet.val ?? [];
       syncActive(connection);
@@ -705,12 +950,14 @@ function handlePacketInner(connection, packet) {
     case "emoji_list":
       connection.state.emojis = packet.emojis ?? [];
       setServerEmojis(connection.src, connection.state.emojis);
+      cacheEmojiData(connection.src, { emojis: connection.state.emojis });
       syncActive(connection);
       break;
 
     case "sticker_list":
       connection.state.stickers = packet.stickers ?? {};
       setServerStickers(connection.src, reconcile(connection.state.stickers));
+      cacheEmojiData(connection.src, { stickers: connection.state.stickers });
       break;
 
     case "users_list":
@@ -731,23 +978,9 @@ function handlePacketInner(connection, packet) {
     case "rate_limit":
       console.warn("[ws] rate limited for", packet.length, "ms");
       break;
-    case "unreads_get": {
-      const channels = {};
-
-      for (const [name, info] of Object.entries(packet.unreads ?? {})) {
-        channels[name] = {
-          count: info.unread_count ?? 0,
-          ping_count: info.ping_count ?? 0,
-        };
-      }
-
-      setUnreads("servers", connection.src, (prev) => ({
-        ...prev,
-        ...channels,
-      }));
-
+    case "unreads_get":
+      applyUnreadsPayload(connection.src, packet.unreads);
       break;
-    }
 
     case "user_connect": {
       const user = packet.user ?? packet.val;
@@ -885,6 +1118,7 @@ export function useServerConnection() {
     }
 
     connection.mode = "active";
+    markUsed(connection.src);
     activeConnection = connection;
 
     setLastEvent(null);
@@ -905,6 +1139,7 @@ export function useServerConnection() {
     }
 
     connection.mode = "active";
+    markUsed(connection.src);
 
     activeConnection = connection;
     ws = connection.ws;
@@ -938,6 +1173,7 @@ export function useServerConnection() {
 
   function release() {
     if (activeConnection) {
+      markUsed(activeConnection.src);
       activeConnection.mode = "idle";
 
       if (activeConnection.reconnectTimer) {

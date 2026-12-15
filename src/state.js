@@ -182,6 +182,7 @@ export const [state, setState] = createStore({
     ...(savedState.settings ?? {}),
   },
   validators: savedState.validators ?? {},
+  emojiCache: savedState.emojiCache ?? {},
 });
 
 export const [serverBarWidth, setServerBarWidth] = createSignal(
