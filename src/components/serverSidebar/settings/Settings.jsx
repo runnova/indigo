@@ -115,7 +115,6 @@ function AboutSettings() {
           Update Now
         </button>
         <button
-          style={{back}}
           onclick={() => {
             ["oce5.me", "oce5.trust", "oce5.seen"].forEach((k) => localStorage.removeItem(k))
           }}
