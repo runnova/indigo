@@ -1,0 +1,60 @@
+[
+  {
+    "name": "originchats.com",
+    "desc": "The official client",
+    "site": "https://originchats.com/app",
+    "icon": "https://originchats.com/dms.png",
+    "query": {
+      "serverurl": "server",
+      "invite": "invite"
+    }
+  },
+  {
+    "name": "Indigo",
+    "desc": "The coolest OC client",
+    "site": "https://runnova.github.io/indigo",
+    "icon": "https://runnova.github.io/indigo/icon_small.svg",
+    "query": {
+      "serverurl": "s",
+      "channel": "c",
+      "thread": "t"
+    }
+  },
+  {
+    "name": "stew",
+    "desc": "A native client by @gradylink",
+    "site": "https://stew.grady.link",
+    "icon": "https://stew.grady.link/favicon.svg",
+    "query": {
+      "serverurl": "s"
+    }
+  },
+  {
+    "name": "Quid",
+    "desc": "Available for 0 quid!!",
+    "site": "https://codeberg.org/Asier_Diamond/quid/",
+    "icon": "https://avatars.rotur.dev/quid"
+  },
+  {
+    "name": "MistWarp",
+    "desc": "Scratch SuperCharged",
+    "site": "https://editor.mistwarp.org/",
+    "icon": "https://avatars.rotur.dev/mistwarp"
+  },
+  {
+    "name": "originOS",
+    "desc": "The official client for originOS",
+    "site": "https://origin.mistium.com",
+    "icon": "https://avatars.rotur.dev/osl"
+  },
+  {
+    "name": "stickbundle",
+    "desc": "A client built on Velora's chat UI",
+    "icon": "https://stickbundle.pages.dev/assets/bonfire/icon.svg"
+  },
+  {
+    "name": "cardinal",
+    "desc": "The custom harness for cardinal the AI",
+    "icon": "https://cardinal.mistium.com/client-icon.png"
+  }
+]

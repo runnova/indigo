@@ -1,4 +1,4 @@
-import { SettingCheckbox, SettingInput, SettingSelect } from "../Settings";
+import { SettingCheckbox, SettingInput, SettingSelect } from "./Settings";
 
 export function GeneralSettings() {
   return (

@@ -4,6 +4,10 @@ import { openPopout } from "../rightSidebar/memberList/popout.jsx";
 import { twemojiUrl } from "./twemoji.js";
 import { getEmbedProvider } from "./embeds/registry.jsx";
 import hljs from "highlight.js";
+
+import osl from "../../lib/osl.js";
+hljs.registerLanguage("osl", osl);
+
 import "highlight.js/styles/atom-one-dark.css";
 import { state, tempState } from "../../App";
 import { parseMarkdown as tokenizeMarkdown } from "./markdown_tokenizer.js";
@@ -315,7 +319,8 @@ function syntaxHighlight(code, language) {
   try {
     return hljs.highlight(code, { language }).value;
   } catch (e) {
-    return hljs.highlightAuto(code).value;
+    console.error("OSL highlighting error:", e);
+    return escapeHtml(code);
   }
 }
 
@@ -380,6 +385,8 @@ const languageAliases = {
 
   wasm: "wasm",
   wat: "wasm",
+  osl: "osl",
+  "origin-script-language": "osl",
 };
 
 function CodeBlockDisplay(props) {

@@ -489,7 +489,7 @@ nav button.active {
 }
 
 .channel_list {
-    padding: 0.5em 0;
+    padding: .2em 0;
     overflow-y: auto;
     gap: 0.2em;
     padding-bottom: 5em;
@@ -582,6 +582,14 @@ nav button.active {
         border-bottom: var(--br-thicc) solid var(--diff-three);
         opacity: 1;
     }
+}
+
+hr {
+    margin: 0.3em 0;
+    width: 100%;
+    border: 0;
+    border-bottom: var(--br-thicc) solid var(--diff-three);
+    opacity: 1;
 }
 
 .server_content_box {
@@ -2536,6 +2544,8 @@ img.big_emoji {
 
 .channelList_button {
     padding: 0.7em 1em;
+    margin: .3em;
+    margin-bottom: .2em;
     gap: 0.3em;
     display: flex;
     flex-direction: row;
@@ -2779,7 +2789,6 @@ hr.channelPageList {
     padding-bottom: 0.5em;
     opacity: 0.5;
     border-bottom: var(--br-thicc) solid var(--diff-three);
-    margin-bottom: 0.5em;
     box-sizing: border-box;
 }
 

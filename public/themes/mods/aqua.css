@@ -50,7 +50,6 @@ nav button.active, .message-actions, .mention {
 }
 
 .channel_list {
-  padding-right: 5px;
   padding-bottom: 5em;
   overflow-y: auto;
 

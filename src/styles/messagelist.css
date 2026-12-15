@@ -78,6 +78,7 @@
         line-height: 1.5;
         user-select: text;
         display: inline-flex;
+        flex-wrap: wrap;
 
         & ul {
             margin: 0;

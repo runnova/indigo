@@ -1,7 +1,7 @@
 import { For, createSignal, Show, createMemo, createResource } from "solid-js";
 import Dialog from "../Dialog.jsx";
 import ServerBrowser from "./discovery/ServerBrowser.jsx";
-import Settings, { openSettings } from "./Settings";
+import Settings, { openSettings } from "./settings/Settings.jsx";
 import {
   HiOutlineAdjustmentsHorizontal,
   HiOutlineChatBubbleOvalLeft,

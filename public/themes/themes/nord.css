@@ -1,0 +1,16 @@
+:root {
+    --hl-one: rgb(141, 42, 255);
+    --hl-two: rgb(207, 164, 255);
+    --hl-three: rgb(84, 0, 180);
+    --hl-four: rgb(45 29 63);
+
+    --bg-one: #020618;
+    --bg-two: #0f172b;
+    --bg-three: #1d293d;
+    --bg-four: #314158;
+
+    --fg-one: #f8fafc;
+    --fg-two: #f1f5f9;
+    --fg-dim: rgba(144, 161, 185, 0.7);
+    --fg-three: #90a1b9;
+}

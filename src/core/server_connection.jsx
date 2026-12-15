@@ -421,7 +421,7 @@ export async function authenticate({
   return {
     cmd: "auth",
     client: state.settings.clientName || "Indigo",
-    device: "computer",
+    device: state.settings.deviceType || "computer",
     validator,
   };
 }

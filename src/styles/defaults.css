@@ -13,8 +13,8 @@
   --hl-three: rgb(84, 0, 180);
   --hl-four: rgb(45 29 63);
 
-  --danger: #ff4646;
-  --peace: #46ff46;
+  --danger: #e7000b;
+  --peace: #9ae600;
 
   --border: 0px 0px 0 1px rgb(255 255 255 / 20%);
 
@@ -26,7 +26,7 @@
   --br-big: 1em;
   --br-mid: .5em;
   --br-tiny: .3em;
-  --br-min: .2em
+  --br-min: .2em;
 
   --br-thicc: 1px;
 }
@@ -116,11 +116,6 @@ a {
   &:hover {
     filter: brightness(1.2);
   }
-}
-
-hr {
-  width: calc(100% - 1.5em);
-  opacity: .2;
 }
 
 blockquote {

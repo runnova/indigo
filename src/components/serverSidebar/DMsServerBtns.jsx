@@ -13,7 +13,7 @@ export default function DMsServerBtns() {
           <HiOutlineShoppingBag />
           Shop
         </div>*/}
-        <hr className="channelPageList" />
+        <hr class="channel_separator"></hr>
       </Show>
     </>
   )

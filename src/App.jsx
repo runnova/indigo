@@ -57,9 +57,9 @@ import MediaPreview from "./components/MediaPreview";
 import useAppInitialization from "./core/useAppInitialization.js";
 
 import { Rotur } from "rotur-sdk";
-import "./themeManager";
-import { addTheme } from "./themeManager";
-addTheme(`${import.meta.env.BASE_URL}themes/fun.css`);
+import "./styles/fun.css";
+
+import Home from "./components/home/Home.jsx";
 
 import { VoiceChannelView } from "./components/voiceChannel/VoiceChannelView.jsx";
 import { bindVoiceEvents } from "./core/voiceClient.js";
@@ -408,7 +408,12 @@ function App() {
     setUnreads("servers", serverSrc, channel, { count: 0, ping_count: 0 });
   });
   createEffect(() => {
-    console.log("Opening", state.current.server?.name, (state.current.channel || ""), (state.current.thread?.name || ""));
+    console.log(
+      "Opening",
+      state.current.server?.name,
+      state.current.channel || "",
+      state.current.thread?.name || "",
+    );
   });
 
   createEffect(() => {
@@ -466,7 +471,7 @@ function App() {
       setFadeOut(true);
       if (tempState.conn?.me())
         tempState.conn.me().friends = (
-          await tempState?.rotur.friends.list()
+          await tempState?.rotur?.friends?.list()
         )?.friends;
 
       setTimeout(() => {
@@ -650,35 +655,10 @@ function App() {
                 ></iframe>
                 </Show> */}
             <Show when={state.current?.channel_type === "dms_home"}>
-              <div class="topbar">
-                <div class="channelbar x">
-                  <Show
-                    when={state.current.channel}
-                    fallback={currentServerName()}
-                  >
-                    <HiOutlineHashtag
-                      style={{ transform: "translateY(-1px)" }}
-                    />
-                    <span>Home</span>
-                    <div class="inpgrp x fill">
-                      <div class="searchbox fill">
-                        <input
-                          type="text"
-                          class="message_search_input"
-                          placeholder="Search friends..."
-                        />
-                        <HiOutlineMagnifyingGlass />
-                      </div>
-                    </div>
-                  </Show>
-                </div>
-              </div>
-              <div class="x fill server_content_box dmshome">
-                <RightSidebar state={state} conn={conn} type="fill" />
-              </div>
+              <Home />
             </Show>
 
-           <Show when={!state.current?.channel_type?.startsWith("dms_")}>
+            <Show when={!state.current?.channel_type?.startsWith("dms_")}>
               <div class="topbar">
                 <div class="channelbar x">
                   <Show

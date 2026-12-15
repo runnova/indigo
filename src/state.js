@@ -197,7 +197,7 @@ export const [thirdBarWidth, setThirdBarWidth] = createSignal(
   state.settings.thirdBarWidth,
 );
 
-export var tempState = {};
+export var tempState = { rotur: {}, settings: { parsemdinstatuses: false }, preAckUnreadCounts: {} };
 tempState.preAckUnreadCounts = {};
 
 const dispose = createRoot((dispose) => {

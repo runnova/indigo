@@ -1,6 +1,6 @@
 
 import { For, createMemo, createSignal, createEffect } from "solid-js";
-import MemberItem from "./MemberItem";
+import MemberItem from "./memberItem/MemberItem";
 import { HiOutlineArrowDown, HiOutlineArrowUp, HiOutlineMagnifyingGlass, HiOutlineXMark } from "solid-icons/hi";
 
 const MEMBER_EVENT_TYPES = new Set([

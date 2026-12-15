@@ -1,5 +1,5 @@
 import { For } from "solid-js";
-import { SettingCheckbox, SettingInput, SettingSelect } from "../Settings";
+import { SettingCheckbox, SettingInput, SettingSelect } from "./Settings";
 import { PING_SOUND_OPTIONS, playPingSound } from "../../../core/pingSound.js";
 
 
@@ -10,6 +10,15 @@ export function ConfigSettings() {
             <div class="settings_item x">
                 <div class="settings_section_label">Use client name / domain</div>
                 <SettingInput setting="clientName" />
+        </div>
+
+            <div class="settings_item x">
+                <div class="settings_section_label">Use device type</div>
+                <SettingSelect setting="deviceType">
+                    <option value="mobile">Mobile</option>
+                    <option value="computer">Computer</option>
+                    <option value="web">Web</option>
+                </SettingSelect>
             </div>
 
             <div class="settings_item x">

@@ -1,6 +1,6 @@
 import { createSignal, For } from "solid-js";
 import { Dynamic } from "solid-js/web";
-import { state, setState } from "../../App";
+import { state, setState } from "../../../App";
 
 import {
   HiOutlineAdjustmentsHorizontal,
@@ -12,16 +12,16 @@ import {
   HiOutlineUser,
 } from "solid-icons/hi";
 
-import ThemeSettings from "./settings/Theme";
+import ThemeSettings from "./Theme";
 import appIcon from "/icon_small.svg";
-import Customize from "./settings/Customize.jsx";
-import { GeneralSettings } from "./settings/GeneralSettings.jsx";
-import { ConfigSettings } from "./settings/ConfigSettings.jsx";
-import { AddonsSettings } from "./settings/AddonsSettings.jsx";
-import { BlocklistsSettings } from "./settings/BlocklistsSettings.jsx";
-import VersionUpdate from "./settings/VersionUpdate.jsx";
-import { clearCacheAndReload } from "../../core/swClient.js";
-import { YouSettings } from "./settings/YouSettings.jsx";
+import Customize from "./Customize.jsx";
+import { GeneralSettings } from "./GeneralSettings.jsx";
+import { ConfigSettings } from "./ConfigSettings.jsx";
+import { AddonsSettings } from "./AddonsSettings.jsx";
+import { BlocklistsSettings } from "./BlocklistsSettings.jsx";
+import VersionUpdate from "./VersionUpdate.jsx";
+import { clearCacheAndReload } from "../../../core/swClient.js";
+import { YouSettings } from "./YouSettings.jsx";
 
 function AppIcon(props) {
   return <img src={appIcon} alt="" {...props} />;
