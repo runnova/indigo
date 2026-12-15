@@ -1,4 +1,3 @@
-
 import { Show } from "solid-js";
 import { openPopout } from "../popout";
 import { createMember } from "./member";
@@ -27,12 +26,7 @@ export default function MemberItem(props) {
         />
 
         <Show when={props.renderOverlay}>
-          <img
-            src={data.overlay()}
-            alt=""
-            class="overlay"
-            loading="lazy"
-          />
+          <img src={data.overlay()} alt="" class="overlay" loading="lazy" />
         </Show>
 
         <Show when={data.bestDevice()}>
@@ -49,9 +43,7 @@ export default function MemberItem(props) {
 
       <div class="data y fill">
         <span class="username" style={data.usernameStyle()}>
-          <span style={{ "margin-right": "3pt" }}>
-            {data.displayName()}
-          </span>
+          <span style={{ "margin-right": "3pt" }}>{data.displayName()}</span>
 
           <Show when={props.owner}>
             <img
@@ -67,7 +59,15 @@ export default function MemberItem(props) {
                 <img
                   class="client_icon"
                   src={client.src}
-                  data-tooltip={client.tooltip}
+                  onClick={() =>
+                    window.open(client.url, "_blank", "noopener,noreferrer")
+                  }
+                  data-tooltip={
+                    client.tooltip +
+                    (client.name == "Indigo"
+                      ? " You are already here."
+                      : " Click to open it.")
+                  }
                   data-tooltip-icon={client.tooltipIcon}
                 />
               );
@@ -110,10 +110,7 @@ export default function MemberItem(props) {
               {(activity) => (
                 <>
                   <Show when={activity().image} fallback={<HiOutlinePlay />}>
-                    <img
-                      class="activity_image"
-                      src={activity().image}
-                    />
+                    <img class="activity_image" src={activity().image} />
                   </Show>
                   {activity().title}
                 </>

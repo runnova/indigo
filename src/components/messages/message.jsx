@@ -1,4 +1,12 @@
-import { For, Show, createMemo, createSignal, createEffect, onMount, onCleanup } from "solid-js";
+import {
+  For,
+  Show,
+  createMemo,
+  createSignal,
+  createEffect,
+  onMount,
+  onCleanup,
+} from "solid-js";
 import { openFile } from "../../core/e2ee.js";
 import { tempState, state, setState, setPreview } from "../../App.jsx";
 import { openPopout } from "../rightSidebar/memberList/popout.jsx";
@@ -240,15 +248,22 @@ function EncryptedAttachment(props) {
   const entry = props.file._file;
   const [opened, setOpened] = createSignal();
   const [error, setError] = createSignal();
-  const load = () => openFile(entry).then(setOpened, (e) => setError(e.message));
-  if (entry.type.startsWith("image/") && entry.size <= 8 * 1024 * 1024) onMount(load);
+  const load = () =>
+    openFile(entry).then(setOpened, (e) => setError(e.message));
+  if (entry.type.startsWith("image/") && entry.size <= 8 * 1024 * 1024)
+    onMount(load);
   onCleanup(() => opened() && URL.revokeObjectURL(opened().url));
 
   return (
     <Show
       when={opened()}
       fallback={
-        <button type="button" class="attachment_file x" disabled={!!error()} onClick={load}>
+        <button
+          type="button"
+          class="attachment_file x"
+          disabled={!!error()}
+          onClick={load}
+        >
           <HiOutlineLockClosed />
           <div class="y fill">
             <div class="file_name">{entry.name}</div>
@@ -259,7 +274,12 @@ function EncryptedAttachment(props) {
       }
     >
       <Attachment
-        file={{ url: opened().url, name: entry.name, mime_type: opened().type, size: entry.size }}
+        file={{
+          url: opened().url,
+          name: entry.name,
+          mime_type: opened().type,
+          size: entry.size,
+        }}
       />
     </Show>
   );
@@ -287,7 +307,6 @@ export function Message(props) {
   const [editValue, setEditValue] = createSignal("");
   let editTextarea;
 
-
   const [revealed, setRevealed] = createSignal(false);
   const [showBlocked, setShowBlocked] = createSignal(false);
   const isBlocked = createMemo(
@@ -296,7 +315,9 @@ export function Message(props) {
   const blockedMode = () => state.settings.blockedMessages || "collapsed";
 
   const shownContent = () =>
-    props.e2ee?.state === "untrusted" && revealed() ? props.e2ee.reveal : props.content;
+    props.e2ee?.state === "untrusted" && revealed()
+      ? props.e2ee.reveal
+      : props.content;
 
   const e2eeTooltip = () =>
     props.e2ee.state === "ok"
@@ -306,8 +327,9 @@ export function Message(props) {
         : "Couldn't decrypt";
 
   const e2eeColor = () =>
-    props.e2ee.state === "ok" && !props.e2ee.warnings?.length ? "limegreen" : "yellow";
-
+    props.e2ee.state === "ok" && !props.e2ee.warnings?.length
+      ? "limegreen"
+      : "yellow";
 
   const rendered = createMemo(() =>
     !state.settings.parseMarkdown
@@ -452,238 +474,265 @@ export function Message(props) {
             class={`message_single y ${props.grouped ? "grouped" : ""} ${props.fake || props.ephemeral ? "is-fake" : ""} ${props.deleted ? "deleted" : ""} ${isMentioned() ? "is-mention" : ""}`}
             onClick={props.onClick}
           >
-      <Show when={props.reply || props.interaction}>
-        <div class="reply_preview x">
-          <Show
-            when={replyUser}
-            fallback={
-              <>
-                <div class="reply_author x">
-                  <img
-                    src={`https://avatars.rotur.dev/${props.interaction.username}`}
-                    alt=""
-                    class="pfp"
-                    loading="lazy"
-                  />
-                  {props.interaction.username}
-                </div>
+            <Show when={props.reply || props.interaction}>
+              <div class="reply_preview x">
+                <Show
+                  when={replyUser}
+                  fallback={
+                    <>
+                      <div class="reply_author x">
+                        <img
+                          src={`https://avatars.rotur.dev/${props.interaction.username}`}
+                          alt=""
+                          class="pfp"
+                          loading="lazy"
+                        />
+                        {props.interaction.username}
+                      </div>
 
-                <div class="reply_text">
-                  <code>/{props.interaction.command}</code>
-                </div>
-              </>
-            }
-          >
-            <div
-              class="reply_author username x"
-              onClick={(e) => openPopout(replyUser, e.currentTarget)}
-            >
-              <img
-                src={`https://avatars.rotur.dev/${replyUser.user}`}
-                alt=""
-                class="pfp"
-                loading="lazy"
-              />
-              {replyUser.user}
-            </div>
+                      <div class="reply_text">
+                        <code>/{props.interaction.command}</code>
+                      </div>
+                    </>
+                  }
+                >
+                  <div
+                    class="reply_author username x"
+                    onClick={(e) => openPopout(replyUser, e.currentTarget)}
+                  >
+                    <img
+                      src={`https://avatars.rotur.dev/${replyUser.user}`}
+                      alt=""
+                      class="pfp"
+                      loading="lazy"
+                    />
+                    {replyUser.user}
+                  </div>
 
-            <div
-              class="reply_text"
-              onClick={() => tempState.virtMsgList.jumpToMessage(props.reply.id)}
-            >
-              {props.reply.preview || props.reply.content || <HiOutlineDocument />}
-            </div>
-          </Show>
-        </div>
-      </Show>
-
-      <div class="actual_message x">
-        <Show
-          when={props.grouped}
-          fallback={
-            <div
-              class="pfpWO"
-              onClick={(e) =>
-                props.webhook ? null : openPopout(props, e.currentTarget)
-              }
-            >
-              <img
-                src={displayAvatar()}
-                alt=""
-                class={`pfp ${!props.renderOverlay ? "overlayless" : ""}`}
-                loading="lazy"
-              />
-
-              <Show when={props.renderOverlay && !props.webhook}>
-                <img
-                  src={`https://avatars.rotur.dev/.overlay/${props.username}`}
-                  alt=""
-                  class="overlay"
-                  loading="lazy"
-                />
-              </Show>
-            </div>
-          }
-        >
-          <div class="message_spacer">
-            <div
-              class="time"
-              data-tooltip={`${timeAgo(props.timeRaw)} • ${new Date(props.timeRaw).toLocaleString()}`}
-            >
-              {props.time}
-            </div>
-          </div>
-        </Show>
-
-        <div class="message_content y flex">
-          <Show when={!props.grouped}>
-            <div class="message_meta x">
-              <div
-                class={`username ${props.webhook ? "webhook" : ""}`}
-                style={usernameStyle()}
-                onClick={(e) =>
-                  !props.webhook && openPopout(props, e.currentTarget)
-                }
-              >
-                {displayUsername()}{" "}
-                <Show when={roleIcon()}>
-                  <img
-                    class="inline_emoji"
-                    src={roleIcon().icon}
-                    data-tooltip={roleIcon().name + ": Role Icon"}
-                    data-tooltip-icon={roleIcon().icon}
-                  />
-                </Show>
-                <Show when={props.e2ee}>
-                  <HiOutlineLockClosed style={{ color: e2eeColor() }} data-tooltip={e2eeTooltip()} />
+                  <div
+                    class="reply_text"
+                    onClick={() =>
+                      tempState.virtMsgList.jumpToMessage(props.reply.id)
+                    }
+                  >
+                    {props.reply.preview || props.reply.content || (
+                      <HiOutlineDocument />
+                    )}
+                  </div>
                 </Show>
               </div>
-              <div
-                class="time"
-                data-tooltip={`${timeAgo(props.timeRaw)}: ${new Date(props.timeRaw).toLocaleString()}`}
-              >
-                {props.time}{" "}
-              </div>{" "}
+            </Show>
+
+            <div class="actual_message x">
               <Show
-                when={
-                  signed() &&
-                  signed() !== "verified" &&
-                  signed() !== "pending" &&
-                  !props.webhook
+                when={props.grouped}
+                fallback={
+                  <div
+                    class="pfpWO"
+                    onClick={(e) =>
+                      props.webhook ? null : openPopout(props, e.currentTarget)
+                    }
+                  >
+                    <img
+                      src={displayAvatar()}
+                      alt=""
+                      class={`pfp ${!props.renderOverlay ? "overlayless" : ""}`}
+                      loading="lazy"
+                    />
+
+                    <Show when={props.renderOverlay && !props.webhook}>
+                      <img
+                        src={`https://avatars.rotur.dev/.overlay/${props.username}`}
+                        alt=""
+                        class="overlay"
+                        loading="lazy"
+                      />
+                    </Show>
+                  </div>
                 }
+              >
+                <div class="message_spacer">
+                  <div
+                    class="time"
+                    data-tooltip={`${timeAgo(props.timeRaw)} • ${new Date(props.timeRaw).toLocaleString()}`}
+                  >
+                    {props.time}
+                  </div>
+                </div>
+              </Show>
+
+              <div class="message_content y flex">
+                <Show when={!props.grouped}>
+                  <div class="message_meta x">
+                    <div
+                      class={`username ${props.webhook ? "webhook" : ""}`}
+                      style={usernameStyle()}
+                      onClick={(e) =>
+                        !props.webhook && openPopout(props, e.currentTarget)
+                      }
+                    >
+                      {displayUsername()}{" "}
+                      <Show when={roleIcon()}>
+                        <img
+                          class="inline_emoji"
+                          src={roleIcon().icon}
+                          data-tooltip={roleIcon().name + ": Role Icon"}
+                          data-tooltip-icon={roleIcon().icon}
+                        />
+                      </Show>
+                      <Show when={props.e2ee}>
+                        <HiOutlineLockClosed
+                          style={{ color: e2eeColor() }}
+                          data-tooltip={e2eeTooltip()}
+                        />
+                      </Show>
+                    </div>
+                    <div
+                      class="time"
+                      data-tooltip={`${timeAgo(props.timeRaw)}: ${new Date(props.timeRaw).toLocaleString()}`}
+                    >
+                      {props.time}{" "}
+                    </div>{" "}
+                    <Show
+                      when={
+                        signed() &&
+                        signed() !== "verified" &&
+                        signed() !== "pending" &&
+                        !props.webhook
+                      }
                     >
                       {signed()}
-                <HiOutlineExclamationTriangle
-                  style={{ color: "yellow" }}
-                  data-tooltip="Unsigned"
-                />
-              </Show>
-              <Show when={props.webhook}>
-                <WebhookIcon />
-              </Show>
-              <Show when={props.alias}>
-                <AliasIcon username={props.username} />
-              </Show>
-              <Show when={props.fake}>
-                <button class="fake-dismiss" onClick={props.onDismiss}>
-                  Dismiss <HiOutlineXMark />
-                </button>
-              </Show>
-              <Show when={props.ephemeral}>
-                <button class="fake-dismiss" onClick={dismissEphemeral}>
-                  Dismiss <HiOutlineXMark />
-                </button>
-              </Show>
-            </div>
-          </Show>
-
-          <Show
-            when={props.editing}
-            fallback={
-              <div class="message_text">
-                <div class="text">{rendered()}</div>
-                <Show when={props.e2ee?.state === "untrusted" && !revealed()}>
-                  <button type="button" class="fake-dismiss" onClick={() => setRevealed(true)}>
-                    Show anyway
-                  </button>
+                      <HiOutlineExclamationTriangle
+                        style={{ color: "yellow" }}
+                        data-tooltip="Unsigned"
+                      />
+                    </Show>
+                    <Show when={props.webhook}>
+                      <WebhookIcon />
+                    </Show>
+                    <Show when={props.alias}>
+                      <AliasIcon username={props.username} />
+                    </Show>
+                    <Show when={props.fake}>
+                      <button class="fake-dismiss" onClick={props.onDismiss}>
+                        Dismiss <HiOutlineXMark />
+                      </button>
+                    </Show>
+                    <Show when={props.ephemeral}>
+                      <button class="fake-dismiss" onClick={dismissEphemeral}>
+                        Dismiss <HiOutlineXMark />
+                      </button>
+                    </Show>
+                  </div>
                 </Show>
-                <Show when={props.edited}>
-                  <HiOutlinePencil
-                    data-tooltip={"Edited:" + timeAgo(props.edited_at)}
-                    class="edited_marker"
+
+                <Show
+                  when={props.editing}
+                  fallback={
+                    <div class="message_text">
+                      <div class="text">{rendered()}</div>
+                      <Show
+                        when={props.e2ee?.state === "untrusted" && !revealed()}
+                      >
+                        <button
+                          type="button"
+                          class="fake-dismiss"
+                          onClick={() => setRevealed(true)}
+                        >
+                          Show anyway
+                        </button>
+                      </Show>
+                      <Show when={props.edited}>
+                        <HiOutlinePencil
+                          data-tooltip={"Edited:" + timeAgo(props.edited_at)}
+                          class="edited_marker"
+                        />
+                      </Show>
+                    </div>
+                  }
+                >
+                  <textarea
+                    class="message_edit_textarea"
+                    value={editValue()}
+                    onInput={(e) => {
+                      setEditValue(e.currentTarget.value);
+                      autoResizeEdit();
+                    }}
+                    ref={editTextarea}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        setState("editing", null);
+                      } else if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        submitEdit();
+                      }
+                    }}
                   />
+                  <small class="edit_instruct">
+                    ESC to { " "}
+                    <a
+                      href="#"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setState("editing", null);
+                      }}
+                    >
+                      Cancel
+                    </a>
+                    , ENTER to {" "}
+                    <a href="#" onClick={() => submitEdit()}>
+                      Edit
+                    </a>
+                  </small>
+                </Show>
+
+                <Show when={props.attachments?.length}>
+                  <div class="attachments">
+                    <For each={props.attachments} fallback={null}>
+                      {(file) => (
+                        <Show
+                          when={file._file}
+                          fallback={
+                            <Attachment
+                              file={file}
+                              url={file.url}
+                              id={file.id || file.url}
+                            />
+                          }
+                        >
+                          <EncryptedAttachment file={file} />
+                        </Show>
+                      )}
+                    </For>
+                  </div>
+                </Show>
+
+                <Show when={props.embeds?.length}>
+                  <div class="message_embeds">
+                    <For each={props.embeds}>
+                      {(embed) => <Embed embed={embed} />}
+                    </For>
+                  </div>
+                </Show>
+
+                <Show
+                  when={props.reactions && Object.keys(props.reactions).length}
+                >
+                  <div class="messageReactions">
+                    <For each={Object.entries(props.reactions)}>
+                      {([emoji, users]) => (
+                        <Reaction
+                          emoji={emoji}
+                          users={users}
+                          onToggle={toggleReaction(emoji)}
+                        />
+                      )}
+                    </For>
+                  </div>
                 </Show>
               </div>
-            }
-          >
-            <textarea
-              class="message_edit_textarea"
-              value={editValue()}
-              onInput={(e) => {
-                setEditValue(e.currentTarget.value);
-                autoResizeEdit();
-              }}
-              ref={editTextarea}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  setState("editing", null);
-                } else if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  submitEdit();
-                }
-              }}
-            />
-            <small class="edit_instruct">
-              ESC to{" "}
-              <a
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setState("editing", null);
-                }}
-              >
-                cancel
-              </a>
-              , ENTER to send
-            </small>
-          </Show>
-
-          <Show when={props.attachments?.length}>
-            <div class="attachments">
-              <For each={props.attachments} fallback={null}>
-                {(file) => (
-                  <Show when={file._file} fallback={<Attachment file={file} url={file.url} id={file.id || file.url} />}>
-                    <EncryptedAttachment file={file} />
-                  </Show>
-                )}
-              </For>
             </div>
-          </Show>
-
-          <Show when={props.embeds?.length}>
-            <div class="message_embeds">
-              <For each={props.embeds}>
-                {(embed) => <Embed embed={embed} />}
-              </For>
-            </div>
-          </Show>
-
-          <Show when={props.reactions && Object.keys(props.reactions).length}>
-            <div class="messageReactions">
-              <For each={Object.entries(props.reactions)}>
-                {([emoji, users]) => (
-                  <Reaction
-                    emoji={emoji}
-                    users={users}
-                    onToggle={toggleReaction(emoji)}
-                  />
-                )}
-              </For>
-            </div>
-          </Show>
-        </div>
-      </div>
-    </div>
+          </div>
         }
       >
         <div

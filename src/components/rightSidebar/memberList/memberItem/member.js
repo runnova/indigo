@@ -2,7 +2,7 @@
 import { createMemo } from "solid-js";
 import {
   HiSolidComputerDesktop,
-  HiSolidGlobeAlt,
+  HiOutlineGlobeAlt,
   HiSolidDevicePhoneMobile,
 } from "solid-icons/hi";
 import { tempState, presenceStore } from "../../../../App";
@@ -33,7 +33,7 @@ export function createMember(props) {
     ];
 
     if (devices.includes("computer")) return HiSolidComputerDesktop;
-    if (devices.includes("web")) return HiSolidGlobeAlt;
+    if (devices.includes("web")) return HiOutlineGlobeAlt;
     if (devices.includes("mobile")) return HiSolidDevicePhoneMobile;
 
     return null;
@@ -43,7 +43,7 @@ export function createMember(props) {
     const device = bestDevice();
 
     if (device === HiSolidComputerDesktop) return "Desktop";
-    if (device === HiSolidGlobeAlt) return "Web";
+    if (device === HiOutlineGlobeAlt) return "Web";
     if (device === HiSolidDevicePhoneMobile) return "Mobile";
 
     return null;
@@ -89,6 +89,8 @@ export function createMember(props) {
         return {
           type: "image",
           src: client.icon,
+          name: client.name,
+          url: client.site,
           tooltip: `${client.name}: ${client.desc}`,
           tooltipIcon: client.icon,
         };
@@ -104,7 +106,7 @@ export function createMember(props) {
       return {
         type: "icon",
         tooltip: item,
-        icon: HiSolidGlobeAlt,
+        icon: HiOutlineGlobeAlt,
       };
     }).filter(Boolean);
 

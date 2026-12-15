@@ -10,7 +10,7 @@ import {
   onMount,
   untrack,
 } from "solid-js";
-import { HiOutlinePlus, HiOutlineViewColumns, HiOutlineXMark } from "solid-icons/hi";
+import { HiOutlineArrowPath, HiOutlinePlus, HiOutlineViewColumns, HiOutlineXMark } from "solid-icons/hi";
 
 import {
   state,
@@ -127,12 +127,14 @@ function PaneContent(props) {
         when={ready() && info()}
         fallback={
           <div class="empty_state fill y">
-            <p>
-              {!ready()
-                ? pconn.status()
+            <p class="flex y" style={{ "text-align": "center", "align-items": "center", gap: "1em" }}>
+
+              <span class="loader_spinner"></span>
+              <span class="x" style={{"gap": ".3em"}}>{!ready()
+                ? pconn.status() + " ..."
                 : pconn.channels().length
                   ? "This channel no longer exists."
-                  : "Loading channels…"}{" "}
+                  : "Loading channels ..."}{" "}
               <a
                 href="#"
                 onClick={(e) => {
@@ -140,8 +142,8 @@ function PaneContent(props) {
                   reconnectServer(props.tab.src);
                 }}
               >
-                Reconnect
-              </a>
+                <HiOutlineArrowPath></HiOutlineArrowPath>
+              </a></span>
             </p>
           </div>
         }

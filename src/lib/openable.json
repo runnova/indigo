@@ -11,7 +11,7 @@
   },
   {
     "name": "Indigo",
-    "desc": "The coolest OC client",
+    "desc": "The coolest OC client.",
     "site": "https://runnova.github.io/indigo",
     "icon": "https://runnova.github.io/indigo/icon_small.svg",
     "query": {
@@ -56,5 +56,11 @@
     "name": "cardinal",
     "desc": "The custom harness for cardinal the AI",
     "icon": "https://cardinal.mistium.com/client-icon.png"
+  },
+  {
+    "name": "ember.nookara.cc",
+    "desc": "Ember is a chat system made of servers, channels, direct messages, friends and voice.",
+    "icon": "https://ember.nookara.cc/assets/bonfire/favicon-circle-64.png?v=4",
+    "site": "https://ember.nookara.cc"
   }
 ]

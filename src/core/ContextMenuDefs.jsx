@@ -99,6 +99,54 @@ const openDM = async (username) => {
 
   await switchToChannel(server, target.name);
 };
+const getSelectedText = () =>
+  window.getSelection()?.toString().trim() ?? "";
+
+const getSelectionActions = () => {
+  const selected = getSelectedText();
+  if (!selected) return [];
+
+  const words = selected.split(/\s+/);
+
+  if (words.length === 1) {
+    return [
+      {
+        label: `Define "${selected}"`,
+        icon: HiOutlineInformationCircle,
+        fn: () => {
+          window.open(
+            `https://duckduckgo.com/?q=${encodeURIComponent(`define ${selected}`)}`,
+            "_blank",
+          );
+        },
+      },
+    ];
+  }
+
+  return [
+    {
+      label: "Selected",
+      icon: HiOutlineClipboard,
+      actions: [
+        {
+          label: "Copy",
+          icon: HiOutlineClipboard,
+          fn: () => navigator.clipboard.writeText(selected),
+        },
+        {
+          label: "Search in DuckDuckGo",
+          icon: HiOutlineArrowTopRightOnSquare,
+          fn: () => {
+            window.open(
+              `https://duckduckgo.com/?q=${encodeURIComponent(selected)}`,
+              "_blank",
+            );
+          },
+        },
+      ],
+    },
+  ];
+};
 SystemContextMenu.init([
   {
     "data-context": "server",
@@ -350,7 +398,8 @@ SystemContextMenu.init([
   },
   {
     "data-context": "message",
-    actions: [
+    actions: (el) => [
+      ...getSelectionActions(),
       {
         label: "Edit",
         icon: HiOutlinePencil,

@@ -66,9 +66,12 @@ class SystemContextMenu {
     }
 
     e.preventDefault();
+    const actions = typeof match.actions === "function"
+      ? match.actions(match.element)
+      : match.actions;
 
     pushMenu({
-      actions: match.actions,
+      actions,
       anchorX: e.clientX,
       anchorY: e.clientY,
       x: e.clientX,
@@ -121,7 +124,12 @@ class SystemContextMenu {
   openContext(name, x, y, contextElement = null) {
     const menu = this.menus.find((m) => m["data-context"] === name);
     if (!menu) return;
-    this.openAt(menu.actions, x, y, contextElement);
+
+    const actions = typeof menu.actions === "function"
+      ? menu.actions(contextElement)
+      : menu.actions;
+
+    this.openAt(actions, x, y, contextElement);
   }
 
   close() {
@@ -203,10 +211,13 @@ class SystemContextMenu {
 
   #handleOutsideClick(e) {
     if (!menuState.open) return;
+
     const activeMenu = getActiveMenu();
-    if (!activeMenu?.menuRef) return;
-    if (activeMenu.menuRef.contains(e.target)) return;
+    if (!activeMenu) return;
+
+    if (activeMenu.menuRef?.contains(e.target)) return;
     if (activeMenu.contextElement?.contains(e.target)) return;
+
     this.close();
   }
 
