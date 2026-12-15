@@ -2835,3 +2835,7 @@ hr.channelPageList {
         border-radius: 2em;
     }
 }
+
+.bad_things {
+    background-color: var(--danger);
+}

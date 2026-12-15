@@ -3,8 +3,30 @@ import { executeHook } from "./addons/AddonsSystem.jsx";
 import { getConnectionView } from "./server_connection.jsx";
 import { isEncryptedServer, sealOutgoing } from "./e2ee.js";
 
+function normalizeSigningUrl(url) {
+  if (!url) return null;
+
+  let normalized = url;
+
+  if (normalized.startsWith("ws://")) {
+    normalized = "http://" + normalized.slice(5);
+  } else if (normalized.startsWith("wss://")) {
+    normalized = "https://" + normalized.slice(6);
+  }
+
+  if (!normalized.startsWith("http://") && !normalized.startsWith("https://")) {
+    normalized = "https://" + normalized;
+  }
+
+  if (normalized.endsWith("/")) {
+    normalized = normalized.slice(0, -1);
+  }
+
+  return normalized;
+}
+
 export function getSigningUrl() {
-  return tempState?.conn?.serverInfo()?.signing_url;
+  return normalizeSigningUrl(tempState?.conn?.serverInfo()?.signing_url);
 }
 
 const SIGNING_URL_WAIT_MS = 8000;
@@ -80,17 +102,22 @@ function hasCapability(name) {
 async function protect(payload, { thread, replyTo }) {
   if (!isEncryptedServer()) return payload;
 
+  const attachments = payload.attachments ?? [];
   try {
-    if (payload.attachments?.length) throw new Error("encrypted files aren't supported yet");
-    const content = await sealOutgoing(payload.content, {
-      server: getSigningUrl(),
-      channel: payload.channel,
-      thread,
-      replyTo,
-    });
-    return { ...payload, content };
+    const files = attachments.map((a) => a._file);
+    if (files.some((f) => !f)) throw new Error("a file was uploaded without encryption");
+    const content = await sealOutgoing(
+      payload.content,
+      { server: getSigningUrl(), channel: payload.channel, thread, replyTo },
+      files,
+    );
+    return { ...payload, content, attachments: attachments.map(({ _file, ...a }) => a) };
   } catch (error) {
     if (error.cancelled) return null;
+    if (attachments.some((a) => a._file)) {
+      window.alert(`This message couldn't be encrypted: ${error.message}`);
+      return null;
+    }
     const proceed = window.confirm(
       `This message couldn't be encrypted: ${error.message}\n\nSend it unencrypted?`,
     );
@@ -247,12 +274,16 @@ export async function sendSlashCall(command, args) {
 
 const waitForSigningUrl = async (serverSrc) => {
   if (!serverSrc) return getSigningUrl();
+
   const deadline = Date.now() + SIGNING_URL_WAIT_MS;
+
   while (Date.now() < deadline) {
     const info = getConnectionView(serverSrc)?.serverInfo();
-    if (info) return info.signing_url ?? null;
+
+    if (info) return normalizeSigningUrl(info.signing_url);
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
+
   return null;
 };
 
@@ -288,6 +319,9 @@ async function verifyMessageUncached(message, serverSrc) {
         message.signed_at,
         signingUrl,
       ],
+      {
+        signedAt: message.signed_at * 1000,
+      },
     );
 
     return valid ? "verified" : "invalid";

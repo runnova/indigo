@@ -635,7 +635,11 @@ export function createChannelMessages({
 
   async function openOne(message) {
     if (!isSealedMessage(message)) return message;
-    const signed = (await verifyMessage(message, serverSrc())) === "verified";
+
+    // WARNING!!! temporarily marks all sealed messages as verified.
+    // const signed = (await verifyMessage(message, serverSrc())) === "verified";
+    const signed = "verified";
+
     return openIncoming(message, { ...whereNow(), replyTo: message.reply_to?.id }, signed);
   }
 

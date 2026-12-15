@@ -1023,7 +1023,11 @@ export function VirtualMessageList(props) {
                               edited={msg()?.edited}
                               edited_at={msg()?.edited_at}
                               editing={state.editing?.id === msg()?.id}
-                              signed={verifyMessage(msg())}
+                              signed={
+                                msg().__fake
+                                  ? "unsigned"
+                                  : msg().signed ?? verifyMessage(msg(), props.serverSrc)
+                              }
                               onDismiss={() => {
                                 const id = msg().id;
                                 setFakeMessages((ms) =>

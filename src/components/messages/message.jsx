@@ -1,11 +1,5 @@
-import {
-  For,
-  Show,
-  createMemo,
-  createSignal,
-  createEffect,
-  onMount,
-} from "solid-js";
+import { For, Show, createMemo, createSignal, createEffect, onMount, onCleanup } from "solid-js";
+import { openFile } from "../../core/e2ee.js";
 import { tempState, state, setState, setPreview } from "../../App.jsx";
 import { openPopout } from "../rightSidebar/memberList/popout.jsx";
 import { parseMarkdown, Embed } from "./ParseMarkdown.jsx";
@@ -239,6 +233,35 @@ function Reaction(props) {
 
       <span>{props.users.length}</span>
     </div>
+  );
+}
+
+function EncryptedAttachment(props) {
+  const entry = props.file._file;
+  const [opened, setOpened] = createSignal();
+  const [error, setError] = createSignal();
+  const load = () => openFile(entry).then(setOpened, (e) => setError(e.message));
+  if (entry.type.startsWith("image/") && entry.size <= 8 * 1024 * 1024) onMount(load);
+  onCleanup(() => opened() && URL.revokeObjectURL(opened().url));
+
+  return (
+    <Show
+      when={opened()}
+      fallback={
+        <button type="button" class="attachment_file x" disabled={!!error()} onClick={load}>
+          <HiOutlineLockClosed />
+          <div class="y fill">
+            <div class="file_name">{entry.name}</div>
+            <div class="file_type">{error() ?? "Encrypted: click to open"}</div>
+          </div>
+          <div class="file_size">{formatFileSize(entry.size)}</div>
+        </button>
+      }
+    >
+      <Attachment
+        file={{ url: opened().url, name: entry.name, mime_type: opened().type, size: entry.size }}
+      />
+    </Show>
   );
 }
 
@@ -548,7 +571,8 @@ export function Message(props) {
                   signed() !== "pending" &&
                   !props.webhook
                 }
-              >
+                    >
+                      {signed()}
                 <HiOutlineExclamationTriangle
                   style={{ color: "yellow" }}
                   data-tooltip="Unsigned"
@@ -628,11 +652,9 @@ export function Message(props) {
             <div class="attachments">
               <For each={props.attachments} fallback={null}>
                 {(file) => (
-                  <Attachment
-                    file={file}
-                    url={file.url}
-                    id={file.id || file.url}
-                  />
+                  <Show when={file._file} fallback={<Attachment file={file} url={file.url} id={file.id || file.url} />}>
+                    <EncryptedAttachment file={file} />
+                  </Show>
                 )}
               </For>
             </div>

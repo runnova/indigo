@@ -9,7 +9,7 @@ export const NOTICE = "🔒 Encrypted message\n";
 export const PREFIX = "oce5.";
 const VERSION = 5;
 const MAX_FILES = 32;
-const subtle = globalThis.crypto.subtle;
+const subtle: any = globalThis.crypto.subtle;
 const utf8 = new TextEncoder();
 
 // --- bytes and base64url ----------------------------------------------------------------------

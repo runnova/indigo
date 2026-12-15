@@ -1,6 +1,7 @@
 import { x25519 } from "@noble/curves/ed25519.js";
 import * as oce5 from "./oce5";
 import { tempState } from "../App";
+import { argon2id } from "hash-wasm";
 
 const API = "https://api.rotur.dev";
 const ENCRYPTED_HOSTS = ["dms.mistium.com", "dms.originchats.com"];
@@ -51,6 +52,198 @@ export const isEncryptedServer = (src) => {
 export const isSealedMessage = (message) =>
   typeof message?.content === "string" && oce5.isSealed(message.content);
 
+const BACKUP = `${API}/v2/me/encryption-backup`;
+const authHeader = () => ({ Authorization: `Bearer ${tempState.rotur.token}` });
+const aes = (key) => crypto.subtle.importKey("raw", key, "AES-GCM", false, ["encrypt", "decrypt"]);
+const norm = (text) => text.trim().normalize("NFC");
+
+const ask = (text) => {
+  const answer = window.prompt(text);
+  if (answer === null) throw new Error("Cancelled");
+  return answer;
+};
+
+const choosePass = () => {
+  const pass = norm(ask("Choose an encryption passphrase (8+ characters, not only digits)"));
+  if (pass.length < 8 || /^\d+$/.test(pass)) throw new Error("Passphrase too weak");
+  if (norm(ask("Type it again")) !== pass) throw new Error("Passphrases differ");
+  return pass;
+};
+
+const vaultKey = (pass, header) =>
+  argon2id({
+    password: norm(pass),
+    salt: oce5.b64decode(header.salt),
+    parallelism: 1,
+    iterations: header.passes,
+    memorySize: header.memoryKiB,
+    hashLength: 32,
+    outputType: "binary",
+  });
+
+async function readVault() {
+  const res = await fetch(BACKUP, { headers: authHeader(), cache: "no-store" });
+  const json = await res.json().catch(() => null);
+  if (res.status === 404 && json?.code === "no_backup") return null;
+  if (!res.ok) throw new Error("Rotur couldn't read the backup");
+  const v = json.backup;
+  const ok =
+    v?.v === 1 && v.lanes === 1 &&
+    Number.isInteger(v.memoryKiB) && v.memoryKiB >= 65536 && v.memoryKiB <= 262144 &&
+    Number.isInteger(v.passes) && v.passes >= 3 && v.passes <= 10;
+  if (!ok) throw new Error("Not a backup to open");
+  return { vault: v, etag: json.etag };
+}
+
+async function lock(key, header, backup) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const plain = new TextEncoder().encode(JSON.stringify(backup));
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await aes(key), plain));
+  return {
+    v: 1,
+    memoryKiB: header.memoryKiB,
+    passes: header.passes,
+    lanes: 1,
+    salt: header.salt,
+    iv: oce5.b64encode(iv),
+    data: oce5.b64encode(data),
+  };
+}
+
+const unlock = async (key, vault) => {
+  try {
+    const plain = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: oce5.b64decode(vault.iv) },
+      await aes(key),
+      oce5.b64decode(vault.data),
+    );
+    return JSON.parse(new TextDecoder().decode(plain));
+  } catch {
+    throw new Error("Wrong passphrase, or another device chose a new one");
+  }
+};
+
+const localKeys = () => {
+  const me = read(ME_KEY, null);
+  return me ? [me, ...(me.extra ?? [])] : [];
+};
+
+export async function backUp(pass) {
+  for (let i = 0; i < 5; i++) {
+    const current = await readVault();
+    const header = current?.vault ?? {
+      salt: oce5.b64encode(crypto.getRandomValues(new Uint8Array(16))),
+      memoryKiB: 65536,
+      passes: 3,
+    };
+    pass ??= current ? ask("Encryption passphrase") : choosePass();
+    const key = await vaultKey(pass, header);
+    const backup = current ? await unlock(key, current.vault) : {};
+    backup.keys ??= {};
+    for (const k of localKeys()) {
+      backup.keys[k.publicKey] ??= { privateKey: k.privateKey, createdAt: k.createdAt };
+    }
+    const res = await fetch(BACKUP, {
+      method: "PUT",
+      headers: {
+        ...authHeader(),
+        "Content-Type": "application/json",
+        ...(current ? { "If-Match": current.etag } : { "If-None-Match": "*" }),
+      },
+      body: JSON.stringify(await lock(key, header, backup)),
+    });
+    if (res.status !== 412) {
+      if (!res.ok) throw new Error("Rotur couldn't keep the backup");
+      return;
+    }
+  }
+  throw new Error("The backup keeps changing: try again");
+}
+
+async function restore({ vault }) {
+  const pass = ask("Encryption passphrase (only enter one you chose yourself)");
+  const backup = await unlock(await vaultKey(pass, vault), vault);
+  const entries = Object.entries(backup.keys ?? {}).flatMap(([publicKey, entry]) => {
+    try {
+      const valid =
+        oce5.b64encode(x25519.getPublicKey(oce5.b64decode(entry.privateKey))) === publicKey &&
+        Number.isSafeInteger(entry.createdAt);
+      return valid ? [{ publicKey, privateKey: entry.privateKey, createdAt: entry.createdAt }] : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const { userId, keys: listed } = await keysOf(tempState.conn.me().username);
+  const listedIds = new Set(await Promise.all(listed.map((k) => oce5.keyId(k))));
+  const flags = await Promise.all(
+    entries.map(async (k) => listedIds.has(await oce5.keyId(oce5.b64decode(k.publicKey)))),
+  );
+  const [main, ...extra] = entries.filter((_, i) => flags[i]).sort((a, b) => a.createdAt - b.createdAt);
+  if (!main) return false;
+
+  write(ME_KEY, { userId, ...main, acceptedKeys: extra.map((k) => k.publicKey), extra });
+  return true;
+}
+
+window.e2eeBackup = backUp;
+
+export async function encryptFile(file, upload) {
+  const plain = new Uint8Array(await file.arrayBuffer());
+  const max = tempState?.conn?.serverInfo()?.attachments?.max_size ?? Infinity;
+  const padded = new Uint8Array(Math.max(plain.length, Math.min(oce5.padme(plain.length, 256), max - 16)));
+  padded.set(plain);
+  const key = crypto.getRandomValues(new Uint8Array(32));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const aes = await crypto.subtle.importKey("raw", key, "AES-GCM", false, ["encrypt"]);
+  const bytes = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aes, padded));
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  const record = await upload(new File([bytes], "file", { type: "application/octet-stream" }));
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  const _file = {
+    url: record.url,
+    key,
+    iv,
+    hash,
+    name: file.name,
+    type: file.type || "application/octet-stream",
+    size: plain.length,
+    width: bitmap?.width ?? 0,
+    height: bitmap?.height ?? 0,
+  };
+  bitmap?.close();
+  return { ...record, _file };
+}
+
+const SAFE_TYPE = /^(image\/(png|jpeg|gif|webp|avif)|video\/(mp4|webm)|audio\/.+|text\/plain)$/;
+
+export async function openFile(entry) {
+  const limit = Math.min(oce5.padme(entry.size, 256) + 16, 2 ** 30);
+  const res = await fetch(entry.url);
+  if (!res.ok || Number(res.headers.get("content-length")) > limit) throw new Error("File unavailable");
+  const reader = res.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if ((total += value.length) > limit) {
+      reader.cancel();
+      throw new Error("File too large");
+    }
+    chunks.push(value);
+  }
+  const bytes = oce5.concat(...chunks);
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  if (oce5.b64encode(hash) !== oce5.b64encode(entry.hash)) throw new Error("File was changed on the server");
+  const aes = await crypto.subtle.importKey("raw", entry.key, "AES-GCM", false, ["decrypt"]);
+  const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: entry.iv }, aes, bytes));
+  if (entry.size > plain.length) throw new Error("File entry is wrong");
+  const claimed = entry.type.split(";")[0].trim().toLowerCase();
+  const type = SAFE_TYPE.test(claimed) ? claimed : "application/octet-stream";
+  return { url: URL.createObjectURL(new Blob([plain.slice(0, entry.size)], { type })), type };
+}
+
 async function publishKey() {
   if (!tempState?.rotur?.token) throw new Error("Not signed in to Rotur");
 
@@ -72,15 +265,23 @@ async function publishKey() {
   });
 }
 
+const decode = (k) => ({ privateKey: oce5.b64decode(k.privateKey), publicKey: oce5.b64decode(k.publicKey) });
+
 async function loadMe() {
-  if (!read(ME_KEY, null)) await publishKey();
+  if (!read(ME_KEY, null)) {
+    const current = await readVault();
+    if (!(current && (await restore(current)))) {
+      await publishKey();
+      await backUp().catch(console.error);
+    }
+  }
   const stored = read(ME_KEY, null);
   return {
     userId: stored.userId,
-    privateKey: oce5.b64decode(stored.privateKey),
-    publicKey: oce5.b64decode(stored.publicKey),
+    ...decode(stored),
     createdAt: stored.createdAt,
     acceptedKeys: (stored.acceptedKeys ?? []).map((key) => oce5.b64decode(key)),
+    keys: [stored, ...(stored.extra ?? [])].map(decode),
   };
 }
 
@@ -88,12 +289,11 @@ let mePromise = null;
 
 export function getMe() {
   mePromise ??= loadMe().catch((error) => {
-    mePromise = null;
+    setTimeout(() => (mePromise = null), 30000);
     throw error;
   });
   return mePromise;
 }
-
 async function keysOf(username) {
   const res = await fetch(`${API}/v2/users/${encodeURIComponent(username)}/encryption-keys`);
   if (!res.ok) throw new Error(`Rotur couldn't list ${username}'s keys`);
@@ -168,9 +368,25 @@ function channelParticipants(channelName) {
     .filter((name) => name && name.toLowerCase() !== myName);
 }
 
-export async function sealOutgoing(text, where) {
+async function acceptOwnKeys(me) {
+  const name = tempState?.conn?.me?.()?.username;
+  if (!name) return me.acceptedKeys;
+  const { keys } = await keysOf(name);
+  const have = await Promise.all([me.publicKey, ...me.acceptedKeys].map((k) => oce5.keyId(k)));
+  const ids = await Promise.all(keys.map((k) => oce5.keyId(k)));
+  const fresh = keys.filter((_, i) => !have.includes(ids[i]));
+  if (!fresh.length) return me.acceptedKeys;
+  if (!window.confirm(`Your account has ${fresh.length} other encryption key(s), such as another device. Are they all yours?`)) return me.acceptedKeys;
+  const stored = read(ME_KEY, {});
+  stored.acceptedKeys = [...(stored.acceptedKeys ?? []), ...fresh.map((k) => oce5.b64encode(k))];
+  write(ME_KEY, stored);
+  mePromise = null;
+  return [...me.acceptedKeys, ...fresh];
+}
+
+export async function sealOutgoing(text, where, files = []) {
   const me = await getMe();
-  const readers = [me.publicKey, ...me.acceptedKeys];
+  const readers = [me.publicKey, ...(await acceptOwnKeys(me))];
   const changed = [];
   const accepted = [];
 
@@ -198,7 +414,7 @@ export async function sealOutgoing(text, where) {
   }
   for (const [userId, ids] of accepted) remember(userId, ids);
 
-  const body = { text, sentAt: Date.now(), files: [] };
+ const body = { text, sentAt: Date.now(), files };
   const context = { sender: me.userId, ...where };
   const content = await oce5.seal(body, me.privateKey, me.publicKey, readers, context);
   if ([...content].length > 2000) throw new Error("too long to encrypt, shorten or split it");
@@ -246,12 +462,25 @@ export async function openIncoming(message, where, signed) {
     }
 
     const context = { sender: sender.userId, ...where };
-    const { body, nonce } = await oce5.open(sealed, me.privateKey, me.publicKey, sender.publicKey, context);
+    let opened;
+    for (const k of me.keys) {
+      try {
+        opened = await oce5.open(sealed, k.privateKey, k.publicKey, sender.publicKey, context);
+        break;
+      } catch (error) {
+        if (error.message !== "not sealed for this key") throw error;
+      }
+    }
+    if (!opened) throw new Error("not sealed for this key");
+    const { body, nonce } = opened;
     const warnings = await inspect(message, sender, nonce, body);
     const theirs = sender.username.toLowerCase() === message.user.toLowerCase();
-
+    const byUrl = new Map(body.files.map((f) => [f.url, f]));
+    const attachments = (message.attachments ?? [])
+      .filter((a) => byUrl.has(a.url))
+      .map((a) => ({ ...a, _file: byUrl.get(a.url) }));
     if (signed && theirs) {
-      return { ...message, sealed, content: body.text, e2ee: { state: "ok", warnings } };
+     return { ...message, sealed, attachments, content: body.text, e2ee: { state: "ok", warnings } };
     }
     return {
       ...message,
