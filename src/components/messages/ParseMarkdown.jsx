@@ -84,9 +84,17 @@ export function Embed(props) {
       rel="noopener noreferrer"
       class={`embed_card ${isHorizontal() ? "y" : "x"}`}
     >
-      <div className="col fill" style={{ width: !isHorizontal() ? "0" : "100%" }}>
+      <div
+        className="col fill"
+        style={{ width: !isHorizontal() ? "0" : "100%" }}
+      >
         {embed.url && (
-          <div class="embed_url">{embed.url.replace(/^(?:https?:\/\/)?(?:www\.)?([^\/:?#]+).*$/i, '$1')}</div>
+          <div class="embed_url">
+            {embed.url.replace(
+              /^(?:https?:\/\/)?(?:www\.)?([^\/:?#]+).*$/i,
+              "$1",
+            )}
+          </div>
         )}
         {embed.author && (
           <div class="embed_author">
@@ -119,7 +127,13 @@ export function Embed(props) {
           </div>
         )}
       </div>
-      <div className={`col`} style={{"width": isHorizontal() ? "100%" : "fit-content", "height": isHorizontal() ? "fit-content" : "8em"}}>
+      <div
+        className={`col`}
+        style={{
+          width: isHorizontal() ? "100%" : "fit-content",
+          height: isHorizontal() ? "fit-content" : "8em",
+        }}
+      >
         {embed.image && (
           <div class="embed_timestamp">
             <img
@@ -128,7 +142,11 @@ export function Embed(props) {
               onLoad={(e) => {
                 const img = e.currentTarget;
                 setIsHorizontal(img.naturalWidth / img.naturalHeight >= 1.5);
-                console.log(img.src, img.naturalWidth / img.naturalHeight, isHorizontal())
+                console.log(
+                  img.src,
+                  img.naturalWidth / img.naturalHeight,
+                  isHorizontal(),
+                );
               }}
             />
           </div>
@@ -156,7 +174,7 @@ function EmbeddedLink(props) {
       } catch {
         return null;
       }
-    }
+    },
   );
 
   return (
@@ -197,9 +215,7 @@ function EmbeddedLink(props) {
         }
 
         if (mime.startsWith("audio/")) {
-          return (
-            <audio src={props.url} controls preload="metadata" />
-          );
+          return <audio src={props.url} controls preload="metadata" />;
         }
 
         return (
@@ -219,17 +235,41 @@ function getKey() {
 }
 
 const ANSI_COLORS = {
-  30: "#4f545c", 31: "#dc322f", 32: "#859900", 33: "#b58900",
-  34: "#268bd2", 35: "#d33682", 36: "#2aa198", 37: "#ffffff",
-  90: "#6c71c4", 91: "#cb4b16", 92: "#586e75", 93: "#657b83",
-  94: "#839496", 95: "#6c71c4", 96: "#93a1a1", 97: "#fdf6e3",
+  30: "#4f545c",
+  31: "#dc322f",
+  32: "#859900",
+  33: "#b58900",
+  34: "#268bd2",
+  35: "#d33682",
+  36: "#2aa198",
+  37: "#ffffff",
+  90: "#6c71c4",
+  91: "#cb4b16",
+  92: "#586e75",
+  93: "#657b83",
+  94: "#839496",
+  95: "#6c71c4",
+  96: "#93a1a1",
+  97: "#fdf6e3",
 };
 
 const ANSI_BG_COLORS = {
-  40: "#002b36", 41: "#dc322f", 42: "#859900", 43: "#b58900",
-  44: "#268bd2", 45: "#d33682", 46: "#2aa198", 47: "#eee8d5",
-  100: "#073642", 101: "#cb4b16", 102: "#586e75", 103: "#657b83",
-  104: "#839496", 105: "#6c71c4", 106: "#93a1a1", 107: "#fdf6e3",
+  40: "#002b36",
+  41: "#dc322f",
+  42: "#859900",
+  43: "#b58900",
+  44: "#268bd2",
+  45: "#d33682",
+  46: "#2aa198",
+  47: "#eee8d5",
+  100: "#073642",
+  101: "#cb4b16",
+  102: "#586e75",
+  103: "#657b83",
+  104: "#839496",
+  105: "#6c71c4",
+  106: "#93a1a1",
+  107: "#fdf6e3",
 };
 
 const ANSI_REGEX = /(?:\x1b)?\[([0-9;]*)m/g;
@@ -281,13 +321,20 @@ function parseAnsiToHtml(code) {
     for (let i = 0; i < params.length; i++) {
       const p = params[i];
       if (p === 0) {
-        fg = null; bg = null; bold = false; dim = false; italic = false; underline = false;
+        fg = null;
+        bg = null;
+        bold = false;
+        dim = false;
+        italic = false;
+        underline = false;
       } else if (p === 1) bold = true;
       else if (p === 2) dim = true;
       else if (p === 3) italic = true;
       else if (p === 4) underline = true;
-      else if (p === 22) { bold = false; dim = false; }
-      else if (p === 23) italic = false;
+      else if (p === 22) {
+        bold = false;
+        dim = false;
+      } else if (p === 23) italic = false;
       else if (p === 24) underline = false;
       else if (p === 39) fg = null;
       else if (p === 49) bg = null;
@@ -549,6 +596,14 @@ function renderToken(token, depth = 0) {
     case "newline":
       return <br key={key} />;
 
+    case "blankLine":
+      return (
+        <>
+          <br key={key} />
+          <br />
+        </>
+      );
+
     case "sticker": {
       const src = customStickerUrl(token.host, token.id);
       return (
@@ -750,9 +805,9 @@ function renderToken(token, depth = 0) {
 
     case "small":
       return (
-        <small key={key}>
-          {token.children?.map((t) => renderToken(t, depth + 1))}
-        </small>
+        <div key={key}>
+          <small style={{"opacity": ".7"}}>{token.children?.map((t) => renderToken(t, depth + 1))}</small>
+        </div>
       );
 
     case "blockquote":
@@ -788,24 +843,20 @@ function renderToken(token, depth = 0) {
 
 function renderTokens(tokens) {
   keyCounter = 0;
-  const parts = [];
 
-  tokens?.forEach((token, i) => {
-    const rendered = renderToken(token);
-
-    if (rendered) {
-      parts.push(rendered);
+  return tokens?.map((token) => {
+    if (token.type === "blankLine") {
+      return (
+        <>
+          <br />
+          <br />
+        </>
+      );
     }
 
-    if (token.type === "paragraph" && tokens[i + 1]?.type === "paragraph") {
-      parts.push(<br key={getKey()} />);
-      parts.push(<br key={getKey()} />);
-    }
+    return renderToken(token);
   });
-
-  return parts;
 }
-
 const BIG_EMOJI_CUSTOM_REGEX =
   /^(?:<emoji:([a-zA-Z0-9.:-]+)\/([a-zA-Z0-9_.-]+)>|originChats:<emoji>:\/\/([a-zA-Z0-9.-]+)\/([a-zA-Z0-9_.-]+))$/;
 

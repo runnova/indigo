@@ -1,0 +1,5 @@
+@supports (-moz-appearance: none) {
+    .channel_item {
+      padding: 1.4em 0;
+    }
+}

@@ -43,6 +43,7 @@ import ServerSidebar from "./components/serverSidebar/ServerSidebar.jsx";
 import MessageComposer from "./components/compose/MessageComposer.jsx";
 
 import "./styles/reducedMotion.css";
+import "./styles/wild.css";
 
 import RightSidebar from "./components/rightSidebar/RightSidebar.jsx";
 import {

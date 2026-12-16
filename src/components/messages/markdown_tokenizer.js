@@ -546,6 +546,12 @@ function parseMarkdown(input) {
       continue;
     }
 
+    if (!line.trim()) {
+      tokens.push({ type: 'blankLine' });
+      i++;
+      continue;
+    }
+
     if (line.trim()) {
       const paragraph = [line];
       i++;

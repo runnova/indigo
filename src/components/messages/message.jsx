@@ -212,7 +212,7 @@ function Attachment(props) {
 }
 
 function Reaction(props) {
-  const isCustom = props.emoji.startsWith("originChats://");
+  const customEmoji = props.emoji.match(/^<emoji:([^/]+)\/(\d+)>$/);
 
   return (
     <div
@@ -221,11 +221,13 @@ function Reaction(props) {
       data-tooltip-icon={props.emoji}
       onClick={props.onToggle}
     >
-      {isCustom ? (
+      {customEmoji ? (
         <img
           class="inline_emoji"
-          src={props.emoji.replace("originChats://", "https://")}
+          src={`https://${customEmoji[1]}/emojis/${customEmoji[2]}`}
           alt=""
+          draggable={false}
+          loading="lazy"
         />
       ) : state.settings.twemoji && PICTOGRAPHIC.test(props.emoji) ? (
         <img
@@ -601,7 +603,6 @@ export function Message(props) {
                         !props.webhook
                       }
                     >
-                      {signed()}
                       <HiOutlineExclamationTriangle
                         style={{ color: "yellow" }}
                         data-tooltip="Unsigned"

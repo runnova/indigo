@@ -2839,3 +2839,7 @@ hr.channelPageList {
 .bad_things {
     background-color: var(--danger);
 }
+
+.markdown_spacing {
+  height: 1em;
+}
