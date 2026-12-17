@@ -4,7 +4,7 @@ import solid from "vite-plugin-solid";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig(({ command }) => {
-  const base = command === "build" ? "/indigo/" : "/";
+  const base = command === "build" ? "./" : "/";
 
   return {
     base,
