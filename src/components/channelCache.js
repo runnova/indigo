@@ -151,7 +151,7 @@ export function applyEventToCache(key, event, { messageLogger = false } = {}) {
               ...m,
               reactions: {
                 ...m.reactions,
-                [event.emoji]: [...(m.reactions?.[event.emoji] ?? []), event.from],
+                [event.emoji]: [...(m.reactions?.[event.emoji] ?? []), event.from ?? 'you'],
               },
             },
       );

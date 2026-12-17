@@ -88,10 +88,36 @@ export default function MessageComposer(props) {
     flush();
   });
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!textarea) return;
 
     const content = buildContent(textarea.value.trim());
+    const pendingAttachments = attachments.filter((a) => !a.uploaded && !a.error);
+    const uploadedFiles = attachments
+      .filter((a) => a.uploaded)
+      .map((a) => a.serverAttachment);
+
+    // If there's no content and no uploaded files, check if there are pending uploads
+    if (!content && uploadedFiles.length === 0) {
+      if (pendingAttachments.length === 0) return;
+      // Wait for pending uploads to complete
+      await Promise.all(
+        pendingAttachments.map(
+          (a) =>
+            new Promise((resolve) => {
+              const checkUpload = () => {
+                const updated = attachments.find((att) => att.id === a.id);
+                if (updated?.uploaded) resolve();
+                else if (updated?.error) resolve(); // Don't block on failed uploads
+                else setTimeout(checkUpload, 100);
+              };
+              checkUpload();
+            })
+        )
+      );
+    }
+
+    // Re-read attachments after potential wait
     const files = attachments
       .filter((a) => a.uploaded)
       .map((a) => a.serverAttachment);
@@ -641,7 +667,12 @@ export default function MessageComposer(props) {
                 <EmojiPicker
                   src={state.current.server?.src}
                   onSelect={(emoji) => {
-                    insertEmoji(emoji);
+                    // If there's a global onSelect (e.g., for reactions), use it
+                    if (emojiPicker.onSelect) {
+                      emojiPicker.onSelect(emoji);
+                    } else {
+                      insertEmoji(emoji);
+                    }
 
                     setEmojiPicker({
                       open: false,
@@ -656,8 +687,8 @@ export default function MessageComposer(props) {
             <button
               class="icon_button send_message_button"
               onClick={handleSend}
-              disabled={!hasText()}
-              style={{ opacity: hasText() ? 1 : 0.5 }}
+              disabled={!hasText() && attachments.length === 0}
+              style={{ opacity: hasText() || attachments.length > 0 ? 1 : 0.5 }}
             >
               <HiOutlinePaperAirplane />
             </button>

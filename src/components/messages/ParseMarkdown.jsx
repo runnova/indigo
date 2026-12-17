@@ -4,6 +4,7 @@ import { openPopout } from "../rightSidebar/memberList/popout.jsx";
 import { twemojiUrl } from "./twemoji.js";
 import { getEmbedProvider } from "./embeds/registry.jsx";
 import hljs from "highlight.js";
+import { OriginChatsEmbed } from "./embeds/OriginChatsEmbed.jsx";
 
 import osl from "../../lib/osl.js";
 hljs.registerLanguage("osl", osl);
@@ -66,6 +67,11 @@ function resolveMention(id) {
 }
 
 export function Embed(props) {
+  const url = props.embed?.url;
+  if (url?.startsWith("https://originchats.com/message/")) {
+    return <OriginChatsEmbed url={url} />;
+  }
+
   const embed = props.embed;
   if (embed.type == "image") return;
 
@@ -137,6 +143,7 @@ export function Embed(props) {
         {embed.image && (
           <div class="embed_timestamp">
             <img
+              class="embed_image"
               src={embed.image.url}
               alt=""
               onLoad={(e) => {
@@ -806,7 +813,9 @@ function renderToken(token, depth = 0) {
     case "small":
       return (
         <div key={key}>
-          <small style={{"opacity": ".7"}}>{token.children?.map((t) => renderToken(t, depth + 1))}</small>
+          <small style={{ opacity: ".7" }}>
+            {token.children?.map((t) => renderToken(t, depth + 1))}
+          </small>
         </div>
       );
 

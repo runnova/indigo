@@ -181,17 +181,21 @@ function App() {
     const serverSrc = params.get("s");
     const channel = params.get("c");
     const thread = params.get("t");
+    const messageId = params.get("m") || params.get("message");
 
     if (!serverSrc) return;
+
+    // URL params take priority - mark deep link as active to prevent stored state restoration
+    setUrlDeepLinkActive(true);
 
     const alreadyJoined = state.servers.some((s) => s.src === serverSrc);
 
     if (alreadyJoined) {
-      await switchToChannel(serverSrc, channel || null, thread || undefined);
+      await switchToChannel(serverSrc, channel || null, thread || undefined, messageId || undefined);
+      // Reset deep link flag so URL updates on subsequent navigation
+      setUrlDeepLinkActive(false);
       return;
     }
-
-    setUrlDeepLinkActive(true);
 
     try {
       const info = await previewServer(serverSrc);
@@ -199,6 +203,7 @@ function App() {
         src: serverSrc,
         channel: channel || null,
         thread: thread || null,
+        messageId: messageId || null,
         info,
       });
     } catch (error) {
@@ -408,7 +413,7 @@ function App() {
     }
 
     conn.send({ cmd: "unreads_ack", channel });
-    setUnreads("servers", serverSrc, channel, { count: 0, ping_count: 0 });
+    setUnreads("servers", serverSrc, (s) => ({ ...s, [channel]: { count: 0, ping_count: 0 } }));
   });
   createEffect(() => {
     console.log(
@@ -495,24 +500,19 @@ function App() {
   });
 
   function selectServer(server) {
+    const src = server.src || server.url;
     setState("current", "inFavorites", false);
-    if (!server.src && server.url) server.src = server.url;
-    if (state.current.server?.src === server.src && conn.status() === "ready")
-      return;
+    if (state.current.server?.src === src && conn.status() === "ready") return;
     setState("current", {
-      server,
+      server: server.src ? server : { ...server, src },
       channel: null,
       channel_type: "",
+      thread: null,
     });
-
-    if (tempState.rotur?.token) {
-      conn.connect(server, tempState.rotur.token);
-    } else {
-      conn.connectCracked(server, {
-        username: "guest",
-        password: "guest",
-      });
-    }
+    const token = tempState.rotur?.token;
+    token
+      ? conn.connect(server.src ? server : { ...server, src }, token)
+      : conn.connectCracked(server.src ? server : { ...server, src }, { username: "guest", password: "guest" });
   }
 
   createEffect(() => {
@@ -912,6 +912,7 @@ function App() {
             join.src,
             join.channel,
             join.thread || undefined,
+            join.messageId || undefined,
           );
 
           setUrlDeepLinkActive(false);

@@ -222,7 +222,12 @@ export default function MediaPreview(props) {
     <div
       class="media_preview"
       onClick={(e) => {
-        if (e.target === e.currentTarget) closePreview();
+        if (
+          !e.target.closest(".media_actions") &&
+          !e.target.closest(".media_content")
+        ) {
+          closePreview();
+        }
       }}
     >
       <div class="media_actions" onClick={(e) => e.stopPropagation()}>
@@ -258,9 +263,6 @@ export default function MediaPreview(props) {
       <div
         ref={viewport}
         class="media_viewport"
-        onClick={(e) => {
-          if (e.target === e.currentTarget) closePreview();
-        }}
         onWheel={wheel}
         onMouseDown={down}
         onDblClick={() => (scale() === 1 ? zoomTo(2) : reset())}

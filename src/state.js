@@ -289,6 +289,8 @@ export function clearJoinUrl() {
   params.delete("s");
   params.delete("c");
   params.delete("t");
+  params.delete("m");
+  params.delete("message");
 
   const query = params.toString();
 
@@ -299,7 +301,7 @@ export function clearJoinUrl() {
   );
 }
 
-export async function switchToChannel(server, channel, threadId) {
+export async function switchToChannel(server, channel, threadId, messageId) {
   const src =
     typeof server === "string" ? server : (server?.src ?? server?.url);
   let normalizedServer = state.servers.find((s) => s.src === src);
@@ -358,6 +360,12 @@ export async function switchToChannel(server, channel, threadId) {
     setState("current", "thread", thread);
   } else {
     setState("current", "thread", null);
+  }
+
+  // If messageId provided, jump to that message after a short delay
+  if (messageId) {
+    await sleep(500);
+    await openMessageLink({ host: normalizedServer.src, channel: resolvedChannel, threadId, id: messageId });
   }
 }
 

@@ -613,6 +613,7 @@ export function Message(props) {
                         signed() &&
                         signed() !== "verified" &&
                         signed() !== "pending" &&
+                        signed() !== "unavailable" &&
                         !props.webhook
                       }
                     >

@@ -397,7 +397,7 @@
         overflow-wrap: break-word;
     }
 
-    & img {
+    & .embed_image {
         width: 100%;
         max-height: 330px;
         height: auto;

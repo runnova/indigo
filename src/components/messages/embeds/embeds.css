@@ -161,3 +161,8 @@ strong i {
     font-weight: bold;
     font-style: italic;
 }
+
+.originchats_embed_message {
+    background-color: var(--diff-one);
+    border-radius: var(--br-mid);
+}
