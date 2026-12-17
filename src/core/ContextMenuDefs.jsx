@@ -26,7 +26,7 @@ import {
 import { isUserBlocked, blockUser, unblockUser } from "./blocked.js";
 import SystemContextMenu from "../components/Systemcontextmenu.js";
 import { setState, state, switchToChannel, tempState } from "../App.jsx";
-import { isChannelPinned, togglePinChannel } from "../state.js";
+import { isChannelPinned, togglePinChannel, setUnreads } from "../state.js";
 import { getMessageById, addFakeMessage } from "../scrolling.jsx";
 import { reconnectServer } from "./server_connection.jsx";
 import {
@@ -65,10 +65,17 @@ const moveGroupBy = (groupId, dir) => {
 };
 
 const markServerAsRead = (src) => {
-  const channels = state.unreads?.servers?.[src]?.channels ?? {};
-  for (const [channel, info] of Object.entries(channels)) {
-    unreadTracking.markAsRead(channel, info.lastMessageId, Date.now());
+  const serverUnreads = state.unreads?.servers?.[src];
+  if (!serverUnreads) return;
+  for (const channel of Object.keys(serverUnreads)) {
+    if (channel === "online") continue;
+    setUnreads("servers", src, channel, { count: 0, ping_count: 0 });
   }
+};
+
+const markChannelAsRead = (serverSrc, channelName) => {
+  if (!serverSrc || !channelName) return;
+  setUnreads("servers", serverSrc, channelName, { count: 0, ping_count: 0 });
 };
 
 const markGroupAsRead = (groupId) => {
@@ -248,6 +255,16 @@ SystemContextMenu.init([
         },
       },
       {
+        label: "Mark as read",
+        icon: HiOutlineCheckCircle,
+        fn: (el) => {
+          const serverSrc = state.current.server?.src;
+          const channelName = el?.dataset?.name;
+          if (!serverSrc || !channelName) return;
+          markChannelAsRead(serverSrc, channelName);
+        },
+      },
+      {
         label: "View Channel Information",
         icon: HiOutlineInformationCircle,
         fn: (el) => {
@@ -261,6 +278,16 @@ SystemContextMenu.init([
     "data-context": "type_chat",
     actions: (el) => [
       ...nicknameActions(el),
+      {
+        label: "Mark as read",
+        icon: HiOutlineCheckCircle,
+        fn: (el) => {
+          const serverSrc = state.settings.dmsServer;
+          const channelName = el?.dataset?.name;
+          if (!serverSrc || !channelName) return;
+          markChannelAsRead(serverSrc, channelName);
+        },
+      },
       {
         label: "Remove",
         color: "#ff99a3",
@@ -276,6 +303,16 @@ SystemContextMenu.init([
   {
     "data-context": "dm_pinned",
     actions: [
+      {
+        label: "Mark as read",
+        icon: HiOutlineCheckCircle,
+        fn: (el) => {
+          const serverSrc = state.settings.dmsServer;
+          const channelName = el?.dataset?.name;
+          if (!serverSrc || !channelName) return;
+          markChannelAsRead(serverSrc, channelName);
+        },
+      },
       {
         label: "Unpin DM",
         color: "#ff99a3",

@@ -843,29 +843,6 @@ export function VirtualMessageList(props) {
 
   return (
     <>
-      <Show when={props.onBack}>
-        <div class="forum-thread-header x">
-          <button class="forum-back-btn x" onClick={props.onBack}>
-            <HiOutlineChevronLeft /> Back
-          </button>
-
-          {state.current.thread.participants.includes(
-            props.conn.me().username,
-          ) ? (
-            <button class="forum-back-btn x" onClick={props.onLeave}>
-              <HiOutlineUserMinus /> Leave
-            </button>
-          ) : (
-            <button
-              class="forum-back-btn x"
-              onClick={props.onJoin}
-              style={{ color: "var(--peace)" }}
-            >
-              <HiOutlineUserPlus /> Join
-            </button>
-          )}
-        </div>
-      </Show>
       <div className="realchannelcontent" ref={rootEl}>
         <Show when={loadingInitial()}>
           <div class="chatloading"><div class="loader_spinner"></div></div>

@@ -34,8 +34,6 @@ function onLoad(addon) {
       return messageData;
     }
 
-    // Build a combined regex for all rules to do single-pass replacement
-    // This prevents already-replaced text from being matched by other rules
     const ruleMap = new Map();
     for (const rule of rules) {
       if (rule.from && rule.to) {
@@ -48,7 +46,6 @@ function onLoad(addon) {
       return messageData;
     }
 
-    // Create alternation regex: word1|word2|word3 (case insensitive)
     const alternation = Array.from(ruleMap.keys()).join('|');
     const combinedRegex = new RegExp(`\\b(${alternation})\\b`, 'gi');
 

@@ -54,19 +54,6 @@ export function ForumView(props) {
         sendRequest={props.sendRequest}
         wsMessages={props.wsMessages}
         onReady={props.onReady}
-        onBack={() => setState("current", "thread", null)}
-        onLeave={() => {
-          props.conn.send({
-            cmd: "thread_leave",
-            thread_id: state.current.thread.id,
-          });
-        }}
-        onJoin={() => {
-          props.conn.send({
-            cmd: "thread_join",
-            thread_id: state.current.thread.id,
-          });
-        }}
       />
 
       <MessageComposer

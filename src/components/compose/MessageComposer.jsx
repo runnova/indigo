@@ -436,6 +436,30 @@ export default function MessageComposer(props) {
               "min-height": `${MIN_TEXTAREA_HEIGHT}px`,
               "max-height": `${MAX_TEXTAREA_HEIGHT}px`,
             }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.currentTarget.classList.add("drag-over");
+            }}
+            onDragLeave={(e) => {
+              e.currentTarget.classList.remove("drag-over");
+            }}
+            onDrop={async (e) => {
+              e.preventDefault();
+              e.currentTarget.classList.remove("drag-over");
+
+              const items = [...(e.dataTransfer?.items || [])];
+
+              for (const item of items) {
+                if (item.kind === "file" && item.type.startsWith("image/")) {
+                  const file = item.getAsFile();
+                  if (file) {
+                    await addAttachment(file);
+                  }
+                }
+              }
+
+              requestAnimationFrame(autoResize);
+            }}
             onPaste={async (e) => {
               const items = [...(e.clipboardData?.items || [])];
 

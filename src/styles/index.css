@@ -402,6 +402,12 @@ nav button.active {
         padding-top: 10px;
     }
 
+    & textarea.drag-over {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+        background-color: var(--bg-two);
+    }
+
     & .icon_button:hover {
         background-color: var(--diff-two);
     }
@@ -1553,7 +1559,7 @@ img.channel_icon_image {
 .user_display {
     position: sticky;
     bottom: 0;
-    background: var(--bg-three);
+    background: var(--diff-two);
     padding: 4.6pt;
     border-radius: var(--br-mid);
     align-items: center;

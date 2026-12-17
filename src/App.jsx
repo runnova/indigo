@@ -20,6 +20,9 @@ import {
   HiOutlineArrowLeft,
   HiOutlineBars3,
   HiOutlineStar,
+  HiOutlineChevronLeft,
+  HiOutlineUserMinus,
+  HiOutlineUserPlus,
 } from "solid-icons/hi";
 
 import { Workspace, TabBarToggle } from "./layout/Workspace.jsx";
@@ -679,6 +682,65 @@ function App() {
                           }}
                         ></HiOutlineArrowLeft>
                       </div>
+                      <Show
+                        when={state.current.thread && currentChannel()?.type === "forum"}
+                        fallback={null}
+                      >
+                        <div
+                          class="thread_bar"
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "0.5em",
+                            marginRight: "0.5em",
+                          }}
+                        >
+                          <button
+                            class="forum-back-btn"
+                            style={{ display: "flex", alignItems: "center", gap: "0.5em" }}
+                            onClick={() => setState("current", "thread", null)}
+                            title="Back to threads"
+                          >
+                            <HiOutlineChevronLeft /> Back
+                          </button>
+                          {state.current.thread.participants.includes(
+                            conn.me()?.username
+                          ) ? (
+                            <button
+                              class="forum-back-btn"
+                              style={{ display: "flex", alignItems: "center", gap: "0.5em" }}
+                              onClick={() => {
+                                conn.send({
+                                  cmd: "thread_leave",
+                                  thread_id: state.current.thread.id,
+                                });
+                              }}
+                              title="Leave thread"
+                            >
+                              <HiOutlineUserMinus /> Leave
+                            </button>
+                          ) : (
+                            <button
+                              class="forum-back-btn"
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "0.5em",
+                                color: "var(--peace)",
+                              }}
+                              onClick={() => {
+                                conn.send({
+                                  cmd: "thread_join",
+                                  thread_id: state.current.thread.id,
+                                });
+                              }}
+                              title="Join thread"
+                            >
+                              <HiOutlineUserPlus /> Join
+                            </button>
+                          )}
+                        </div>
+                      </Show>
                       <HiOutlineHashtag
                         style={{ transform: "translateY(-1px)" }}
                       />{" "}

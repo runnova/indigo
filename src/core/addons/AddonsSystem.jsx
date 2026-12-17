@@ -6,6 +6,7 @@ import {
   getAddonData,
   getAllAddonData,
   clearAddonData,
+  loadPersistedAddons,
 } from "./AddonPersistence.js";
 
 export const addons = new Map();
@@ -86,7 +87,6 @@ export async function loadAddon(url) {
       },
       utils: {
         replaceText: (text, from, to) => {
-          // Escape special regex characters to treat 'from' as a literal string
           const escapedFrom = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
           return text.replace(new RegExp(escapedFrom, "g"), to);
         },
@@ -151,4 +151,19 @@ export function getAddon(addonId) {
 
 export function hasAddon(addonId) {
   return addons.has(addonId);
+}
+
+export async function restoreAddons() {
+  const persisted = loadPersistedAddons();
+
+  for (const addon of persisted) {
+    try {
+      await loadAddon(addon.url);
+      console.log(`[Addon] Restored addon: ${addon.url}`);
+    } catch (error) {
+      console.warn(`[Addon] Failed to restore addon ${addon.url}:`, error);
+    }
+  }
+
+  return getLoadedAddons();
 }

@@ -4,6 +4,7 @@ import { tempState, state } from "../../../App";
 import {
   hasUserCosmetics,
   getUserTypingText,
+  getUserDisplayName,
   fetchUserCosmetics,
 } from "../../../core/cosmetics";
 
@@ -56,19 +57,22 @@ export default function Typing() {
 
     if (users.length === 0) return "";
 
+    const getDisplayName = (username) => getUserDisplayName(username);
+
     if (users.length === 1) {
       const customTypingText = getUserTypingText(users[0]);
+      const displayName = getDisplayName(users[0]);
       if (customTypingText) {
-        return `${users[0]} ${customTypingText}`;
+        return `${displayName} ${customTypingText}`;
       }
-      return `${users[0]} is typing`;
+      return `${displayName} is typing`;
     }
 
     if (users.length === 2) {
-      return `${users[0]} and ${users[1]} are typing`;
+      return `${getDisplayName(users[0])} and ${getDisplayName(users[1])} are typing`;
     }
 
-    return `${users[0]}, ${users[1]} and ${users.length - 2} others are typing`;
+    return `${getDisplayName(users[0])}, ${getDisplayName(users[1])} and ${users.length - 2} others are typing`;
   });
 
   return (

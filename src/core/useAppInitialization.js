@@ -2,6 +2,7 @@ import { setSocketReady, applyRoomState, applyStatusUpdate } from "../App";
 import { isSwitchingAccount } from "./accounts";
 import { fetchBlockedUsers } from "./blocked";
 import { ROTUR_APP, ROTUR_PERMISSIONS } from "./server_connection";
+import { restoreAddons } from "./addons/AddonsSystem.jsx";
 
 export default async function (conn, setState, state, Rotur, setLoadingProgress) {
   Object.assign(tempState, {
@@ -18,7 +19,6 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
 
   tempState.rotur = new Rotur({ app: ROTUR_APP, permissions: ROTUR_PERMISSIONS });
 
-  // start auth in fresh state
   const signedIn = !!tempState.rotur.user;
   tempState.rotur.onChange((user) => {
     if (isSwitchingAccount()) return;
@@ -50,4 +50,5 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
     state.servers.map(({ src }) => `originChats:${getHostname(src)}`)
   );
   setLoadingProgress(100);
+  await restoreAddons();
 }

@@ -8,7 +8,6 @@ import { getAddonPanel } from "../../../core/addons/AddonsUI";
 import { renderAddonUIElement } from "../../../core/addons/AddonsUI";
 import {
   persistAddons,
-  loadPersistedAddons,
   clearAddonData,
   exportAddonData,
   importAddonData,
@@ -46,23 +45,9 @@ export function AddonsSettings() {
           setIndexError(err.message);
         });
 
-      const persisted = loadPersistedAddons();
-
-      for (const addon of persisted) {
-        try {
-          await loadAddon(addon.url);
-          console.log(`[Settings] Restored addon: ${addon.url}`);
-        } catch (error) {
-          console.warn(
-            `[Settings] Failed to restore addon ${addon.url}:`,
-            error,
-          );
-        }
-      }
-
       setLoadedAddons([...getLoadedAddons()]);
     } catch (error) {
-      console.error("[Settings] Failed to restore addons:", error);
+      console.error("[Settings] Failed to load addons:", error);
     } finally {
       setIsLoading(false);
     }

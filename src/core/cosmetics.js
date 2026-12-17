@@ -24,6 +24,17 @@ export function getUserTypingText(username) {
   return member?.cosmetics?.typing_indicator?.typing_text || null;
 }
 
+export function getUserDisplayName(username) {
+  if (!username) return null;
+  const membersList = tempState?.conn?.members?.() ?? [];
+  const member = membersList.find(
+    (m) =>
+      m.username === username ||
+      m.username?.toLowerCase() === username.toLowerCase()
+  );
+  return member?.nickname || member?.display_name || username;
+}
+
 function extractCosmetics(activeCosmetics) {
   if (!activeCosmetics || typeof activeCosmetics !== "object") return null;
   const result = {};

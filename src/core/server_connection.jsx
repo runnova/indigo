@@ -768,8 +768,9 @@ function handlePacketInner(connection, packet) {
     case "ready": {
       setUnreads("servers", connection.src, "online", true);
       connection.state.status = "ready";
-      connection.state.me = packet.user ?? null;
-      connection.state.channels = packet.channels ?? [];
+      const readyVal = packet.val ?? {};
+      connection.state.me = packet.user ?? readyVal.user ?? null;
+      connection.state.channels = packet.channels ?? readyVal.channels ?? [];
 
       const readyIdx = state.servers.findIndex((s) => s.src === connection.src);
       if (readyIdx !== -1 && packet.session_token) {
@@ -932,7 +933,8 @@ function handlePacketInner(connection, packet) {
           }),
         );
 
-        if (!packet.channels.length > 0)
+        const readyChannels = packet.channels ?? readyVal.channels ?? [];
+        if (!readyChannels.length > 0)
           connection.ws.send(JSON.stringify({ cmd: "channels_get" }));
         connection.ws.send(JSON.stringify({ cmd: "users_list" }));
         connection.ws.send(JSON.stringify({ cmd: "users_online" }));
@@ -944,25 +946,26 @@ function handlePacketInner(connection, packet) {
       break;
     }
     case "channels_get":
-      connection.state.channels = packet.val ?? [];
+      connection.state.channels = packet.val ?? packet.channels ?? [];
       syncActive(connection);
       break;
 
     case "roles_list":
-      connection.state.roles = packet.val ?? [];
+      connection.state.roles = packet.val ?? packet.roles ?? [];
       syncActive(connection);
       break;
 
     case "emoji_list":
     case "asset_list":
+      const assetVal = packet.val ?? {};
       if (packet.type === "emoji" || !packet.type) {
-        connection.state.emojis = packet.emojis ?? packet.val ?? [];
+        connection.state.emojis = packet.emojis ?? assetVal.emojis ?? assetVal.val ?? [];
         setServerEmojis(connection.src, connection.state.emojis);
         cacheEmojiData(connection.src, { emojis: connection.state.emojis });
         syncActive(connection);
       }
       if (packet.type === "sticker") {
-        connection.state.stickers = packet.stickers ?? packet.val ?? {};
+        connection.state.stickers = packet.stickers ?? assetVal.stickers ?? assetVal.val ?? {};
         setServerStickers(connection.src, reconcile(connection.state.stickers));
         cacheEmojiData(connection.src, { stickers: connection.state.stickers });
         syncActive(connection);
@@ -970,13 +973,13 @@ function handlePacketInner(connection, packet) {
       break;
 
     case "users_list":
-      connection.state.members = packet.users ?? [];
+      connection.state.members = packet.users ?? packet.val?.users ?? packet.val ?? [];
 
       syncActive(connection);
       break;
 
     case "users_online":
-      connection.state.membersOnline = packet.users ?? [];
+      connection.state.membersOnline = packet.users ?? packet.val?.users ?? packet.val ?? [];
       syncActive(connection);
       break;
 
@@ -988,11 +991,11 @@ function handlePacketInner(connection, packet) {
       console.warn("[ws] rate limited for", packet.length, "ms");
       break;
     case "unreads_get":
-      applyUnreadsPayload(connection.src, packet.unreads);
+      applyUnreadsPayload(connection.src, packet.unreads ?? packet.val?.unreads ?? packet.val);
       break;
 
     case "user_connect": {
-      const user = packet.user ?? packet.val;
+      const user = packet.user ?? packet.val?.user ?? packet.val;
       if (
         user &&
         !connection.state.membersOnline.some(
@@ -1010,7 +1013,7 @@ function handlePacketInner(connection, packet) {
 
     case "user_disconnect": {
       const username =
-        packet.username ?? packet.user?.username ?? packet.val?.username;
+        packet.username ?? packet.user?.username ?? packet.val?.username ?? packet.val?.user?.username;
       connection.state.membersOnline = connection.state.membersOnline.filter(
         (u) => u.username !== username,
       );
@@ -1019,7 +1022,7 @@ function handlePacketInner(connection, packet) {
     }
 
     case "user_join": {
-      const user = packet.user ?? packet.val;
+      const user = packet.user ?? packet.val?.user ?? packet.val;
       if (user) connection.state.members = [...connection.state.members, user];
       syncActive(connection);
       break;
@@ -1028,7 +1031,7 @@ function handlePacketInner(connection, packet) {
     case "user_leave":
     case "user_kick": {
       const username =
-        packet.username ?? packet.user?.username ?? packet.val?.username;
+        packet.username ?? packet.user?.username ?? packet.val?.username ?? packet.val?.user?.username;
       connection.state.members = connection.state.members.filter(
         (u) => u.username !== username,
       );
@@ -1042,8 +1045,8 @@ function handlePacketInner(connection, packet) {
     case "user_update":
     case "nickname_update":
     case "nickname_remove": {
-      const user = packet.user ?? packet.val;
-      const username = user?.username ?? packet.username;
+      const user = packet.user ?? packet.val?.user ?? packet.val;
+      const username = user?.username ?? packet.username ?? packet.val?.username;
       if (username) {
         const merge = (u) => (u.username === username ? { ...u, ...user } : u);
         connection.state.members = connection.state.members.map(merge);
