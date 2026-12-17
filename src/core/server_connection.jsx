@@ -854,6 +854,7 @@ function handlePacketInner(connection, packet) {
           "role_reorder",
           "user_roles_get",
           "user_roles_set",
+          "role_edit",
           "self_role_add",
           "self_role_remove",
           "self_roles_list",
@@ -870,6 +871,11 @@ function handlePacketInner(connection, packet) {
           "sticker_list",
           "sticker_get",
           "sticker_update",
+          "asset_add",
+          "asset_delete",
+          "asset_get",
+          "asset_list",
+          "asset_update",
           "attachment_upload",
           "attachment_get",
           "attachment_list",
@@ -931,8 +937,8 @@ function handlePacketInner(connection, packet) {
         connection.ws.send(JSON.stringify({ cmd: "users_list" }));
         connection.ws.send(JSON.stringify({ cmd: "users_online" }));
         connection.ws.send(JSON.stringify({ cmd: "roles_list" }));
-        connection.ws.send(JSON.stringify({ cmd: "emoji_list" }));
-        connection.ws.send(JSON.stringify({ cmd: "sticker_list" }));
+        connection.ws.send(JSON.stringify({ cmd: "asset_list", type: "emoji" }));
+        connection.ws.send(JSON.stringify({ cmd: "asset_list", type: "sticker" }));
       }
 
       break;
@@ -948,16 +954,19 @@ function handlePacketInner(connection, packet) {
       break;
 
     case "emoji_list":
-      connection.state.emojis = packet.emojis ?? [];
-      setServerEmojis(connection.src, connection.state.emojis);
-      cacheEmojiData(connection.src, { emojis: connection.state.emojis });
-      syncActive(connection);
-      break;
-
-    case "sticker_list":
-      connection.state.stickers = packet.stickers ?? {};
-      setServerStickers(connection.src, reconcile(connection.state.stickers));
-      cacheEmojiData(connection.src, { stickers: connection.state.stickers });
+    case "asset_list":
+      if (packet.type === "emoji" || !packet.type) {
+        connection.state.emojis = packet.emojis ?? packet.val ?? [];
+        setServerEmojis(connection.src, connection.state.emojis);
+        cacheEmojiData(connection.src, { emojis: connection.state.emojis });
+        syncActive(connection);
+      }
+      if (packet.type === "sticker") {
+        connection.state.stickers = packet.stickers ?? packet.val ?? {};
+        setServerStickers(connection.src, reconcile(connection.state.stickers));
+        cacheEmojiData(connection.src, { stickers: connection.state.stickers });
+        syncActive(connection);
+      }
       break;
 
     case "users_list":

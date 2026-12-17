@@ -473,7 +473,7 @@ export function Message(props) {
 
   const toggleReaction = (emoji) => () => {
     tempState.conn.send({
-      cmd: "message_react_add",
+      cmd: "reaction_add",
       channel: state.current.channel,
       id: props.id,
       emoji,

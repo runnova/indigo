@@ -85,8 +85,11 @@ export async function loadAddon(url) {
         },
       },
       utils: {
-        replaceText: (text, from, to) =>
-          text.replace(new RegExp(from, "g"), to),
+        replaceText: (text, from, to) => {
+          // Escape special regex characters to treat 'from' as a literal string
+          const escapedFrom = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          return text.replace(new RegExp(escapedFrom, "g"), to);
+        },
         contains: (text, substring) => text.includes(substring),
       },
     };

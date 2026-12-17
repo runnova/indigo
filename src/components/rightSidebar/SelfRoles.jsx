@@ -28,8 +28,10 @@ export default function SelfRoles(props) {
     const wasAssigned = assigned(name);
 
     await props.conn.send({
-      cmd: wasAssigned ? "self_role_remove" : "self_role_add",
+      cmd: "role_edit",
+      self: true,
       role: name,
+      add: !wasAssigned,
     });
 
     props.conn.setMe((me) => ({

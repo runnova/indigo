@@ -262,7 +262,7 @@ export function createChannelMessages({
     armPendingLoadTimeout("older");
 
     request({
-      cmd: "messages_around",
+      cmd: "messages_get",
       around: anchor,
       bounds: {
         above: 0,
@@ -293,7 +293,7 @@ export function createChannelMessages({
     armPendingLoadTimeout("newer");
 
     request({
-      cmd: "messages_around",
+      cmd: "messages_get",
       around: anchor,
       bounds: {
         above: PAGE_SIZE,
@@ -309,7 +309,7 @@ export function createChannelMessages({
     armPendingLoadTimeout("jump");
 
     request({
-      cmd: "messages_around",
+      cmd: "messages_get",
       around: id,
       bounds: { above: 50, below: 50 },
     });

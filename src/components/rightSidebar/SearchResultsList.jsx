@@ -18,9 +18,10 @@ export default function SearchResultsList(props) {
     }
 
     props.conn.send({
-      cmd: "messages_search",
+      cmd: "messages_get",
       channel,
       query,
+      filters: {},
     });
   });
 
@@ -29,7 +30,7 @@ export default function SearchResultsList(props) {
 
     if (!event) return;
 
-    if (event.cmd === "messages_search") {
+    if (event.cmd === "messages_get") {
       setMessages(event.results ?? []);
     }
   });

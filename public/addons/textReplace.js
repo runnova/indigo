@@ -30,12 +30,31 @@ function onLoad(addon) {
   addon.registerHook('message:before-send', (messageData) => {
     let { content } = messageData;
 
+    if (rules.length === 0 || typeof content !== 'string') {
+      return messageData;
+    }
+
+    // Build a combined regex for all rules to do single-pass replacement
+    // This prevents already-replaced text from being matched by other rules
+    const ruleMap = new Map();
     for (const rule of rules) {
       if (rule.from && rule.to) {
-        const regex = new RegExp(`\\b${rule.from}\\b`, 'gi');
-        content = content.replace(regex, rule.to);
+        const escapedFrom = rule.from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        ruleMap.set(escapedFrom.toLowerCase(), rule.to);
       }
     }
+
+    if (ruleMap.size === 0) {
+      return messageData;
+    }
+
+    // Create alternation regex: word1|word2|word3 (case insensitive)
+    const alternation = Array.from(ruleMap.keys()).join('|');
+    const combinedRegex = new RegExp(`\\b(${alternation})\\b`, 'gi');
+
+    content = content.replace(combinedRegex, (match) => {
+      return ruleMap.get(match.toLowerCase()) || match;
+    });
 
     return {
       ...messageData,

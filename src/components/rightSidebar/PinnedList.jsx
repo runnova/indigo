@@ -13,8 +13,9 @@ export default function PinnedList(props) {
     setMessages([]);
 
     props.conn.send({
-      cmd: "messages_pinned",
+      cmd: "messages_get",
       channel,
+      pinned: true,
     });
   });
 
@@ -23,8 +24,8 @@ export default function PinnedList(props) {
 
     if (!event) return;
 
-    if (event.cmd === "messages_pinned") {
-      setMessages(event.val ?? event.messages ?? []);
+    if (event.cmd === "messages_get") {
+      setMessages(event.val ?? []);
     }
   });
 
