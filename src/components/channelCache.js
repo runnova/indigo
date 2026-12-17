@@ -14,7 +14,8 @@ export function normalizeMessage(m) {
 }
 
 export function sortMessages(msgs) {
-  return [...(msgs ?? [])]
+  const arr = Array.isArray(msgs) ? msgs : (msgs ?? []);
+  return [...arr]
     .filter(Boolean)
     .map(normalizeMessage)
     .sort((a, b) => {
@@ -82,7 +83,13 @@ export function applyEventToCache(key, event, { messageLogger = false } = {}) {
   if (!key || !event?.cmd) return;
 
   if (event.cmd === "messages_get") {
-    const list = event.val ?? event.messages ?? [];
+    const list = (() => {
+      if (Array.isArray(event.val)) return event.val;
+      if (Array.isArray(event.messages)) return event.messages;
+      if (Array.isArray(event.results)) return event.results;
+      if (event.val && Array.isArray(event.val.messages)) return event.val.messages;
+      return [];
+    })();
     setCached(key, sortMessages(list), list.length >= PAGE_SIZE);
     const p = pending.get(key);
     if (p) {
@@ -136,14 +143,16 @@ export function applyEventToCache(key, event, { messageLogger = false } = {}) {
       break;
     }
     case "message_delete": {
-      if (event.id == null) return;
+      const id = event.id ?? event.val;
+      if (id == null) return;
       msgs = messageLogger
-        ? msgs.map((m) => (m.id === event.id ? { ...m, deleted: true } : m))
-        : msgs.filter((m) => m.id !== event.id);
+        ? msgs.map((m) => (m.id === id ? { ...m, deleted: true } : m))
+        : msgs.filter((m) => m.id !== id);
       break;
     }
     case "reaction_add": {
-      if (event.id == null) return;
+      const id = event.id ?? event.val;
+      if (id == null) return;
       msgs = msgs.map((m) =>
         m.id !== event.id
           ? m

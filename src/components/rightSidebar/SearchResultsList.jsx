@@ -31,7 +31,13 @@ export default function SearchResultsList(props) {
     if (!event) return;
 
     if (event.cmd === "messages_get") {
-      setMessages(event.results ?? []);
+      let msgs;
+      if (Array.isArray(event.val)) msgs = event.val;
+      else if (Array.isArray(event.messages)) msgs = event.messages;
+      else if (Array.isArray(event.results)) msgs = event.results;
+      else if (event.val && Array.isArray(event.val.messages)) msgs = event.val.messages;
+      else msgs = [];
+      setMessages(msgs);
     }
   });
 

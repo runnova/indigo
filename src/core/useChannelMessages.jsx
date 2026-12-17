@@ -29,7 +29,11 @@ function normalizeMessage(m) {
 }
 
 function getMessageList(event) {
-  return event.val ?? event.messages ?? [];
+  if (Array.isArray(event.val)) return event.val;
+  if (Array.isArray(event.messages)) return event.messages;
+  if (Array.isArray(event.results)) return event.results;
+  if (event.val && Array.isArray(event.val.messages)) return event.val.messages;
+  return [];
 }
 
 function getThreadList(event) {
@@ -498,7 +502,7 @@ export function createChannelMessages({
   }
 
   function handleMessageDelete(event) {
-    const id = event.id;
+    const id = event.id ?? event.val;
     if (id == null) return;
 
     if (state.settings.messageLogger) {
@@ -530,13 +534,14 @@ export function createChannelMessages({
   }
 
   function handleMessageEdit(event) {
-    if (event.id == null) return;
+    const id = event.id ?? event.val;
+    if (id == null) return;
 
     const incoming = event.message ?? event.val ?? event.data ?? {};
 
     setMessages((prev) =>
       prev.map((message) => {
-        if (message.id !== event.id) return message;
+        if (message.id !== id) return message;
 
         return {
           ...message,
@@ -557,16 +562,17 @@ export function createChannelMessages({
 
     setLastUpdate({
       type: "update",
-      id: event.id,
+      id,
     });
   }
 
   function handleReactionAdd(event) {
-    if (event.id == null) return;
+    const id = event.id ?? event.val;
+    if (id == null) return;
 
     setMessages((prev) =>
       prev.map((m) => {
-        if (m.id !== event.id) return m;
+        if (m.id !== id) return m;
 
         return {
           ...m,
@@ -580,7 +586,7 @@ export function createChannelMessages({
 
     setLastUpdate({
       type: "update",
-      id: event.id,
+      id,
     });
   }
 
@@ -661,10 +667,10 @@ export function createChannelMessages({
     if (event.cmd === "message_edit") {
       const key = messageKey(event);
       const incoming = event[key];
-      const existing = messages().find((message) => message.id === event.id);
+      const existing = messages().find((message) => message.id === event.id ?? event.val);
       if (!existing || !incoming || !isSealedMessage(incoming)) return event;
 
-      const opened = await openOne({ ...existing, ...incoming, id: event.id, sealed: undefined });
+      const opened = await openOne({ ...existing, ...incoming, id: event.id ?? event.val, sealed: undefined });
       return { ...event, [key]: { ...incoming, content: opened.content, sealed: opened.sealed, e2ee: opened.e2ee } };
     }
 

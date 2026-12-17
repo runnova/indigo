@@ -42,7 +42,7 @@ export default function Typing() {
       );
     }
 
-    if (event.cmd === "message_new") {
+    if (event.cmd === "message_new" && event.message?.user) {
       removeUser(event.message.user);
     }
   });
