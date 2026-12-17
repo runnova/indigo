@@ -1,4 +1,5 @@
-import { createSignal, createMemo, onCleanup, Show } from "solid-js";
+
+import { createSignal, createMemo, onCleanup, onMount, Show } from "solid-js";
 import {
   HiOutlineMagnifyingGlassPlus,
   HiOutlineMagnifyingGlassMinus,
@@ -10,14 +11,18 @@ import {
 } from "solid-icons/hi";
 
 export default function MediaPreview(props) {
+  console.log(props)
   let viewport;
+  let transitionElement;
+  let mediaElement;
+  let animation;
+  let closing = false;
+  let opened = false;
 
   const [scale, setScale] = createSignal(1);
   const [offset, setOffset] = createSignal({ x: 0, y: 0 });
 
-  const isVideo = createMemo(() =>
-    props.type?.startsWith("video/")
-  );
+  const isVideo = createMemo(() => props.type?.startsWith("video/"));
 
   let dragging = false;
   let lastX = 0;
@@ -36,17 +41,118 @@ export default function MediaPreview(props) {
     setScale(Math.max(0.2, Math.min(8, value)));
   }
 
+  function getTransitionGeometry() {
+    if (!transitionElement || !props.rect) return null;
+
+    const end = transitionElement.getBoundingClientRect();
+    const start = props.rect;
+
+    if (!end.width || !end.height || !start.width || !start.height) {
+      return null;
+    }
+
+    return {
+      dx: start.x - end.x,
+      dy: start.y - end.y,
+      sx: start.width / end.width,
+      sy: start.height / end.height,
+    };
+  }
+
+  function animateOpen() {
+    if (opened || closing) return;
+
+    const geometry = getTransitionGeometry();
+
+    if (!geometry) {
+      opened = true;
+      return;
+    }
+
+    opened = true;
+
+    animation?.cancel();
+
+    animation = transitionElement.animate(
+      [
+        {
+          transform: `translate(${geometry.dx}px, ${geometry.dy}px) scale(${geometry.sx}, ${geometry.sy})`,
+          borderRadius: "6px",
+        },
+        {
+          transform: "translate(0, 0) scale(1, 1)",
+          borderRadius: "0px",
+        },
+      ],
+      {
+        duration: 350,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      }
+    );
+  }
+
+  function closePreview() {
+    if (closing) return;
+
+    closing = true;
+    reset();
+
+    const geometry = getTransitionGeometry();
+
+    animation?.cancel();
+
+    if (geometry) {
+      animation = transitionElement.animate(
+        [
+          {
+            transform: "translate(0, 0) scale(1, 1)",
+            borderRadius: "0px",
+          },
+          {
+            transform: `translate(${geometry.dx}px, ${geometry.dy}px) scale(${geometry.sx}, ${geometry.sy})`,
+            borderRadius: "6px",
+          },
+        ],
+        {
+          duration: 150,
+          easing: "cubic-bezier(0.3, 0, 0.8, 0.15)",
+          fill: "forwards",
+        }
+      );
+    }
+
+    viewport.closest(".media_preview").animate(
+      [
+        {
+          opacity: 1,
+        },
+        {
+          opacity: 0,
+        },
+      ],
+      {
+        duration: 150,
+        easing: "ease-out",
+        fill: "forwards",
+      }
+    ).onfinish = () => props.onClose?.();
+  }
+
   function wheel(e) {
     e.preventDefault();
 
-    const media = viewport.querySelector("img, video");
-    const rect = media.getBoundingClientRect();
+    if (!mediaElement) return;
+
+    const rect = mediaElement.getBoundingClientRect();
 
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
 
     const old = scale();
-    const next = Math.max(0.2, Math.min(8, old * (e.deltaY < 0 ? 1.1 : 0.9)));
+    const next = Math.max(
+      0.2,
+      Math.min(8, old * (e.deltaY < 0 ? 1.1 : 0.9))
+    );
 
     const ratio = next / old;
 
@@ -59,6 +165,7 @@ export default function MediaPreview(props) {
   }
 
   function down(e) {
+    if (e.button !== 0 || e.target.closest("video")) return;
 
     dragging = true;
     lastX = e.clientX;
@@ -84,12 +191,27 @@ export default function MediaPreview(props) {
     dragging = false;
   }
 
-  window.addEventListener("mousemove", move);
-  window.addEventListener("mouseup", up);
+  function handleMediaReady() {
+    requestAnimationFrame(animateOpen);
+  }
+
+  onMount(() => {
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+
+    if (isVideo()) {
+      if (mediaElement.readyState >= 1) {
+        handleMediaReady();
+      }
+    } else if (mediaElement.complete && mediaElement.naturalWidth > 0) {
+      handleMediaReady();
+    }
+  });
 
   onCleanup(() => {
     window.removeEventListener("mousemove", move);
     window.removeEventListener("mouseup", up);
+    animation?.cancel();
   });
 
   async function copyLink() {
@@ -100,10 +222,7 @@ export default function MediaPreview(props) {
     <div
       class="media_preview"
       onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          reset();
-          props.onClose?.();
-        }
+        if (e.target === e.currentTarget) closePreview();
       }}
     >
       <div class="media_actions" onClick={(e) => e.stopPropagation()}>
@@ -131,12 +250,7 @@ export default function MediaPreview(props) {
           <HiOutlineLink />
         </button>
 
-        <button
-          onClick={() => {
-            reset();
-            props.onClose?.();
-          }}
-        >
+        <button onClick={closePreview}>
           <HiOutlineXMark />
         </button>
       </div>
@@ -145,38 +259,45 @@ export default function MediaPreview(props) {
         ref={viewport}
         class="media_viewport"
         onClick={(e) => {
-          if (e.target === e.currentTarget) {
-            reset();
-            props.onClose?.();
-          }
+          if (e.target === e.currentTarget) closePreview();
         }}
         onWheel={wheel}
         onMouseDown={down}
         onDblClick={() => (scale() === 1 ? zoomTo(2) : reset())}
       >
-        <Show
-          when={isVideo()}
-          fallback={
-            <img
+        <div ref={transitionElement} class="media_transition">
+          <Show
+            when={isVideo()}
+            fallback={
+              <img
+                ref={mediaElement}
+                class="media_content"
+                src={props.src}
+                draggable={false}
+                onLoad={handleMediaReady}
+                onError={(e) =>
+                  console.error("Image failed:", e.currentTarget.currentSrc)
+                }
+                style={{
+                  transform: `translate(${offset().x}px, ${offset().y}px) scale(${scale()})`,
+                }}
+              />
+            }
+          >
+            <video
+              ref={mediaElement}
+              class="media_content"
               src={props.src}
+              controls
               draggable={false}
+              onLoadedMetadata={handleMediaReady}
               onClick={(e) => e.stopPropagation()}
               style={{
                 transform: `translate(${offset().x}px, ${offset().y}px) scale(${scale()})`,
               }}
             />
-          }
-        >
-          <video
-            src={props.src}
-            controls
-            draggable={false}
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              transform: `translate(${offset().x}px, ${offset().y}px) scale(${scale()})`,
-            }}
-          />
-        </Show>
+          </Show>
+        </div>
       </div>
     </div>
   );

@@ -168,6 +168,7 @@ export const [state, setState] = createStore({
     ...(savedState.serverChannels ?? {}),
   },
   pinnedChannels: savedState.pinnedChannels ?? {},
+    channelNicknames: savedState.channelNicknames ?? {},
   replying: null,
   editing: null,
   blocked: [],

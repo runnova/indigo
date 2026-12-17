@@ -369,7 +369,7 @@ export default function ChannelList(props) {
                     ch.display_name !== ch.name) && (
                     <small style={{ opacity: ".5" }}>{ch.name}</small>
                   )}
-                  {ch.display_name || ch.name}
+                                   {state.channelNicknames[props.serverSrc ?? state.current.server?.src]?.[ch.name] || ch.display_name || ch.name}
                 </div>
 
                 <Show when={talkers().length > 0}>

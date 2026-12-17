@@ -88,8 +88,21 @@ const stop = (handler) => (e) => {
   handler();
 };
 
-const previewFile = (file) => () =>
-  setPreview({ src: file.url, type: file.mime_type });
+function previewFile(file, element) {
+  const rect = element.getBoundingClientRect();
+
+  if (!rect.width || !rect.height) return;
+
+  setPreview({
+    file,
+    rect: {
+      x: rect.x,
+      y: rect.y,
+      width: rect.width,
+      height: rect.height,
+    },
+  });
+}
 
 function WebhookIcon() {
   return (
@@ -149,7 +162,7 @@ function Attachment(props) {
         class="attachment_image"
         loading="lazy"
         data-context="attachment"
-        onClick={previewFile(file)}
+        onClick={(e) => previewFile(file, e.currentTarget)}
       />
     );
   }
@@ -161,7 +174,7 @@ function Attachment(props) {
         src={file.url}
         class="attachment_video"
         controls
-        onClick={previewFile(file)}
+        onClick={(e) => previewFile(file, e.currentTarget)}
       />
     );
   }

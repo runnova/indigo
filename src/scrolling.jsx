@@ -868,7 +868,7 @@ export function VirtualMessageList(props) {
       </Show>
       <div className="realchannelcontent" ref={rootEl}>
         <Show when={loadingInitial()}>
-          <div class="chatloading">Loading...</div>
+          <div class="chatloading"><div class="loader_spinner"></div></div>
         </Show>
         <Show when={showScrollButton()}>
           <button

@@ -310,6 +310,8 @@ function App() {
       settings: state.settings,
       validators: state.validators,
       emojiCache: state.emojiCache,
+      channelNicknames: state.channelNicknames,
+      pinnedChannels: state.pinnedChannels,
     };
   }
   createEffect(() => {
@@ -683,7 +685,8 @@ function App() {
                         style={{ transform: "translateY(-1px)" }}
                       />{" "}
                       <span>
-                        {currentChannel()?.display_name ||
+                        {state.channelNicknames[state.current.server?.src]?.[state.current.channel] ||
+                          currentChannel()?.display_name ||
                           currentChannel()?.name}
                       </span>
                       <Show when={currentChannelPingCount() > 0}>
@@ -881,8 +884,9 @@ function App() {
       <MemberPopout />
       <Show when={preview()}>
         <MediaPreview
-          src={preview().src}
-          type={preview().type}
+          src={preview().file.url}
+          type={preview().file.mime_type}
+          rect={preview().rect}
           onClose={() => setPreview(null)}
         />
       </Show>

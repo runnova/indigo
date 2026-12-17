@@ -75,6 +75,25 @@ const markGroupAsRead = (groupId) => {
   (group?.servers ?? []).forEach(markServerAsRead);
 };
 
+const nicknameActions = (el) => {
+  const src = state.current.server?.src;
+  const { name } = el.dataset;
+  const set = (nick) => setState("channelNicknames", src, { [name]: nick });
+  return [
+    {
+      label: "Set nickname",
+      icon: HiOutlinePencil,
+      fn: () => {
+        const nick = prompt("Nickname:")?.trim();
+        if (nick) set(nick);
+      },
+    },
+    ...(state.channelNicknames[src]?.[name]
+      ? [{ label: "Clear nickname", icon: HiOutlineXMark, fn: () => set() }]
+      : []),
+  ];
+};
+
 const openDM = async (username) => {
   const server = state.settings.dmsServer;
 
@@ -209,7 +228,8 @@ SystemContextMenu.init([
   },
   {
     "data-context": "channel",
-    actions: [
+    actions: (el) => [
+      ...nicknameActions(el),
       {
         label: (el) => {
           const serverSrc = state.current.server?.src;
@@ -238,7 +258,8 @@ SystemContextMenu.init([
   },
   {
     "data-context": "type_chat",
-    actions: [
+    actions: (el) => [
+      ...nicknameActions(el),
       {
         label: "Remove",
         color: "#ff99a3",

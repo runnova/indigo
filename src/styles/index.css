@@ -2100,6 +2100,7 @@ img.big_emoji {
     cursor: pointer;
 }
 
+
 .media_viewport {
     flex: 1;
     min-height: 0;
@@ -2109,6 +2110,41 @@ img.big_emoji {
     align-items: center;
     justify-content: center;
     user-select: none;
+}
+
+.media_viewport {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+}
+
+.media_transition {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: visible;
+    transform-origin: 0 0;
+    will-change: transform;
+}
+
+.media_content {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    cursor: grab;
+    user-select: none;
+    transform-origin: 0 0;
+    will-change: transform;
 }
 
 .media_viewport img,
@@ -2121,7 +2157,7 @@ img.big_emoji {
     object-fit: contain;
     cursor: grab;
     transform-origin: 0 0;
-    transition: transform 120ms;
+    transition: none;
     will-change: transform;
     user-select: none;
 }
@@ -2480,6 +2516,15 @@ img.big_emoji {
     flex: 1;
 }
 
+@keyframes showSlow {
+    0% {
+        opacity: 0;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
 .chatloading {
     position: absolute;
     inset: 0;
@@ -2490,6 +2535,7 @@ img.big_emoji {
     background: var(--bg-one);
     color: var(--fg-dim);
     pointer-events: none;
+    animation: showSlow 2s;
 }
 
 .deleted {
