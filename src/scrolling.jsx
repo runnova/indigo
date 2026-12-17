@@ -79,7 +79,7 @@ const SCROLL_NEAR_TOP = 100;
 const SCROLL_NEAR_BOTTOM = 80;
 const SCROLL_LOAD_NEWER_PX = 400;
 const SECTION_SIZE = 15;
-const MAX_SECTIONS = 6;
+const ESTIMATED_MSG_HEIGHT = 72;
 
 export function VirtualMessageList(props) {
   let rootEl;
@@ -90,6 +90,13 @@ export function VirtualMessageList(props) {
   let scrollToMessageTimeout;
   let hideTimer;
   let windowStart = 0;
+
+  function getMaxSections() {
+    if (!scrollEl) return 6;
+    const viewportHeight = scrollEl.clientHeight;
+    const sectionsForViewport = Math.ceil(viewportHeight / (SECTION_SIZE * ESTIMATED_MSG_HEIGHT));
+    return Math.max(6, sectionsForViewport * 3);
+  }
 
   const isActive = () => (props.active ? props.active() : true);
 
@@ -410,7 +417,8 @@ export function VirtualMessageList(props) {
 
   function computeAlignedStart(centerId) {
     const msgs = messages();
-    const totalCap = SECTION_SIZE * MAX_SECTIONS;
+    const maxSections = getMaxSections();
+    const totalCap = SECTION_SIZE * maxSections;
     if (msgs.length <= totalCap) return 0;
 
     const maxStart =
@@ -435,10 +443,11 @@ export function VirtualMessageList(props) {
 
     const windowed = msgs.slice(alignedStart);
     const result = [];
+    const maxSections = getMaxSections();
 
     for (
       let i = 0;
-      i < windowed.length && result.length < MAX_SECTIONS;
+      i < windowed.length && result.length < maxSections;
       i += SECTION_SIZE
     ) {
       const chunk = windowed.slice(i, i + SECTION_SIZE);
@@ -463,7 +472,8 @@ export function VirtualMessageList(props) {
       if (!anchor) return;
 
       const msgs = messages();
-      if (msgs.length <= SECTION_SIZE * MAX_SECTIONS) return;
+      const maxSections = getMaxSections();
+      if (msgs.length <= SECTION_SIZE * maxSections) return;
 
       const firstIdx = msgs.findIndex((m) => m.id === anchor.id);
       const lastIdx = msgs.findIndex((m) => m.id === anchor.lastId);
@@ -493,10 +503,11 @@ export function VirtualMessageList(props) {
       }
 
       const next = [...prev, createSection([msg])];
+      const maxSections = getMaxSections();
 
-      if (next.length > MAX_SECTIONS) {
+      if (next.length > maxSections) {
         windowStart += SECTION_SIZE;
-        return next.slice(next.length - MAX_SECTIONS);
+        return next.slice(next.length - maxSections);
       }
       return next;
     });
@@ -754,6 +765,15 @@ export function VirtualMessageList(props) {
           requestAnimationFrame(() => {
             scrollToBottom(false);
             stickToBottomThroughMediaLoad();
+
+            // If all messages fit on screen (we're at window end), load more
+            if (windowAtEnd() && hasNewerMessages()) {
+              loadNewer();
+            } else if (windowAtEnd()) {
+              // hasNewerMessages is false initially, but we might have more messages
+              // Try loading newer to discover if there are more
+              loadNewer();
+            }
           });
         });
         return;

@@ -11,7 +11,6 @@ import {
 } from "solid-icons/hi";
 
 export default function MediaPreview(props) {
-  console.log(props)
   let viewport;
   let transitionElement;
   let mediaElement;

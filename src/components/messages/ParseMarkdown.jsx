@@ -149,11 +149,6 @@ export function Embed(props) {
               onLoad={(e) => {
                 const img = e.currentTarget;
                 setIsHorizontal(img.naturalWidth / img.naturalHeight >= 1.5);
-                console.log(
-                  img.src,
-                  img.naturalWidth / img.naturalHeight,
-                  isHorizontal(),
-                );
               }}
             />
           </div>

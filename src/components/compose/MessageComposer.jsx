@@ -92,8 +92,9 @@ export default function MessageComposer(props) {
     if (!textarea) return;
 
     const content = buildContent(textarea.value.trim());
-    const pendingAttachments = attachments.filter((a) => !a.uploaded && !a.error);
-    const uploadedFiles = attachments
+    const currentAttachments = attachments;
+    const pendingAttachments = currentAttachments.filter((a) => !a.uploaded && !a.error);
+    const uploadedFiles = currentAttachments
       .filter((a) => a.uploaded)
       .map((a) => a.serverAttachment);
 

@@ -201,7 +201,6 @@ SystemContextMenu.init([
             color: "#ff99a3",
             fn: (el) => {
               const msg = getMessageById(el.dataset.id);
-              console.log(el.dataset.id, msg);
               addFakeMessage({
                 user: "Indigo",
                 avatar: "/icon_small.svg",

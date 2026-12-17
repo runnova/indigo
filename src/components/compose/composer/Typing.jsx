@@ -24,7 +24,9 @@ export default function Typing() {
     if (!event || event.channel !== state.current.channel) return;
 
     if (event.cmd === "typing") {
-      const { user, duration = 3000 } = event;
+      const val = event.val ?? event;
+      const user = val.user?.username ?? val.user;
+      const duration = val.duration ?? 3000;
 
       if (user && !hasUserCosmetics(user)) {
         fetchUserCosmetics(user);

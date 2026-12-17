@@ -951,7 +951,8 @@ function handlePacketInner(connection, packet) {
       break;
 
     case "roles_list":
-      connection.state.roles = packet.val ?? packet.roles ?? [];
+      const rolesVal = packet.val ?? packet.roles ?? {};
+      connection.state.roles = rolesVal.roles ?? rolesVal;
       syncActive(connection);
       break;
 
