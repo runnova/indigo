@@ -21,6 +21,7 @@ import {
   HiOutlineNoSymbol,
   HiOutlineChatBubbleOvalLeft,
   HiOutlineInformationCircle,
+  HiOutlineLink,
 } from "solid-icons/hi";
 import { isUserBlocked, blockUser, unblockUser } from "./blocked.js";
 import SystemContextMenu from "../components/Systemcontextmenu.js";
@@ -493,7 +494,28 @@ SystemContextMenu.init([
           {
             label: "Copy ID",
             icon: HiOutlineClipboard,
-            fn: (el) => console.log(el.dataset.id),
+            fn: (el) => navigator.clipboard.writeText(el.dataset.id),
+          },
+          {
+            label: "Copy Message Link",
+            icon: HiOutlineLink,
+            fn: (el) => {
+              const serverSrc = state.current.server?.src;
+              const channel = state.current.channel;
+              const threadId = state.current.thread?.id;
+              const messageId = el.dataset.id;
+
+              if (!serverSrc || !channel || !messageId) return;
+
+              const params = new URLSearchParams();
+              params.set("s", serverSrc);
+              params.set("c", channel);
+              if (threadId) params.set("t", threadId);
+              params.set("m", messageId);
+
+              const url = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+              navigator.clipboard.writeText(url);
+            },
           },
         ],
       },

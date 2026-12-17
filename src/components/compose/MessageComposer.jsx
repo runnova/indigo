@@ -97,10 +97,8 @@ export default function MessageComposer(props) {
       .filter((a) => a.uploaded)
       .map((a) => a.serverAttachment);
 
-    // If there's no content and no uploaded files, check if there are pending uploads
     if (!content && uploadedFiles.length === 0) {
       if (pendingAttachments.length === 0) return;
-      // Wait for pending uploads to complete
       await Promise.all(
         pendingAttachments.map(
           (a) =>
@@ -108,7 +106,7 @@ export default function MessageComposer(props) {
               const checkUpload = () => {
                 const updated = attachments.find((att) => att.id === a.id);
                 if (updated?.uploaded) resolve();
-                else if (updated?.error) resolve(); // Don't block on failed uploads
+                else if (updated?.error) resolve();
                 else setTimeout(checkUpload, 100);
               };
               checkUpload();
@@ -116,8 +114,6 @@ export default function MessageComposer(props) {
         )
       );
     }
-
-    // Re-read attachments after potential wait
     const files = attachments
       .filter((a) => a.uploaded)
       .map((a) => a.serverAttachment);
@@ -667,7 +663,6 @@ export default function MessageComposer(props) {
                 <EmojiPicker
                   src={state.current.server?.src}
                   onSelect={(emoji) => {
-                    // If there's a global onSelect (e.g., for reactions), use it
                     if (emojiPicker.onSelect) {
                       emojiPicker.onSelect(emoji);
                     } else {

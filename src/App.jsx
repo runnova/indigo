@@ -185,14 +185,12 @@ function App() {
 
     if (!serverSrc) return;
 
-    // URL params take priority - mark deep link as active to prevent stored state restoration
     setUrlDeepLinkActive(true);
 
     const alreadyJoined = state.servers.some((s) => s.src === serverSrc);
 
     if (alreadyJoined) {
       await switchToChannel(serverSrc, channel || null, thread || undefined, messageId || undefined);
-      // Reset deep link flag so URL updates on subsequent navigation
       setUrlDeepLinkActive(false);
       return;
     }

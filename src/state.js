@@ -362,7 +362,6 @@ export async function switchToChannel(server, channel, threadId, messageId) {
     setState("current", "thread", null);
   }
 
-  // If messageId provided, jump to that message after a short delay
   if (messageId) {
     await sleep(500);
     await openMessageLink({ host: normalizedServer.src, channel: resolvedChannel, threadId, id: messageId });

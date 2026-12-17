@@ -776,6 +776,7 @@ function renderToken(token, depth = 0) {
             openMessageLink({
               host: token.server,
               channel: token.channel,
+              threadId: token.threadId || undefined,
               id: token.messageId,
             });
           }}

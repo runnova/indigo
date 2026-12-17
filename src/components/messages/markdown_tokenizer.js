@@ -24,6 +24,8 @@ const USER_MENTION_REGEX = /^<@([a-zA-Z0-9_.-]+)>/;
 const ROLE_MENTION_REGEX = /^<@&([a-zA-Z0-9_.-]+)>/;
 const ORIGINCHATS_CHANNEL_LINK_REGEX = /^https:\/\/originchats\.com\/app\/([a-zA-Z0-9_.:-]+)\/([a-zA-Z0-9_.-]+)/;
 const ORIGINCHATS_MESSAGE_LINK_REGEX = /^https:\/\/originchats\.com\/message\/([a-zA-Z0-9_.:-]+)\/([a-zA-Z0-9_.-]+)\/([a-zA-Z0-9_.-]+)/;
+const INDIGO_HOSTED_MESSAGE_LINK_REGEX = /^https:\/\/runnova\.github\.io\/indigo\/?\?[^\s]*[?&]s=([^&\s]+)&c=([^&\s]+)(?:&t=([^&\s]+))?(?:&m=([^&\s]+))?(?:&|$)/;
+const INDIGO_HOSTED_CHANNEL_LINK_REGEX = /^https:\/\/runnova\.github\.io\/indigo\/?\?[^\s]*[?&]s=([^&\s]+)&c=([^&\s]+)(?:&|$)/;
 
 function parseInlineContent(text, start = 0, endMarker = null) {
   const tokens = [];
@@ -332,6 +334,34 @@ function tryParseChannelOrMessageLink(text, i) {
         url: msgMatch[0]
       },
       end: i + msgMatch[0].length
+    };
+  }
+
+  const indigoMatch = slice.match(INDIGO_HOSTED_MESSAGE_LINK_REGEX);
+  if (indigoMatch) {
+    return {
+      token: {
+        type: 'messageLink',
+        server: indigoMatch[1],
+        channel: indigoMatch[2],
+        threadId: indigoMatch[3] || null,
+        messageId: indigoMatch[4] || null,
+        url: indigoMatch[0]
+      },
+      end: i + indigoMatch[0].length
+    };
+  }
+
+  const indigoChannelMatch = slice.match(INDIGO_HOSTED_CHANNEL_LINK_REGEX);
+  if (indigoChannelMatch) {
+    return {
+      token: {
+        type: 'channelLink',
+        server: indigoChannelMatch[1],
+        channel: indigoChannelMatch[2],
+        url: indigoChannelMatch[0]
+      },
+      end: i + indigoChannelMatch[0].length
     };
   }
 
