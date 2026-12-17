@@ -37,7 +37,10 @@ function getMessageList(event) {
 }
 
 function getThreadList(event) {
-  return event.val ?? event.threads ?? [];
+  if (Array.isArray(event.threads)) return event.threads;
+  if (Array.isArray(event.val)) return event.val;
+  if (event.val && Array.isArray(event.val.threads)) return event.val.threads;
+  return [];
 }
 
 function handleUnreadEvent(event) {
@@ -91,7 +94,9 @@ export function createForumThreads({ channel, wsEvent, sendRequest }) {
     const list = getThreadList(event);
 
     setThreads(list);
-    setHasMore(list.length >= PAGE_SIZE);
+    // Use new spec pagination flags if available, fallback to length check
+    const hasMore = event.has_more === true || event.at_end === false || list.length >= PAGE_SIZE;
+    setHasMore(hasMore);
     setLoading(false);
   }
 
@@ -355,7 +360,9 @@ export function createChannelMessages({
 
     batch(() => {
       setMessages(sortMessages(list));
-      setHasOlderMessages(list.length >= PAGE_SIZE);
+      // Use new spec pagination flags if available, fallback to length check
+      const hasOlder = event.at_start === false || list.length >= PAGE_SIZE;
+      setHasOlderMessages(hasOlder);
       setLoadingInitial(false);
     });
 
@@ -414,12 +421,16 @@ export function createChannelMessages({
       });
 
       if (direction === "older") {
-        setHasOlderMessages(incoming.length >= PAGE_SIZE);
+        // Use new spec pagination flag if available, fallback to length check
+        const hasOlder = event.at_start === false || incoming.length >= PAGE_SIZE;
+        setHasOlderMessages(hasOlder);
         setLoadingOlder(false);
       } else if (direction === "jump") {
         setHasNewerMessages(true);
       } else if (direction === "newer") {
-        setHasNewerMessages(!reachedLiveEnd);
+        // Use new spec pagination flag if available, fallback to reachedLiveEnd check
+        const hasNewer = event.at_end === false && !reachedLiveEnd;
+        setHasNewerMessages(hasNewer);
       }
     });
 

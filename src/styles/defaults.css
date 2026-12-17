@@ -112,9 +112,11 @@ img {
 
 a {
   color: var(--hl-two);
+  text-decoration: none;
 
   &:hover {
     filter: brightness(1.2);
+    text-decoration: underline;
   }
 }
 
