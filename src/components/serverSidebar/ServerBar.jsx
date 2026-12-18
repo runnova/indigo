@@ -80,7 +80,7 @@ function ServerEntry(local) {
           local.dragOverServerSrc() === local.src
             ? "server_single--drop-target"
             : ""
-        }`}
+        } ${local.expanded ? "server_single--expanded" : ""}`}
         data-tooltip={local.server().name + ": " + local.server().src}
         data-tooltip-position="right"
       >
@@ -93,6 +93,9 @@ function ServerEntry(local) {
             alt={local.server().name}
             class="server_icon"
           />
+        </Show>
+        <Show when={local.expanded}>
+          <span class="server_name">{local.server().name}</span>
         </Show>
         {!(
           local.unreads.servers?.[local.src]?.online ||
@@ -108,6 +111,7 @@ function ServerEntry(local) {
           <span class="unread_badge none"></span>
         )}
       </div>
+      {(state.settings.dmsServer == local.src) &&   <div className="visible_seperator"></div>}
     </Show>
   );
 }
@@ -336,7 +340,7 @@ export default function ServerBar(props) {
 
   return (
     <>
-      <div class="server_bar y">
+      <div class={"server_bar y " + (props.expanded && "expanded")}>
         {GapDrop(0)}
         <For each={items()}>
           {(item) => (
@@ -358,6 +362,7 @@ export default function ServerBar(props) {
                     dragOverServerSrc={dragOverServerSrc}
                     setDragOverServerSrc={setDragOverServerSrc}
                     handleDropOnServer={handleDropOnServer}
+                    expanded={props.expanded}
                   />
                   {GapDrop(item.gapIndexAfter)}
                 </>
@@ -453,6 +458,7 @@ export default function ServerBar(props) {
                           dragOverServerSrc={dragOverServerSrc}
                           setDragOverServerSrc={setDragOverServerSrc}
                           handleDropOnServer={handleDropOnServer}
+                          expanded={props.expanded}
                         />
                       )}
                     </For>
@@ -463,8 +469,9 @@ export default function ServerBar(props) {
             </Show>
           )}
         </For>
+        <div className="visible_seperator"></div>
         <div
-          class="server_single"
+          class={`server_single ${props.expanded ? "server_single--expanded" : ""}`}
           onClick={() => setDialogOpen(true)}
           data-tooltip="Add Server"
           data-tooltip-position="right"
@@ -473,21 +480,24 @@ export default function ServerBar(props) {
             src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' height='24px' viewBox='0 -960 960 960' width='24px' fill='%233DA35D'%3E%3Cpath d='M440-440H240q-17 0-28.5-11.5T200-480q0-17 11.5-28.5T240-520h200v-200q0-17 11.5-28.5T480-760q17 0 28.5 11.5T520-720v200h200q17 0 28.5 11.5T760-480q0 17-11.5 28.5T720-440H520v200q0 17-11.5 28.5T480-200q-17 0-28.5-11.5T440-240v-200Z'/%3E%3C/svg%3E"
             class="server_icon add_server legit_add_server"
           />
+          <Show when={props.expanded}>
+            <span class="server_name">Add Server</span>
+          </Show>
         </div>
         <div className="fill" style={{"min-height": "5em"}}></div>
-        <div className="floatbox y">
+        <div className={`floatbox y ${props.expanded ? "expanded" : ""}`}>
           <div
             class="server_single"
             onClick={() => openFavorites()}
             data-tooltip="Favorite channels"
-            data-tooltip-position="right"
+            data-tooltip-position={props.expanded ? "top" : "right"}
           >
             <HiOutlineStar class="add_server" />
           </div><div
           class="server_single"
           onClick={() => showSpotlight(true)}
           data-tooltip={"Spotlight: CTRL + /"}
-          data-tooltip-position="right"
+          data-tooltip-position={props.expanded ? "top" : "right"}
         >
           <HiOutlineMagnifyingGlass class="add_server" />
         </div>
@@ -497,7 +507,7 @@ export default function ServerBar(props) {
             onClick={() => showSettings("about")}
             style={{ "margin-top": "auto", color: "var(--danger)" }}
             data-tooltip={"OLD INDIGO VERSION: Im old and I need updates."}
-            data-tooltip-position="right"
+            data-tooltip-position={props.expanded ? "top" : "right"}
           >
             <HiOutlineExclamationTriangle class="add_server" />
           </div>
@@ -505,7 +515,7 @@ export default function ServerBar(props) {
         <div
           class="server_single"
           data-tooltip={"Settings"}
-          data-tooltip-position="right"
+          data-tooltip-position={props.expanded ? "top" : "right"}
           onClick={() => showSettings("general")}
         >
           <HiOutlineAdjustmentsHorizontal class="add_server" />

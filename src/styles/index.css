@@ -19,6 +19,22 @@
     overflow-x: visible;
     overflow-y: auto;
 
+    &.expanded {
+        & .visible_seperator {
+            width: 100%;
+            height: 1px;
+            background-color: var(--diff-three);
+        }
+    }
+
+    & .visible_seperator {
+        height: 2px;
+        background: var(--fg-one);
+        width: 50%;
+        margin: 0 auto;
+        border-radius: 1em;
+    }
+
     &::-webkit-scrollbar {
         width: 0;
     }
@@ -27,7 +43,13 @@
 .server_bar_wrapper {
     position: relative;
     height: 100%;
-    max-width: 7em;
+    max-width: none;
+    flex-shrink: 0;
+}
+
+.first_bar_container {
+    display: flex;
+    height: 100%;
     flex-shrink: 0;
 }
 
@@ -128,6 +150,13 @@
     background-color: inherit;
     border-radius: 1em;
     box-shadow: 0 -18px 1em 0px var(--bg-two);
+
+    &.expanded {
+        flex-direction: row !important;
+        &>*:has(.add_server) {
+            height: 53px;
+        }
+    }
 }
 
 .server_single {
@@ -138,6 +167,58 @@
     margin-left: 0.1em;
     cursor: pointer;
     border-radius: var(--br-mid);
+
+    &.server_single--expanded {
+        aspect-ratio: auto;
+        display: flex;
+        align-items: center;
+        gap: 0.4em;
+        padding: 0.3em 0.5em;
+        width: calc(100% - 1.3em);
+
+        & > img,
+        & > svg {
+            width: 32px;
+            height: 32px;
+            flex-shrink: 0;
+        }
+
+        & > .server_icon {
+            width: 32px;
+            height: 32px;
+        }
+
+        & > .server_icon.dms {
+            width: 28px;
+            height: 28px;
+            padding: 0;
+        }
+
+        & > .unread_badge {
+            position: absolute;
+            bottom: auto;
+            left: -4px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 3px;
+        }
+
+        &:hover > .unread_badge,
+        &.server_single--active > .unread_badge {
+            bottom: auto;
+            height: 80%;
+        }
+
+        &:hover, &.server_single--active {
+            background-color: var(--bg-three);
+        }
+
+
+        &:has(.add_server) {
+            background-color: var(--bg-three);
+            height: auto;
+        }
+    }
 
     & > .unread_badge {
         position: absolute;
@@ -197,30 +278,10 @@
     }
     &:has(.legit_add_server) {
         background-color: var(--bg-three);
-        margin-top: 20%;
-        &:after {
-            content: "";
-            background-color: var(--fg-dim);
-            height: 5%;
-            width: 50%;
-            left: 25%;
-            top: -22%;
-            position: absolute;
-        }
     }
 
     &:has(.dms) {
         background-color: var(--bg-three);
-        margin-bottom: 20%;
-        &:after {
-            content: "";
-            background-color: var(--fg-dim);
-            height: 5%;
-            width: 50%;
-            left: 25%;
-            bottom: -22%;
-            position: absolute;
-        }
     }
 
     & > img,
@@ -253,6 +314,18 @@
     &:hover > img {
         border-radius: var(--br-min);
     }
+}
+
+.server_name {
+    font-size: 0.85em;
+    font-weight: 500;
+    color: var(--fg-one, inherit);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex: 1;
+    line-height: 1.2;
 }
 
 .server_gap_drop {
@@ -607,10 +680,6 @@ hr {
 .server_content {
     width: 0;
     position: relative;
-
-    & > *:nth-child(3) {
-        width: 0;
-    }
 }
 
 .bar {
@@ -638,7 +707,9 @@ iframe#rotur-auth {
 
     & img.banner {
         width: 100%;
-        border-radius: 0;
+        aspect-ratio: 22 / 9;
+        object-fit: cover;
+        background-color: var(--hl-four);
     }
 
     & .dropdown {
@@ -1796,7 +1867,7 @@ img.logo {
     left: 0;
     width: 100%;
     height: 100%;
-    z-index: 10;
+    z-index: 99;
     border-radius: 0 0.5em 0.5em 0;
     background-color: var(--bg-one);
     align-items: center;

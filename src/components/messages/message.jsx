@@ -15,6 +15,8 @@ import { twemojiUrl } from "./twemoji.js";
 import {
   HiOutlineArrowDownTray,
   HiOutlineArrowTopRightOnSquare,
+  HiOutlineChevronDown,
+  HiOutlineChevronUp,
   HiOutlineDocument,
   HiOutlineExclamationTriangle,
   HiOutlinePencil,
@@ -302,6 +304,7 @@ function EncryptedAttachment(props) {
 
 export function Message(props) {
   const [signed, setSigned] = createSignal("pending");
+  const [expanded, setExpanded] = createSignal(false);
 
   let signTimer;
   const signTimeout = new Promise((resolve) => {
@@ -346,67 +349,30 @@ export function Message(props) {
       ? "limegreen"
       : "yellow";
 
-  const rendered = createMemo(() =>
-    !state.settings.parseMarkdown
-      ? shownContent()
-      : parseMarkdown(shownContent() || ""),
-  );
+  const MAX_VISIBLE_LINES = 40;
+  let textRef;
+  const [isLong, setIsLong] = createSignal(false);
 
-  const isMentioned = createMemo(() => {
-    const meUser = tempState?.conn?.me?.();
-    const meUsername = meUser?.username;
-    const meId = meUser?.id;
-    if (!meUsername && !meId) return false;
-
-    if (meUsername && props.pings?.users?.includes(meUsername)) return true;
-    if (meId && props.pings?.users?.includes(meId)) return true;
-
-    if (props.pings?.roles?.length && meUser?.roles?.length) {
-      const roles = tempState?.conn?.roles?.() ?? {};
-      const hasRolePing = props.pings.roles.some((pingRole) =>
-        meUser.roles.some((myRole) => {
-          const roleObj = roles[myRole];
-          return myRole === pingRole || roleObj?.id === pingRole;
-        }),
-      );
-      if (hasRolePing) return true;
-    }
-
-    const content = props.content;
-    if (typeof content !== "string") return false;
-
-    if (
-      meUsername &&
-      new RegExp(
-        `(^|\\s)@${escapeRegex(meUsername)}(?=[^a-zA-Z0-9_]|$)`,
-        "i",
-      ).test(content)
-    ) {
-      return true;
-    }
-    if (
-      (meId && new RegExp(`<@${escapeRegex(meId)}>`).test(content)) ||
-      (meUsername && new RegExp(`<@${escapeRegex(meUsername)}>`).test(content))
-    ) {
-      return true;
-    }
-
-    if (meUser?.roles?.length) {
-      const roles = tempState?.conn?.roles?.() ?? {};
-      for (const myRole of meUser.roles) {
-        const roleObj = roles[myRole];
-        const roleId = roleObj?.id;
-        if (
-          new RegExp(`<@&${escapeRegex(myRole)}>`).test(content) ||
-          (roleId && new RegExp(`<@&${escapeRegex(roleId)}>`).test(content))
-        ) {
-          return true;
-        }
-      }
-    }
-
-    return false;
+  const rendered = createMemo(() => {
+    const text = shownContent() || "";
+    return !state.settings.parseMarkdown
+      ? text
+      : parseMarkdown(text);
   });
+
+  createEffect(() => {
+    rendered();
+    const el = textRef;
+    if (!el) return;
+
+    const lineHeight = parseFloat(getComputedStyle(el).lineHeight);
+    if (!lineHeight || Number.isNaN(lineHeight)) return;
+
+    const visualLines = Math.round(el.scrollHeight / lineHeight);
+    setIsLong(visualLines > MAX_VISIBLE_LINES);
+  });
+
+  const isMentioned = props.pings?.you || false
 
   const displayUsername = () =>
     props.alias?.name ||
@@ -486,7 +452,7 @@ export function Message(props) {
         when={isBlocked() && blockedMode() === "collapsed" && !showBlocked()}
         fallback={
           <div
-            class={`message_single y ${props.grouped ? "grouped" : ""} ${props.fake || props.ephemeral ? "is-fake" : ""} ${props.deleted ? "deleted" : ""} ${isMentioned() ? "is-mention" : ""}`}
+            class={`message_single y ${props.grouped ? "grouped" : ""} ${props.fake || props.ephemeral ? "is-fake" : ""} ${props.deleted ? "deleted" : ""} ${isMentioned ? "is-mention" : ""}`}
             onClick={props.onClick}
           >
             <Show when={props.reply || props.interaction}>
@@ -526,9 +492,14 @@ export function Message(props) {
 
                   <div
                     class="reply_text"
-                    onClick={() =>
-                      tempState.virtMsgList.jumpToMessage(props.reply.id)
-                    }
+                    onClick={() => {
+                      const vml = tempState.virtMsgList;
+                      if (vml?.jumpToMessage) {
+                        vml.jumpToMessage(props.reply.id);
+                      } else {
+                        console.warn("virtMsgList not available for jumpToMessage");
+                      }
+                    }}
                   >
                     {props.reply.preview || props.reply.content || (
                       <HiOutlineDocument />
@@ -644,8 +615,8 @@ export function Message(props) {
                 <Show
                   when={props.editing}
                   fallback={
-                    <div class="message_text">
-                      <div class="text">{rendered()}</div>
+                    <div class={`message_text ${isLong() && !expanded() ? "collapsed" : ""}`}>
+                      <div class="text" ref={textRef}>{rendered()}</div>
                       <Show
                         when={props.e2ee?.state === "untrusted" && !revealed()}
                       >
@@ -656,6 +627,23 @@ export function Message(props) {
                         >
                           Show anyway
                         </button>
+                      </Show>
+                      <Show when={isLong()}>
+                        <a
+                          type="button"
+                          class="expand-toggle"
+                          onClick={() => setExpanded(!expanded())}
+                        >
+                          {expanded() ? (
+                            <>
+                              Show less <HiOutlineChevronUp class="toggle-icon" />
+                            </>
+                          ) : (
+                            <>
+                              Show more (30 lines) <HiOutlineChevronDown class="toggle-icon" />
+                            </>
+                          )}
+                        </a>
                       </Show>
                       <Show when={props.edited}>
                         <HiOutlinePencil

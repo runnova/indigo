@@ -94,7 +94,6 @@ export function createForumThreads({ channel, wsEvent, sendRequest }) {
     const list = getThreadList(event);
 
     setThreads(list);
-    // Use new spec pagination flags if available, fallback to length check
     const hasMore = event.has_more === true || event.at_end === false || list.length >= PAGE_SIZE;
     setHasMore(hasMore);
     setLoading(false);
@@ -360,7 +359,6 @@ export function createChannelMessages({
 
     batch(() => {
       setMessages(sortMessages(list));
-      // Use new spec pagination flags if available, fallback to length check
       const hasOlder = event.at_start === false || list.length >= PAGE_SIZE;
       setHasOlderMessages(hasOlder);
       setLoadingInitial(false);
@@ -421,14 +419,12 @@ export function createChannelMessages({
       });
 
       if (direction === "older") {
-        // Use new spec pagination flag if available, fallback to length check
         const hasOlder = event.at_start === false || incoming.length >= PAGE_SIZE;
         setHasOlderMessages(hasOlder);
         setLoadingOlder(false);
       } else if (direction === "jump") {
         setHasNewerMessages(true);
       } else if (direction === "newer") {
-        // Use new spec pagination flag if available, fallback to reachedLiveEnd check
         const hasNewer = event.at_end === false && !reachedLiveEnd;
         setHasNewerMessages(hasNewer);
       }
@@ -545,10 +541,9 @@ export function createChannelMessages({
   }
 
   function handleMessageEdit(event) {
-    const id = event.id ?? event.val;
-    if (id == null) return;
-
     const incoming = event.message ?? event.val ?? event.data ?? {};
+    const id = event.id ?? incoming.id;
+    if (id == null) return;
 
     setMessages((prev) =>
       prev.map((message) => {

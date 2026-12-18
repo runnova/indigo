@@ -41,7 +41,10 @@ export default function PinnedList(props) {
         {(msg, i) => (
           <Message
             onClick={()=>{
-              tempState.virtMsgList.jumpToMessage(msg.id)
+              const vml = tempState.virtMsgList;
+              if (vml?.jumpToMessage) {
+                vml.jumpToMessage(msg.id);
+              }
             }}
             username={msg.user}
             content={msg.content}

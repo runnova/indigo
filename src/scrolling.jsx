@@ -158,20 +158,32 @@ export function VirtualMessageList(props) {
     const el = scrollEl?.querySelector(`[data-id="${messageId}"]`);
     if (!el) return false;
 
-    el.scrollIntoView({
-      block: "center",
-      behavior,
-    });
+    const container = scrollEl;
+    const elRect = el.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+    const isInView = elRect.top >= containerRect.top && elRect.bottom <= containerRect.bottom;
+
+    if (!isInView) {
+      el.scrollIntoView({
+        block: "center",
+        behavior,
+      });
+    }
 
     if (scrollToMessageTimeout) clearTimeout(scrollToMessageTimeout);
 
-    el.classList.remove("message-highlight");
-    void el.offsetWidth;
-    el.classList.add("message-highlight");
+    requestAnimationFrame(() => {
+      const freshEl = scrollEl?.querySelector(`[data-id="${messageId}"]`);
+      if (freshEl) {
+        freshEl.classList.remove("message-highlight");
+        void freshEl.offsetWidth;
+        freshEl.classList.add("message-highlight");
 
-    scrollToMessageTimeout = setTimeout(() => {
-      el?.classList.remove("message-highlight");
-    }, 2000);
+        scrollToMessageTimeout = setTimeout(() => {
+          freshEl?.classList.remove("message-highlight");
+        }, 2000);
+      }
+    });
 
     return true;
   }
@@ -229,10 +241,21 @@ export function VirtualMessageList(props) {
 
   const getAllMessages = () => messages();
 
+  function jumpTo(id) {
+    if (scrollToMessage(id)) return;
+    if (messages().some((m) => String(m.id) === String(id))) {
+      setScrollLocked(false);
+      rebuildSectionsFromMessages(false, id);
+      setPendingJumpId(id);
+    } else {
+      jumpToMessage(id);
+    }
+  }
+
   props.onReady?.({
     scrollToMessage,
     scrollToBottom,
-    jumpToMessage,
+    jumpToMessage: jumpTo,
     getAllMessages,
     messages,
   });
@@ -425,8 +448,12 @@ export function VirtualMessageList(props) {
       Math.ceil((msgs.length - totalCap) / SECTION_SIZE) * SECTION_SIZE;
     if (scrollLocked()) return maxStart;
 
-    const centerIdx = centerId ? msgs.findIndex((m) => m.id === centerId) : -1;
-    if (centerIdx === -1) return maxStart;
+    if (!centerId) return windowStart;
+
+    const centerIdx = msgs.findIndex((m) => String(m.id) === String(centerId));
+    if (centerIdx === -1) {
+      return windowStart;
+    }
 
     const raw =
       Math.floor((centerIdx - totalCap / 2) / SECTION_SIZE) * SECTION_SIZE;
@@ -475,8 +502,8 @@ export function VirtualMessageList(props) {
       const maxSections = getMaxSections();
       if (msgs.length <= SECTION_SIZE * maxSections) return;
 
-      const firstIdx = msgs.findIndex((m) => m.id === anchor.id);
-      const lastIdx = msgs.findIndex((m) => m.id === anchor.lastId);
+      const firstIdx = msgs.findIndex((m) => String(m.id) === String(anchor.id));
+      const lastIdx = msgs.findIndex((m) => String(m.id) === String(anchor.lastId));
       if (firstIdx === -1 || lastIdx === -1) return;
 
       const windowEnd = windowStart + renderedCount() - 1;
@@ -716,7 +743,7 @@ export function VirtualMessageList(props) {
     if (!id) return;
 
     let attempts = 0;
-    const maxAttempts = 50;
+    const maxAttempts = 200;
 
     const tryScroll = () => {
       const el = scrollEl?.querySelector(`[data-id="${id}"]`);
@@ -724,18 +751,15 @@ export function VirtualMessageList(props) {
       if (!el) {
         if (attempts < maxAttempts) {
           attempts++;
-          requestAnimationFrame(tryScroll);
+          setTimeout(tryScroll, 16);
         }
         return;
       }
-
-      requestAnimationFrame(() => {
-        scrollToMessage(id, "auto");
-        setPendingJumpId(null);
-      });
+      scrollToMessage(id, "auto");
+      setPendingJumpId(null);
     };
 
-    requestAnimationFrame(tryScroll);
+    queueMicrotask(tryScroll);
   });
 
   createEffect(
@@ -766,12 +790,9 @@ export function VirtualMessageList(props) {
             scrollToBottom(false);
             stickToBottomThroughMediaLoad();
 
-            // If all messages fit on screen (we're at window end), load more
             if (windowAtEnd() && hasNewerMessages()) {
               loadNewer();
             } else if (windowAtEnd()) {
-              // hasNewerMessages is false initially, but we might have more messages
-              // Try loading newer to discover if there are more
               loadNewer();
             }
           });

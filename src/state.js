@@ -93,6 +93,35 @@ export function getServerPingTotal(src) {
     .reduce((sum, [, entry]) => sum + (entry?.ping_count ?? 0), 0);
 }
 
+export function getTotalUnreadCount() {
+  let total = 0;
+  for (const src of Object.keys(unreads.servers ?? {})) {
+    total += getServerUnreadTotal(src);
+  }
+  return total;
+}
+
+export function getTotalPingCount() {
+  let total = 0;
+  for (const src of Object.keys(unreads.servers ?? {})) {
+    total += getServerPingTotal(src);
+  }
+  return total;
+}
+
+export function updateAppBadge() {
+  if (typeof navigator !== "undefined" && "setAppBadge" in navigator) {
+    const totalUnread = getTotalUnreadCount();
+    const totalPings = getTotalPingCount();
+    const badge = totalPings > 0 ? totalPings : totalUnread;
+    if (badge > 0) {
+      navigator.setAppBadge(badge).catch(() => {});
+    } else {
+      navigator.clearAppBadge().catch(() => {});
+    }
+  }
+}
+
 export function setChannelDraft(serverSrc, channelName, draft) {
   if (!serverSrc || !channelName) return;
   if (!unreads.servers[serverSrc]) {
@@ -146,8 +175,21 @@ export async function previewServer(serverSrc) {
     },
   };
 }
+let savedState;
 
-const savedState = JSON.parse(localStorage.getItem("state") || "{}");
+try {
+    savedState = JSON.parse(localStorage.getItem("state") || "{}");
+} catch {
+    const shouldReset = confirm(
+        "Your state has been corrupted. Do you want to reset it? (Deletes all data)"
+    );
+
+    if (shouldReset) {
+        localStorage.removeItem("state");
+        savedState = {};
+    } else {
+    }
+}
 const activeToken = getActiveAccountToken();
 const savedUserState = activeToken
   ? JSON.parse(localStorage.getItem(`indigo_user_state:${activeToken}`) || "{}")
@@ -371,6 +413,10 @@ export async function switchToChannel(server, channel, threadId, messageId) {
 export const [thirdBarCollapsed, setThirdBarCollapsed] = createSignal(false);
 export const [urlDeepLinkActive, setUrlDeepLinkActive] = createSignal(false);
 export const [pendingServerJoin, setPendingServerJoin] = createSignal(null);
+
+// Mobile UX state
+export const [isMobile, setIsMobile] = createSignal(false);
+export const [mobileView, setMobileView] = createSignal("channels"); // "channels" | "chat" | "thirdbar"
 
 export async function logout() {
   tempState.conn?.close?.();

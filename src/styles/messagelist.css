@@ -17,10 +17,12 @@
         border-radius: var(--br-mid);
         width: 250px;
         height: 200px;
+        background-color: var(--bg-three);
+        display: flex;
     }
 
     & > :only-child {
-        max-width: 450px;
+        max-width: min(450px, 100%);
         max-height: 450px;
         width: auto;
         height: auto;
@@ -88,6 +90,29 @@
             display: inline;
             width: fit-content;
             max-width: 100%;
+        }
+
+        &.collapsed .text {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 40;
+            line-clamp: 40;
+            overflow: hidden;
+        }
+
+        & .expand-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25em;
+
+            & .toggle-icon {
+                width: 1em;
+                height: 1em;
+            }
+
+            &:hover {
+                text-decoration: underline;
+            }
         }
     }
 

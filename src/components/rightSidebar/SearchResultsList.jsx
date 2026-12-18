@@ -67,7 +67,10 @@ export default function SearchResultsList(props) {
           {(msg, i) => (
             <Message
               onClick={() => {
-                tempState.virtMsgList.jumpToMessage(msg.id);
+                const vml = tempState.virtMsgList;
+                if (vml?.jumpToMessage) {
+                  vml.jumpToMessage(msg.id);
+                }
               }}
               username={msg.user}
               avatar={`https://avatars.rotur.dev/${msg.user}`}

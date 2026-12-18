@@ -7,6 +7,7 @@ import SearchResultsList from "./SearchResultsList.jsx";
 import MemberProfile from "./memberList/MemberPopoutContent.jsx";
 import Inbox from "./Inbox.jsx";
 import { thirdBarWidth, thirdBarCollapsed } from "../../App.jsx"
+import { isMobile, mobileView } from "../../state.js"
 
 const thirdBarViews = {
   members: MemberList,
@@ -42,20 +43,37 @@ export default function RightSidebar(props) {
     return thirdBarViews[currentContext()] || MemberList
   };
 
+  const isMobileView = isMobile();
+  const currentMobileView = mobileView();
+  const showThirdBar = !isMobileView || !thirdBarCollapsed() || currentMobileView === "thirdbar";
+
   return (
     <>
-      <div
-        class="third_bar bar"
-        id="third_bar"
-        style={{
-          width: thirdBarCollapsed() ? "0px" : `${thirdBarWidth()}px`,
-          "min-width": thirdBarCollapsed() ? "0px" : `${thirdBarWidth()}px`,
-          "max-width": thirdBarCollapsed() ? "0px" : `${thirdBarWidth()}px`,
-          "overflow-x": "hidden",
-          "border-left": thirdBarCollapsed() ? "none" : undefined,
-        }}
-      >
-        <Show when={!thirdBarCollapsed()}>
+      <Show when={showThirdBar}>
+        <div
+          class="third_bar bar"
+          id="third_bar"
+          style={{
+            width: isMobileView && currentMobileView === "thirdbar"
+              ? "100vw"
+              : thirdBarCollapsed()
+              ? "0px"
+              : `${thirdBarWidth()}px`,
+            "min-width": isMobileView && currentMobileView === "thirdbar"
+              ? "100vw"
+              : thirdBarCollapsed()
+              ? "0px"
+              : `${thirdBarWidth()}px`,
+            "max-width": isMobileView && currentMobileView === "thirdbar"
+              ? "100vw"
+              : thirdBarCollapsed()
+              ? "0px"
+              : `${thirdBarWidth()}px`,
+            "overflow-x": "hidden",
+            "border-left": thirdBarCollapsed() ? "none" : undefined,
+          }}
+        >
+          <Show when={!thirdBarCollapsed() || (isMobileView && currentMobileView === "thirdbar")}>
           <div style={{ position: "relative", height: "100%" }}>
             <Show when={isLoading()}>
               <div class="loader_overlay">
@@ -77,6 +95,7 @@ export default function RightSidebar(props) {
           </div>
         </Show>
       </div>
+      </Show>
     </>
   );
 }

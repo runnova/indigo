@@ -5,6 +5,7 @@ import {
   createMemo,
   createSignal,
   on,
+  onCleanup,
   batch,
 } from "solid-js";
 
@@ -69,6 +70,7 @@ import { VoiceChannelView } from "./components/voiceChannel/VoiceChannelView.jsx
 import { bindVoiceEvents } from "./core/voiceClient.js";
 
 import ContextMenu from "./components/Contextmenu.jsx";
+import SystemContextMenu from "./components/Systemcontextmenu.js";
 
 import "./core/ContextMenuDefs.jsx";
 import "./core/Hotkeys.jsx";
@@ -89,6 +91,7 @@ import {
   setLoaded,
   getServerUnreadTotal,
   getServerPingTotal,
+  updateAppBadge,
   previewServer,
   serverBarWidth,
   setServerBarWidth,
@@ -116,6 +119,10 @@ import {
   logout,
   emojiPicker,
   setEmojiPicker,
+  isMobile,
+  setIsMobile,
+  mobileView,
+  setMobileView,
 } from "./state.js";
 import {
   notify,
@@ -176,6 +183,24 @@ function App() {
   tempState.conn = activeConn;
   tempState.notify = notify;
   bindVoiceEvents(activeConn);
+
+  // Mobile detection
+  createEffect(() => {
+    const checkMobile = () => {
+      const mobile = window.matchMedia("(max-width: 1000px)").matches;
+      setIsMobile(mobile);
+      if (!mobile) {
+        setMobileView("channels");
+        setThirdBarCollapsed(false);
+      } else {
+        setThirdBarCollapsed(true);
+      }
+    };
+    checkMobile();
+    const mql = window.matchMedia("(max-width: 1000px)");
+    mql.addEventListener("change", checkMobile);
+    onCleanup(() => mql.removeEventListener("change", checkMobile));
+  });
 
   const [showLoader, setShowLoader] = createSignal(true);
 
@@ -416,6 +441,12 @@ function App() {
     conn.send({ cmd: "unreads_ack", channel });
     setUnreads("servers", serverSrc, (s) => ({ ...s, [channel]: { count: 0, ping_count: 0 } }));
   });
+
+  // Update app badge when unreads change
+  createEffect(() => {
+    unreads.servers;
+    updateAppBadge();
+  });
   createEffect(() => {
     console.log(
       "Opening",
@@ -533,6 +564,12 @@ function App() {
 
       const serverSrc = state.current.server?.src;
       if (serverSrc) setState("serverChannels", serverSrc, channelName);
+
+      // On mobile, switch to chat view when selecting a channel
+      if (isMobile()) {
+        setMobileView("chat");
+        setThirdBarCollapsed(true);
+      }
     });
   }
   const currentServerName = () =>
@@ -551,48 +588,50 @@ function App() {
 
   return (
     <div class="main x">
-      <div
-        class="server_bar_wrapper"
-        style={{
-          width: `${serverBarWidth()}px`,
-          "min-width": `${serverBarWidth()}px`,
-          "max-width": `${serverBarWidth()}px`,
-        }}
-      >
-        <ServerBar
-          servers={state.servers}
-          groups={state.serverGroups}
-          currentServer={state.current.server}
-          unreadTotal={getServerUnreadTotal}
-          pingTotal={getServerPingTotal}
-          unreads={unreads}
-          onSelect={selectServer}
-          onReorder={(servers) => setState("servers", servers)}
-          onGroupsChange={(groups) => setState("serverGroups", groups)}
+      <Show when={!isMobile() || mobileView() === "channels"}>
+        <div class="first_bar_container">
+        <div
+          class="server_bar_wrapper"
+          style={{
+            width: `${serverBarWidth()}px`,
+            "min-width": `${serverBarWidth()}px`,
+            "max-width": `${serverBarWidth()}px`,
+          }}
+        >
+          <ServerBar
+            servers={state.servers}
+            groups={state.serverGroups}
+            currentServer={state.current.server}
+            unreadTotal={getServerUnreadTotal}
+            pingTotal={getServerPingTotal}
+            unreads={unreads}
+            onSelect={selectServer}
+            onReorder={(servers) => setState("servers", servers)}
+            onGroupsChange={(groups) => setState("serverGroups", groups)}
+            expanded={serverBarWidth() > 150}
+          />
+        </div>
+        <div
+          class="resize_handle server_bar_resize"
+          onMouseDown={(e) => {
+            const start = e.clientX;
+            const startWidth = serverBarWidth();
+
+            const move = (ev) => {
+              setServerBarWidth(
+                Math.max(56, startWidth + ev.clientX - start),
+              );
+            };
+
+            const up = () => {
+              window.removeEventListener("mousemove", move);
+              window.removeEventListener("mouseup", up);
+            };
+
+            window.addEventListener("mousemove", move);
+            window.addEventListener("mouseup", up);
+          }}
         />
-      </div>
-      <div
-        class="resize_handle server_bar_resize"
-        onMouseDown={(e) => {
-          const start = e.clientX;
-          const startWidth = serverBarWidth();
-
-          const move = (ev) => {
-            setServerBarWidth(
-              Math.max(56, Math.min(180, startWidth + ev.clientX - start)),
-            );
-          };
-
-          const up = () => {
-            window.removeEventListener("mousemove", move);
-            window.removeEventListener("mouseup", up);
-          };
-
-          window.addEventListener("mousemove", move);
-          window.addEventListener("mouseup", up);
-        }}
-      />
-      <div class="server_content x fill">
         <div
           class="first_bar bar y"
           style={{
@@ -643,6 +682,10 @@ function App() {
             window.addEventListener("mouseup", up);
           }}
         />
+      </div>
+      </Show>
+      <Show when={!isMobile() || mobileView() === "chat" || mobileView() === "thirdbar"}>
+        <div class="server_content x fill">
         <div class="fill y">
           <div
             className="actual_real_servercontent fill y"
@@ -670,17 +713,103 @@ function App() {
                     fallback={currentServerName()}
                   >
                     <div className="channel_data fill x">
+                      <Show when={isMobile() && (mobileView() === "chat" || mobileView() === "thirdbar")}>
+                        <button
+                          class="icon_button mobile_only"
+                          onClick={() => setMobileView("channels")}
+                          title="Back to channels"
+                        >
+                          <HiOutlineArrowLeft />
+                        </button>
+                      </Show>
                       <div className="mobile_only">
-                        <HiOutlineArrowLeft
-                          onclick={() => {
-                            document
-                              .querySelector(".server_bar_wrapper")
-                              ?.scrollIntoView({
-                                behavior: "smooth",
-                                block: "start",
-                              });
+                        <button
+                          class="icon_button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            SystemContextMenu.instance.openAt(
+                              [
+                                {
+                                  label: "Channels",
+                                  icon: HiOutlineHashtag,
+                                  fn: () => {
+                                    setMobileView("channels");
+                                  },
+                                },
+                                { special: "hr" },
+                                {
+                                  label: "Self Roles",
+                                  icon: HiOutlineUserCircle,
+                                  fn: () => {
+                                    setState("thirdBarContext", "selfroles");
+                                    setThirdBarCollapsed(false);
+                                    setMobileView("thirdbar");
+                                  },
+                                },
+                                {
+                                  label: "Inbox",
+                                  icon: HiOutlineInbox,
+                                  fn: () => {
+                                    setState("thirdBarContext", "inbox");
+                                    setThirdBarCollapsed(false);
+                                    setMobileView("thirdbar");
+                                  },
+                                },
+                                {
+                                  label: "Pinned Messages",
+                                  icon: HiOutlineMapPin,
+                                  fn: () => {
+                                    setState("thirdBarContext", "pinned");
+                                    setThirdBarCollapsed(false);
+                                    setMobileView("thirdbar");
+                                  },
+                                },
+                                {
+                                  label: "Members",
+                                  icon: HiOutlineUsers,
+                                  fn: () => {
+                                    setState("thirdBarContext", "members");
+                                    setThirdBarCollapsed(false);
+                                    setMobileView("thirdbar");
+                                  },
+                                },
+                                { special: "hr" },
+                                {
+                                  label: "Toggle Favorite",
+                                  icon: HiOutlineStar,
+                                  fn: () =>
+                                    toggleFavorite(
+                                      {
+                                        src: state.current.server?.src,
+                                        name:
+                                          conn.serverInfo()?.name ??
+                                          state.current.server?.name,
+                                        icon:
+                                          conn.serverInfo()?.icon ??
+                                          state.current.server?.icon,
+                                      },
+                                      currentChannel(),
+                                    ),
+                                },
+                                {
+                                  label: "Search",
+                                  icon: HiOutlineMagnifyingGlass,
+                                  fn: () => {
+                                    setState("thirdBarContext", "search");
+                                    setThirdBarCollapsed(false);
+                                    setMobileView("thirdbar");
+                                  },
+                                },
+                              ],
+                              e.clientX,
+                              e.clientY,
+                              e.currentTarget,
+                            );
                           }}
-                        ></HiOutlineArrowLeft>
+                        >
+                          <HiOutlineBars3 />
+                        </button>
                       </div>
                       <Show
                         when={state.current.thread && currentChannel()?.type === "forum"}
@@ -763,21 +892,10 @@ function App() {
                           state.current?.thread?.name ||
                           ""}
                       </div>
-                      <div className="mobile_only">
-                        <HiOutlineBars3
-                          onclick={() => {
-                            document
-                              .querySelector(".third_bar")
-                              ?.scrollIntoView({
-                                behavior: "smooth",
-                                block: "start",
-                              });
-                          }}
-                        ></HiOutlineBars3>
-                      </div>
                     </div>
-                    <div class="inpgrp x">
-                      <TabBarToggle />
+                    <Show when={!isMobile()}>
+                      <div class="inpgrp x">
+                        <TabBarToggle />
                       <button
                         class={
                           isFavorite(
@@ -901,46 +1019,50 @@ function App() {
                       </button>
                     </div>
                   </Show>
+                  </Show>
                 </div>
               </div>
               <div class="x fill server_content_box">
                 <Workspace />
 
-                <div
-                  class="resize_handle left"
-                  onMouseDown={(e) => {
-                    const start = e.clientX;
-                    const startWidth = thirdBarWidth();
+                <Show when={!isMobile() || mobileView() === "thirdbar"}>
+                  <div
+                    class="resize_handle left"
+                    onMouseDown={(e) => {
+                      const start = e.clientX;
+                      const startWidth = thirdBarWidth();
 
-                    const move = (ev) => {
-                      setThirdBarWidth(
-                        Math.max(
-                          220,
-                          Math.min(500, startWidth - (ev.clientX - start)),
-                        ),
-                      );
-                    };
+                      const move = (ev) => {
+                        setThirdBarWidth(
+                          Math.max(
+                            220,
+                            Math.min(500, startWidth - (ev.clientX - start)),
+                          ),
+                        );
+                      };
 
-                    const up = () => {
-                      window.removeEventListener("mousemove", move);
-                      window.removeEventListener("mouseup", up);
-                    };
+                      const up = () => {
+                        window.removeEventListener("mousemove", move);
+                        window.removeEventListener("mouseup", up);
+                      };
 
-                    window.addEventListener("mousemove", move);
-                    window.addEventListener("mouseup", up);
-                  }}
-                />
-                <RightSidebar
-                  state={state}
-                  conn={conn}
-                  type={currentChannel()?.type === "chat" ? "chat" : undefined}
-                  username={currentChannel()?.display_name}
-                />
+                      window.addEventListener("mousemove", move);
+                      window.addEventListener("mouseup", up);
+                    }}
+                  />
+                  <RightSidebar
+                    state={state}
+                    conn={conn}
+                    type={currentChannel()?.type === "chat" ? "chat" : undefined}
+                    username={currentChannel()?.display_name}
+                  />
+                </Show>
               </div>
             </Show>
           </div>
         </div>
       </div>
+            </Show>
       <MemberPopout />
       <Show when={preview()}>
         <MediaPreview

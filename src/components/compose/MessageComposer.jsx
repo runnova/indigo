@@ -634,6 +634,14 @@ export default function MessageComposer(props) {
                 }
               }
 
+              if (state.replying) {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  setState("replying", null);
+                  return;
+                }
+              }
+
               if (
                 e.key === "ArrowUp" &&
                 textarea.value.trim() === "" &&
