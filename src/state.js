@@ -414,9 +414,8 @@ export const [thirdBarCollapsed, setThirdBarCollapsed] = createSignal(false);
 export const [urlDeepLinkActive, setUrlDeepLinkActive] = createSignal(false);
 export const [pendingServerJoin, setPendingServerJoin] = createSignal(null);
 
-// Mobile UX state
 export const [isMobile, setIsMobile] = createSignal(false);
-export const [mobileView, setMobileView] = createSignal("channels"); // "channels" | "chat" | "thirdbar"
+export const [mobileView, setMobileView] = createSignal("channels");
 
 export async function logout() {
   tempState.conn?.close?.();

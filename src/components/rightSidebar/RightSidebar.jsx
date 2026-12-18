@@ -6,8 +6,10 @@ import SelfRoles from "./SelfRoles.jsx";
 import SearchResultsList from "./SearchResultsList.jsx";
 import MemberProfile from "./memberList/MemberPopoutContent.jsx";
 import Inbox from "./Inbox.jsx";
-import { thirdBarWidth, thirdBarCollapsed } from "../../App.jsx"
-import { isMobile, mobileView } from "../../state.js"
+import { thirdBarWidth, thirdBarCollapsed, setThirdBarCollapsed } from "../../App.jsx"
+import { isMobile, mobileView, setMobileView } from "../../state.js"
+import { HiOutlineArrowLeft, HiOutlineUsers, HiOutlineInbox, HiOutlineMapPin, HiOutlineUserCircle, HiOutlineMagnifyingGlass } from "solid-icons/hi"
+import { state, setState } from "../../state.js"
 
 const thirdBarViews = {
   members: MemberList,
@@ -16,6 +18,14 @@ const thirdBarViews = {
   inbox: Inbox,
   selfroles: SelfRoles
 };
+
+const thirdBarSwitcherButtons = [
+  { label: "Members", icon: HiOutlineUsers, context: "members" },
+  { label: "Inbox", icon: HiOutlineInbox, context: "inbox" },
+  { label: "Pinned Messages", icon: HiOutlineMapPin, context: "pinned" },
+  { label: "Self Roles", icon: HiOutlineUserCircle, context: "selfroles" },
+  { label: "Search", icon: HiOutlineMagnifyingGlass, context: "search" },
+];
 
 export default function RightSidebar(props) {
   const [isLoading, setIsLoading] = createSignal(false);
@@ -74,7 +84,48 @@ export default function RightSidebar(props) {
           }}
         >
           <Show when={!thirdBarCollapsed() || (isMobileView && currentMobileView === "thirdbar")}>
-          <div style={{ position: "relative", height: "100%" }}>
+          <div style={{ position: "relative", height: "100%", display: "flex", "flex-direction": "column", flex: "1" }}>
+            {/* Mobile navigation header for third bar */}
+            <Show when={isMobileView && currentMobileView === "thirdbar"}>
+              <div class="mobile_thirdbar_nav" style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: "0.5em 1em",
+                borderBottom: "1px solid var(--border-color)",
+                background: "var(--bg-two)",
+                flexShrink: 0,
+                zIndex: 10,
+              }}>                <button
+                  class="icon_button"
+                  onClick={() => setMobileView("chat")}
+                  title="Back to chat"
+                  style={{ padding: "0.5em" }}
+                >
+                  <HiOutlineArrowLeft />
+                </button>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.5em" }}>                  {thirdBarSwitcherButtons.map((btn) => (
+                    <button
+                      key={btn.label}
+                      class={"icon_button " + (state.thirdBarContext === btn.context ? "active" : "")}
+                      onClick={() => {
+                        if (state.thirdBarContext === btn.context && !thirdBarCollapsed()) {
+                          setThirdBarCollapsed(true);
+                          setMobileView("chat");
+                        } else {
+                          setState("thirdBarContext", btn.context);
+                          setThirdBarCollapsed(false);
+                        }
+                      }}
+                      title={btn.label}
+                      style={{ padding: "0.5em" }}
+                    >
+                      <btn.icon />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </Show>
             <Show when={isLoading()}>
               <div class="loader_overlay">
                 <div class="loader_spinner"></div>
@@ -86,6 +137,8 @@ export default function RightSidebar(props) {
                 opacity: isLoading() ? 0.5 : 1,
                 transition: "opacity 0.2s ease-in-out",
                 "pointer-events": isLoading() ? "none" : "auto",
+                flex: 1,
+                overflow: "hidden",
               }}
             >
               <Dynamic component={View()}

@@ -11,7 +11,6 @@
         scale: 1.1;
     }
 
-    /* Hide scroll-snap paging - we use state-driven show/hide instead */
     .main {
         scroll-snap-type: none;
         scroll-behavior: auto;
@@ -22,7 +21,6 @@
         width: auto;
     }
 
-    /* First bar container (channels list) - shown when mobileView === 'channels' */
     .first_bar_container {
         width: 100vw;
         height: 100vh;
@@ -53,7 +51,6 @@
         display: none;
     }
 
-    /* Server content (chat area) - shown when mobileView === 'chat' or 'thirdbar' */
     .server_content {
         width: 100vw;
         height: 100vh;
@@ -105,7 +102,6 @@
         margin: 0;
     }
 
-    /* Third bar (right sidebar) - shown when mobileView === 'thirdbar' */
     .third_bar {
         width: 100vw !important;
         min-width: 100vw !important;
@@ -119,6 +115,7 @@
         border-left: none;
         display: flex;
         flex-direction: column;
+        padding: 0;
     }
 
     .third_bar .bar {
@@ -175,6 +172,11 @@
         height: fit-content;
         top: auto !important;
         position: relative;
+        border: none;
+        border-radius: 1em 1em 0 0;
+        background-color: var(--bg-two);
+        gap: .3em;
+        box-shadow: 0 0 1em black;
         &::before {
             background-color: var(--diff-three);
             content: "";
@@ -187,6 +189,7 @@
 
         & .scm-item {
             padding: 0.8em 1em;
+            background-color: var(--bg-three);
             & .scm-item-content {
                 gap: 1em;
             }
@@ -202,10 +205,26 @@
         border: 0 !important;
     }
 
-    /* Hide panels not in current mobile view */
     .first_bar_container.mobile-hidden,
     .server_content.mobile-hidden,
     .third_bar.mobile-hidden {
         display: none !important;
+    }
+
+    .mobile_thirdbar_nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.5em 1em;
+        border-bottom: 1px solid var(--border-color);
+        background: var(--bg-two);
+        flex-shrink: 0;
+        z-index: 10;
+        margin-bottom: .5em;
+    }
+
+    .icon_button {
+        padding: 0.5em;
+        background-color: var(--diff-two);
     }
 }

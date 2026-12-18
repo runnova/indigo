@@ -45,14 +45,13 @@ export function OriginChatsEmbed(props) {
         {(msg) => {
           const m = msg();
           console.log("[OriginChatsEmbed] Rendering message:", m);
-          
-          // Handle different possible response formats
+
           const messageId = m?.id ?? m?._id ?? m?.message_id;
           const username = m?.user ?? m?.author?.username ?? m?.author?.user ?? "Unknown";
           const content = m?.content ?? m?.text ?? "";
           const timestamp = m?.timestamp ?? m?.created_at ?? m?.date ?? Date.now() / 1000;
           const avatar = m?.avatar ?? `https://avatars.rotur.dev/${username}`;
-          
+
           return (
             <div class="originchats_embed_message">
               <Message

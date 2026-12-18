@@ -29,7 +29,7 @@ export function sortMessages(msgs) {
 export function getCached(key) {
   const entry = key && cache.get(key);
   if (!entry) return null;
-  cache.delete(key); // LRU touch
+  cache.delete(key);
   cache.set(key, entry);
   return entry;
 }

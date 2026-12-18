@@ -658,7 +658,7 @@
   opacity: 1;
   pointer-events: auto;
 }
-.vml-pending.is-failed .message_single { /* whatever your message root class is */
+.vml-pending.is-failed .message_single {
   opacity: 0.6;
 }
 
