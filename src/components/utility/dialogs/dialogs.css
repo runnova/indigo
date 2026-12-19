@@ -1,0 +1,80 @@
+.dlg {
+    border: 0;
+    padding: 0;
+    border-radius: var(--br-big);
+    background: var(--bg-two);
+    color: var(--fg-one);
+    outline: 0;
+    box-shadow:
+        var(--border),
+        0 2em 4em #000a;
+    width: min(26em, calc(100vw - 2em));
+    font: inherit;
+}
+.dlg::backdrop {
+    background: #000a;
+    backdrop-filter: contrast(.7) brightness();
+}
+.dlg form {
+    padding: 1.25em;
+    display: grid;
+    gap: 1em;
+}
+.dlg h3,
+.dlg p {
+    margin: 0 1.5em 0 0;
+}
+.dlg h3 {
+    font-size: 1.1em;
+}
+.dlg p {
+    color: var(--fg-dim);
+    white-space: pre-wrap;
+}
+.dlg input,
+.dlg select,
+.dlg button {
+    font: inherit;
+    color: inherit;
+    background: var(--bg-three);
+    border: 0;
+    border-radius: var(--br-mid);
+    padding: 0.6em 0.9em;
+}
+.dlg footer {
+    display: flex;
+    gap: 0.5em;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+}
+.dlg button {
+    cursor: pointer;
+}
+.dlg button:hover {
+    background: var(--bg-four);
+}
+.dlg .pos {
+    background: var(--hl-one);
+    box-shadow: none;
+}
+.dlg .pos:hover {
+    background: var(--hl-three);
+}
+.dlg .x {
+    position: absolute;
+    top: 1em;
+    right: 1em;
+    background: none;
+    box-shadow: none;
+    color: var(--fg-two);
+    aspect-ratio: 1/1;
+    justify-content: center;
+    align-items: center;
+    border-radius: var(--br-mid);
+    padding: .3em .5em;
+}
+.dlg :focus-visible {
+    border-radius: var(--br-mid);
+    background-color: var(--bg-one);
+    outline-offset: 2px;
+}

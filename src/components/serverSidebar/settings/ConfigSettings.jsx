@@ -87,14 +87,6 @@ export function ConfigSettings() {
 
             <h2 class="settings_title">Client UI</h2>
             <div class="settings_item x">
-              <div class="settings_section_label y">
-                <span>
-                  Window manager</span>
-                <small>Display pages like settings and explore as draggable windows</small>
-              </div>
-              <SettingCheckbox setting="windowManager" />
-            </div>
-            <div class="settings_item x">
                 <div class="settings_section_label y">
                   <span>Quick reactions</span>
                   <small>Emojis to show as quick reactions (comma-separated)</small>

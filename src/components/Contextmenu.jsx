@@ -1,6 +1,7 @@
 import { Show, For, createSignal, onCleanup } from "solid-js";
 import { HiSolidChevronRight } from "solid-icons/hi";
 import SystemContextMenu, { menuState } from "./Systemcontextmenu";
+import { isMobile } from "../state.js";
 
 function MenuList(props) {
   return (
@@ -131,12 +132,31 @@ function SubmenuItem(props) {
 
   const closeSubmenu = () => setOpen(false);
 
+  const toggleSubmenu = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (open()) {
+      closeSubmenu();
+    } else {
+      openSubmenu();
+    }
+  };
+
+  const handleTouchStart = (e) => {
+    if (isMobile()) {
+      e.preventDefault();
+      toggleSubmenu(e);
+    }
+  };
+
   return (
     <div
       class="scm-submenu-wrapper"
       ref={(el) => (wrapperEl = el)}
       onMouseEnter={openSubmenu}
       onMouseLeave={closeSubmenu}
+      onClick={toggleSubmenu}
+      onTouchStart={handleTouchStart}
     >
       <button
         class="scm-item scm-submenu-button"

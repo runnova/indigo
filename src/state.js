@@ -1,6 +1,6 @@
 import { createSignal, createEffect, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
-import { getActiveAccountToken } from "./core/accounts.js";
+import { getActiveAccountToken, cleanupOrphanedUserStates } from "./core/accounts.js";
 import {
   serverEmojis,
 } from "./core/server_connection.jsx";
@@ -53,7 +53,6 @@ export const defaultState = {
     customProfileThemes: true,
     clientName: "Indigo",
     showSendButton: true,
-    windowManager: true,
     pingSound: "triangle",
     quickReactions: "👍, ❤️, 😂, 🎉, 👎",
     autoReplyOnPing: false,
@@ -180,7 +179,7 @@ let savedState;
 try {
     savedState = JSON.parse(localStorage.getItem("state") || "{}");
 } catch {
-    const shouldReset = confirm(
+    const shouldReset = await confirm(
         "Your state has been corrupted. Do you want to reset it? (Deletes all data)"
     );
 
@@ -190,6 +189,7 @@ try {
     } else {
     }
 }
+cleanupOrphanedUserStates();
 const activeToken = getActiveAccountToken();
 const savedUserState = activeToken
   ? JSON.parse(localStorage.getItem(`indigo_user_state:${activeToken}`) || "{}")
@@ -416,6 +416,18 @@ export const [pendingServerJoin, setPendingServerJoin] = createSignal(null);
 
 export const [isMobile, setIsMobile] = createSignal(false);
 export const [mobileView, setMobileView] = createSignal("channels");
+
+if (typeof window !== "undefined") {
+  const mediaQuery = window.matchMedia("(max-width: 1000px)");
+  setIsMobile(mediaQuery.matches);
+  mediaQuery.addEventListener?.("change", (e) => {
+    const matches = e.matches;
+    setIsMobile(matches);
+    if (!matches) {
+      setMobileView("channels");
+    }
+  });
+}
 
 export async function logout() {
   tempState.conn?.close?.();

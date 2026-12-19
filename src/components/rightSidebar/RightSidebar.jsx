@@ -10,6 +10,7 @@ import { thirdBarWidth, thirdBarCollapsed, setThirdBarCollapsed } from "../../Ap
 import { isMobile, mobileView, setMobileView } from "../../state.js"
 import { HiOutlineArrowLeft, HiOutlineUsers, HiOutlineInbox, HiOutlineMapPin, HiOutlineUserCircle, HiOutlineMagnifyingGlass } from "solid-icons/hi"
 import { state, setState } from "../../state.js"
+import { AnimatedPanel } from "../../components/AnimatedPanel.jsx"
 
 const thirdBarViews = {
   members: MemberList,
@@ -53,28 +54,26 @@ export default function RightSidebar(props) {
     return thirdBarViews[currentContext()] || MemberList
   };
 
-  const isMobileView = isMobile();
-  const currentMobileView = mobileView();
-  const showThirdBar = !isMobileView || !thirdBarCollapsed() || currentMobileView === "thirdbar";
+  const showThirdBar = () => !isMobile() ? !thirdBarCollapsed() : mobileView() === "thirdbar";
 
   return (
     <>
-      <Show when={showThirdBar}>
+      <Show when={!isMobile() && showThirdBar() }>
         <div
           class="third_bar bar"
           id="third_bar"
           style={{
-            width: isMobileView && currentMobileView === "thirdbar"
+            width: isMobile() && mobileView() === "thirdbar"
               ? "100vw"
               : thirdBarCollapsed()
               ? "0px"
               : `${thirdBarWidth()}px`,
-            "min-width": isMobileView && currentMobileView === "thirdbar"
+            "min-width": isMobile() && mobileView() === "thirdbar"
               ? "100vw"
               : thirdBarCollapsed()
               ? "0px"
               : `${thirdBarWidth()}px`,
-            "max-width": isMobileView && currentMobileView === "thirdbar"
+            "max-width": isMobile() && mobileView() === "thirdbar"
               ? "100vw"
               : thirdBarCollapsed()
               ? "0px"
@@ -83,15 +82,14 @@ export default function RightSidebar(props) {
             "border-left": thirdBarCollapsed() ? "none" : undefined,
           }}
         >
-          <Show when={!thirdBarCollapsed() || (isMobileView && currentMobileView === "thirdbar")}>
+          <Show when={!thirdBarCollapsed() || (isMobile() && mobileView() === "thirdbar")}>
           <div style={{ position: "relative", height: "100%", display: "flex", "flex-direction": "column", flex: "1" }}>
-            {/* Mobile navigation header for third bar */}
-            <Show when={isMobileView && currentMobileView === "thirdbar"}>
+            <Show when={isMobile() && mobileView() === "thirdbar"}>
               <div class="mobile_thirdbar_nav" style={{
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                padding: "0.5em 1em",
+                padding: ".5em",
                 borderBottom: "1px solid var(--border-color)",
                 background: "var(--bg-two)",
                 flexShrink: 0,
@@ -149,6 +147,81 @@ export default function RightSidebar(props) {
         </Show>
       </div>
       </Show>
-    </>
+      <AnimatedPanel when={() => isMobile() && mobileView() === "thirdbar"} animation="right">
+        <div
+          class="third_bar bar"
+          id="third_bar"
+          style={{
+            width: "100vw",
+            "min-width": "100vw",
+            "max-width": "100vw",
+            "overflow-x": "hidden",
+            "border-left": "none",
+          }}
+        >
+          <div style={{ position: "relative", height: "100%", display: "flex", "flex-direction": "column", flex: "1" }}>
+            <div class="mobile_thirdbar_nav" style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              padding: ".5em",
+              borderBottom: "1px solid var(--border-color)",
+              background: "var(--bg-two)",
+              flexShrink: 0,
+              zIndex: 10,
+            }}>
+              <button
+                class="icon_button"
+                onClick={() => setMobileView("chat")}
+                title="Back to chat"
+                style={{ padding: "0.5em" }}
+              >
+                <HiOutlineArrowLeft />
+              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5em" }}>
+                {thirdBarSwitcherButtons.map((btn) => (
+                  <button
+                    key={btn.label}
+                    class={"icon_button " + (state.thirdBarContext === btn.context ? "active" : "")}
+                    onClick={() => {
+                      if (state.thirdBarContext === btn.context && !thirdBarCollapsed()) {
+                        setThirdBarCollapsed(true);
+                        setMobileView("chat");
+                      } else {
+                        setState("thirdBarContext", btn.context);
+                        setThirdBarCollapsed(false);
+                      }
+                    }}
+                    title={btn.label}
+                    style={{ padding: "0.5em" }}
+                  >
+                    <btn.icon />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Show when={isLoading()}>
+              <div class="loader_overlay">
+                <div class="loader_spinner"></div>
+              </div>
+            </Show>
+
+            <div
+              style={{
+                opacity: isLoading() ? 0.5 : 1,
+                transition: "opacity 0.2s ease-in-out",
+                "pointer-events": isLoading() ? "none" : "auto",
+                flex: 1,
+                overflow: "hidden",
+              }}
+            >
+              <Dynamic component={View()}
+                conn={props.conn}
+                getHoistedRole={props.getHoistedRole} {...props} />
+            </div>
+          </div>
+        </div>
+      </AnimatedPanel>
+    </> 
   );
 }

@@ -118,7 +118,7 @@ async function protect(payload, { thread, replyTo }) {
       window.alert(`This message couldn't be encrypted: ${error.message}`);
       return null;
     }
-    const proceed = window.confirm(
+    const proceed = await window.confirm(
       `This message couldn't be encrypted: ${error.message}\n\nSend it unencrypted?`,
     );
     return proceed ? payload : null;
@@ -304,7 +304,7 @@ async function verifyMessageUncached(message, serverSrc) {
   }
 
   try {
-    const valid = await tempState.rotur.signing.verify(
+    const valid = await tempState.rotur.signing?.verify(
       {
         author_id: message.author_id,
         key_id: message.key_id,

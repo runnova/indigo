@@ -2,6 +2,7 @@
 import { For, createMemo, createSignal, createEffect } from "solid-js";
 import MemberItem from "./memberItem/MemberItem";
 import { HiOutlineArrowDown, HiOutlineArrowUp, HiOutlineMagnifyingGlass, HiOutlineXMark } from "solid-icons/hi";
+import { state } from "../../../state.js";
 
 const MEMBER_EVENT_TYPES = new Set([
   "user_join",
@@ -62,6 +63,33 @@ export default function MemberList(props) {
     return total ? Math.round((onlineCount() / total) * 100) : 0;
   });
 
+  const currentChannel = createMemo(() => {
+    const channelName = props.state?.current?.channel;
+    if (!channelName) return null;
+    return props.conn.channels?.()?.find(ch => ch.name === channelName) ?? null;
+  });
+
+  const allowedViewRoles = createMemo(() => {
+    const channel = currentChannel();
+    if (!channel?.permissions?.view) return null;
+
+    const view = channel.permissions.view;
+    if (Array.isArray(view)) return new Set(view);
+    if (view?.user && Array.isArray(view.user)) return new Set(view.user);
+    return null;
+  });
+
+  const filteredMembers = createMemo(() => {
+    const allowedRoles = allowedViewRoles();
+    if (!allowedRoles) return members();
+
+    const currentRoles = roles();
+    return members().filter(user => {
+      if (!user.roles || !user.roles.length) return false;
+      return user.roles.some(roleId => allowedRoles.has(roleId));
+    });
+  });
+
   let previousOnlineUsers = null;
 
   createEffect(() => {
@@ -118,7 +146,7 @@ export default function MemberList(props) {
 
   const memberSections = createMemo((previousSections = []) => {
     const online = onlineUsers();
-    const currentMembers = members();
+    const currentMembers = filteredMembers();
     const currentRoles = roles();
 
     const previousByLabel = new Map(
@@ -225,7 +253,7 @@ export default function MemberList(props) {
 
     if (!query) return sections;
 
-    const currentMembers = members();
+    const currentMembers = filteredMembers();
 
     const matches = new Set();
 

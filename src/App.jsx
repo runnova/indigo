@@ -69,13 +69,17 @@ import { VoiceChannelView } from "./components/voiceChannel/VoiceChannelView.jsx
 import { bindVoiceEvents } from "./core/voiceClient.js";
 
 import ContextMenu from "./components/Contextmenu.jsx";
+import { AnimatedPanel } from "./components/AnimatedPanel.jsx";
 
 import "./core/ContextMenuDefs.jsx";
 import "./core/Hotkeys.jsx";
+import "./components/utility/dialogs/dialogs.jsx"
 
 import Spotlight from "./components/spotlight/Spotlight.jsx";
 import { updateClockOffset } from "./core/useMessageSigning.js";
 import ServerJoinDialog from "./components/dialogs/ServerJoinDialog.jsx";
+import ServerBrowser from "./components/serverSidebar/discovery/ServerBrowser.jsx";
+import Settings, { openSettings } from "./components/serverSidebar/settings/Settings.jsx";
 
 import {
   state,
@@ -539,6 +543,10 @@ function App() {
 
       const serverSrc = state.current.server?.src;
       if (serverSrc) setState("serverChannels", serverSrc, channelName);
+
+      if (isMobile()) {
+        setMobileView("chat");
+      }
     });
   }
   const currentServerName = () =>
@@ -557,9 +565,11 @@ function App() {
 
   const serverReady = () => conn.status() === "ready" && !!state.current.server;
 
+  const [activePage, setActivePage] = createSignal(null);
+
   return (
     <div class="main x">
-      <Show when={!isMobile() || mobileView() === "channels"}>
+      <AnimatedPanel when={() => !isMobile() || mobileView() === "channels"} animation="left">
         <div class="first_bar_container">
           <div
             class="server_bar_wrapper"
@@ -576,10 +586,21 @@ function App() {
               unreadTotal={getServerUnreadTotal}
               pingTotal={getServerPingTotal}
               unreads={unreads}
-              onSelect={selectServer}
+              onSelect={(server) => {
+                setActivePage(null);
+                selectServer(server);
+              }}
               onReorder={(servers) => setState("servers", servers)}
               onGroupsChange={(groups) => setState("serverGroups", groups)}
               expanded={serverBarWidth() > 150}
+              onOpenDiscovery={() =>
+                setActivePage((p) => (p === "discovery" ? null : "discovery"))
+              }
+              onOpenSettings={(id = "general") => {
+                if (openSettings(id)) {
+                  setActivePage("settings");
+                }
+              }}
             />
           </div>
           <div
@@ -603,14 +624,15 @@ function App() {
               window.addEventListener("mouseup", up);
             }}
           />
-          <div
-            class="first_bar bar y"
-            style={{
-              width: `${firstBarWidth()}px`,
-              "min-width": `${firstBarWidth()}px`,
-              "max-width": `${firstBarWidth()}px`,
-            }}
-          >
+          <Show when={!activePage()}>
+            <div
+              class="first_bar bar y"
+              style={{
+                width: `${firstBarWidth()}px`,
+                "min-width": `${firstBarWidth()}px`,
+                "max-width": `${firstBarWidth()}px`,
+              }}
+            >
             <Show
               when={state.current.inFavorites}
               fallback={
@@ -653,9 +675,13 @@ function App() {
               window.addEventListener("mouseup", up);
             }}
           />
+          </Show>
         </div>
-      </Show>
-      <Show when={!isMobile() || mobileView() === "chat" || mobileView() === "thirdbar"}>
+      </AnimatedPanel>
+      <Show
+        when={activePage()}
+        fallback={
+          <AnimatedPanel when={() => !isMobile() || mobileView() === "chat" || mobileView() === "thirdbar"} animation="right">
         <div class="server_content x fill">
           <div class="fill y">
             <div
@@ -682,7 +708,7 @@ function App() {
                     <span class="loader_spinner"></span>
                     <span class="loaderText">
                       {currentServerName() || state.current.server?.src}
-                      {statusLabel() ? ` — ${statusLabel()}` : ""}
+                      {statusLabel() ? `: ${statusLabel()}` : ""}
                     </span>
                   </div>
                 }>
@@ -784,18 +810,27 @@ function App() {
                           ""}
                       </div>
                       <div className="mobile_only">
-                        <HiOutlineBars3
-                          onclick={() => {
-                            document
-                              .querySelector(".third_bar")
-                              ?.scrollIntoView({
-                                behavior: "smooth",
-                                block: "start",
-                              });
+                        <button
+                          class="icon_button"
+                          onClick={() => {
+                            if (isMobile()) {
+                              setMobileView("thirdbar");
+                            } else {
+                              document
+                                .querySelector(".third_bar")
+                                ?.scrollIntoView({
+                                  behavior: "smooth",
+                                  block: "start",
+                                });
+                            }
                           }}
-                        ></HiOutlineBars3>
+                          title="Open sidebar"
+                        >
+                          <HiOutlineBars3 />
+                        </button>
                       </div>
                     </div>
+                    <Show when={!isMobile()}>
                     <div class="inpgrp x">
                       <TabBarToggle />
                       <button
@@ -830,6 +865,9 @@ function App() {
                           state.thirdBarContext === "selfroles" ? "active" : ""
                         }
                         onClick={() => {
+                          if (isMobile()) {
+                            setMobileView("thirdbar");
+                          }
                           if (
                             state.thirdBarContext === "selfroles" &&
                             !thirdBarCollapsed()
@@ -849,6 +887,9 @@ function App() {
                           state.thirdBarContext === "inbox" ? "active" : ""
                         }
                         onClick={() => {
+                          if (isMobile()) {
+                            setMobileView("thirdbar");
+                          }
                           if (
                             state.thirdBarContext === "inbox" &&
                             !thirdBarCollapsed()
@@ -868,6 +909,9 @@ function App() {
                           state.thirdBarContext === "pinned" ? "active" : ""
                         }
                         onClick={() => {
+                          if (isMobile()) {
+                            setMobileView("thirdbar");
+                          }
                           if (
                             state.thirdBarContext === "pinned" &&
                             !thirdBarCollapsed()
@@ -887,6 +931,9 @@ function App() {
                           state.thirdBarContext === "members" ? "active" : ""
                         }
                         onClick={() => {
+                          if (isMobile()) {
+                            setMobileView("thirdbar");
+                          }
                           if (
                             state.thirdBarContext === "members" &&
                             !thirdBarCollapsed()
@@ -906,6 +953,9 @@ function App() {
                           state.thirdBarContext === "search" ? "active" : ""
                         }
                         onClick={() => {
+                          if (isMobile()) {
+                            setMobileView("thirdbar");
+                          }
                           if (
                             state.thirdBarContext === "search" &&
                             !thirdBarCollapsed()
@@ -920,6 +970,7 @@ function App() {
                         <HiOutlineMagnifyingGlass />
                       </button>
                     </div>
+                    </Show>
                   </Show>
                 </div>
               </div>
@@ -962,7 +1013,24 @@ function App() {
         </div>
       </div>
     </div>
-  </Show>
+  </AnimatedPanel>
+        }
+      >
+        <div class="page_view fill y">
+          <Show when={activePage() === "discovery"}>
+            <ServerBrowser
+              servers={state.servers}
+              onJoin={(server) => {
+                selectServer(server);
+                setActivePage(null);
+              }}
+            />
+          </Show>
+          <Show when={activePage() === "settings"}>
+            <Settings />
+          </Show>
+        </div>
+      </Show>
       <MemberPopout />
       <Show when={preview()}>
         <MediaPreview

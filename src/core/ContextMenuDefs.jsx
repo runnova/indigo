@@ -22,6 +22,7 @@ import {
   HiOutlineChatBubbleOvalLeft,
   HiOutlineInformationCircle,
   HiOutlineLink,
+  HiOutlineFlag,
 } from "solid-icons/hi";
 import { isUserBlocked, blockUser, unblockUser } from "./blocked.js";
 import SystemContextMenu from "../components/Systemcontextmenu.js";
@@ -91,8 +92,8 @@ const nicknameActions = (el) => {
     {
       label: "Set nickname",
       icon: HiOutlinePencil,
-      fn: () => {
-        const nick = prompt("Nickname:")?.trim();
+      fn: async () => {
+        const nick =(await window.prompt("Nickname:"))?.trim();
         if (nick) set(nick);
       },
     },
@@ -579,6 +580,21 @@ SystemContextMenu.init([
         },
       },
       { special: "hr" },
+      {
+        label: "Report",
+        color: "#ff99a3",
+        icon: HiOutlineFlag,
+        fn: (el) => {
+          tempState.conn.send({
+            cmd: "report_new",
+            target_type: "message",
+            target_id: el.dataset.id,
+            channel: state.current.channel,
+            ...(state.current.thread && { thread_id: state.current.thread.id }),
+            reason: window.prompt("Reason for report: ", "material that breaks server rules"),
+          });
+        },
+      },
       {
         label: "Delete message",
         color: "#ff99a3",

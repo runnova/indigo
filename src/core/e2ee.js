@@ -57,16 +57,16 @@ const authHeader = () => ({ Authorization: `Bearer ${tempState.rotur.token}` });
 const aes = (key) => crypto.subtle.importKey("raw", key, "AES-GCM", false, ["encrypt", "decrypt"]);
 const norm = (text) => text.trim().normalize("NFC");
 
-const ask = (text) => {
-  const answer = window.prompt(text);
+const ask = async (text) => {
+  const answer = await window.prompt(text);
   if (answer === null) throw new Error("Cancelled");
   return answer;
 };
 
-const choosePass = () => {
-  const pass = norm(ask("Choose an encryption passphrase (8+ characters, not only digits)"));
+const choosePass = async () => {
+  const pass = norm(await ask("Choose an encryption passphrase (8+ characters, not only digits)"));
   if (pass.length < 8 || /^\d+$/.test(pass)) throw new Error("Passphrase too weak");
-  if (norm(ask("Type it again")) !== pass) throw new Error("Passphrases differ");
+  if (norm(await ask("Type it again")) !== pass) throw new Error("Passphrases differ");
   return pass;
 };
 
@@ -136,7 +136,7 @@ export async function backUp(pass) {
       memoryKiB: 65536,
       passes: 3,
     };
-    pass ??= current ? ask("Encryption passphrase") : choosePass();
+    pass ??= current ? await ask("Encryption passphrase") : await choosePass();
     const key = await vaultKey(pass, header);
     const backup = current ? await unlock(key, current.vault) : {};
     backup.keys ??= {};
@@ -161,7 +161,7 @@ export async function backUp(pass) {
 }
 
 async function restore({ vault }) {
-  const pass = ask("Encryption passphrase (only enter one you chose yourself)");
+  const pass = await ask("Encryption passphrase (only enter one you chose yourself)");
   const backup = await unlock(await vaultKey(pass, vault), vault);
   const entries = Object.entries(backup.keys ?? {}).flatMap(([publicKey, entry]) => {
     try {
@@ -376,7 +376,7 @@ async function acceptOwnKeys(me) {
   const ids = await Promise.all(keys.map((k) => oce5.keyId(k)));
   const fresh = keys.filter((_, i) => !have.includes(ids[i]));
   if (!fresh.length) return me.acceptedKeys;
-  if (!window.confirm(`Your account has ${fresh.length} other encryption key(s), such as another device. Are they all yours?`)) return me.acceptedKeys;
+  if (!await window.confirm(`Your account has ${fresh.length} other encryption key(s), such as another device. Are they all yours?`)) return me.acceptedKeys;
   const stored = read(ME_KEY, {});
   stored.acceptedKeys = [...(stored.acceptedKeys ?? []), ...fresh.map((k) => oce5.b64encode(k))];
   write(ME_KEY, stored);
@@ -403,7 +403,7 @@ export async function sealOutgoing(text, where, files = []) {
   }
 
   if (changed.length > 0) {
-    const proceed = window.confirm(
+    const proceed = await window.confirm(
       `${changed.join(", ")} ${changed.length > 1 ? "have" : "has"} new encryption keys, for example a new device.\n\nSend to the new keys anyway?`,
     );
     if (!proceed) {

@@ -1,7 +1,4 @@
 import { For, createSignal, Show, createMemo, createResource } from "solid-js";
-import Dialog from "../Dialog.jsx";
-import ServerBrowser from "./discovery/ServerBrowser.jsx";
-import Settings, { openSettings } from "./settings/Settings.jsx";
 import {
   HiOutlineAdjustmentsHorizontal,
   HiOutlineChatBubbleOvalLeft,
@@ -117,8 +114,6 @@ function ServerEntry(local) {
 }
 
 export default function ServerBar(props) {
-  const [dialogOpen, setDialogOpen] = createSignal(false);
-  const [settingsDialogOpen, setSettingsDialogOpen] = createSignal(false);
   const [dragSrc, setDragSrc] = createSignal(null);
   const [dragOverGroupId, setDragOverGroupId] = createSignal(null);
   const [dragOverGapIndex, setDragOverGapIndex] = createSignal(null);
@@ -130,9 +125,7 @@ export default function ServerBar(props) {
   const groups = () => props.groups ?? [];
 
   function showSettings(id = "general") {
-    if (openSettings(id)) {
-      setSettingsDialogOpen(true);
-    }
+    props.onOpenSettings?.(id);
   }
 
   const order = createMemo(() => renderedOrder(props.servers, groups()));
@@ -472,7 +465,7 @@ export default function ServerBar(props) {
         <div className="visible_seperator"></div>
         <div
           class={`server_single ${props.expanded ? "server_single--expanded" : ""}`}
-          onClick={() => setDialogOpen(true)}
+          onClick={() => props.onOpenDiscovery?.()}
           data-tooltip="Add Server"
           data-tooltip-position="right"
         >
@@ -522,22 +515,6 @@ export default function ServerBar(props) {
         </div>
       </div>
         </div>
-
-      <Dialog open={dialogOpen()} onClose={() => setDialogOpen(false)}>
-        <ServerBrowser
-          servers={props.servers}
-          onJoin={(server) => {
-            props.onSelect(server);
-            setDialogOpen(false);
-          }}
-        />
-      </Dialog>
-      <Dialog
-        open={settingsDialogOpen()}
-        onClose={() => setSettingsDialogOpen(false)}
-      >
-        <Settings />
-      </Dialog>
     </>
   );
 }

@@ -1308,23 +1308,26 @@ img.channel_icon_image {
     position: fixed;
     z-index: 200;
     width: 100vw;
+    width: 100dvw;
     height: 100vh;
+    height: 100dvh;
     top: 0;
     right: 0;
     display: block;
     pointer-events: none;
 }
 
-.dialog {
+.page_view {
+    overflow: hidden;
+    background-color: var(--bg-one);
+    height: 100%;
+}
+
+.dialog,
+.page_view {
     overflow: hidden;
     background-color: var(--bg-one);
     pointer-events: all;
-    box-shadow:
-        var(--border),
-        0 0 1em #000000e8;
-    border-radius: var(--br-mid);
-    position: absolute;
-    animation: appear 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 
     &.dialog-disabled {
         width: 100% !important;
@@ -1370,7 +1373,6 @@ img.channel_icon_image {
 }
 
 .dialog_header {
-    cursor: move;
     user-select: none;
     display: flex;
     justify-content: space-between;
@@ -2148,7 +2150,9 @@ img.big_emoji {
     position: absolute;
     inset: 0;
     width: 100vw;
+    width: 100dvw;
     height: 100vh;
+    height: 100dvh;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;

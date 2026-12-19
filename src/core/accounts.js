@@ -82,12 +82,38 @@ export function removeAccount(token) {
   );
 
   setAccounts(accounts);
+  localStorage.removeItem(`indigo_user_state:${token}`);
 
   if (getActiveAccountToken() === token) {
     setActiveAccountData(null);
   }
 
   return accounts;
+}
+
+export function cleanupOrphanedUserStates() {
+  const validTokens = new Set(
+    getAccounts().map((a) => a.data?.access_token).filter(Boolean),
+  );
+  const activeToken = getActiveAccountToken();
+  if (activeToken) validTokens.add(activeToken);
+
+  const toRemove = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key?.startsWith("indigo_user_state:")) {
+      const token = key.slice("indigo_user_state:".length);
+      if (!validTokens.has(token)) {
+        toRemove.push(key);
+      }
+    }
+  }
+
+  for (const key of toRemove) {
+    localStorage.removeItem(key);
+  }
+
+  return toRemove.length;
 }
 
 export function syncCurrentAccount() {
