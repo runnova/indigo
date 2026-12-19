@@ -3,66 +3,71 @@
 }
 
 @keyframes slideInLeft {
-  from {
-    transform: translateX(-100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
+    from {
+        transform: translateX(-100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
 }
 
 @keyframes slideInRight {
-  from {
-    transform: translateX(100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
 }
 
 @keyframes slideOutLeft {
-  from {
-    transform: translateX(0);
-    opacity: 1;
-  }
-  to {
-    transform: translateX(-100%);
-    opacity: 0;
-  }
+    from {
+        transform: translateX(0);
+        opacity: 1;
+    }
+    to {
+        transform: translateX(-100%);
+        opacity: 0;
+    }
 }
 
 @keyframes slideOutRight {
-  from {
-    transform: translateX(0);
-    opacity: 1;
-  }
-  to {
-    transform: translateX(100%);
-    opacity: 0;
-  }
+    from {
+        transform: translateX(0);
+        opacity: 1;
+    }
+    to {
+        transform: translateX(100%);
+        opacity: 0;
+    }
 }
 
 .animate-slideInLeft {
-  animation-name: slideInLeft;
+    animation-name: slideInLeft;
 }
 
 .animate-slideInRight {
-  animation-name: slideInRight;
+    animation-name: slideInRight;
 }
 
 .animate-slideOutLeft {
-  animation-name: slideOutLeft;
+    animation-name: slideOutLeft;
 }
 
 .animate-slideOutRight {
-  animation-name: slideOutRight;
+    animation-name: slideOutRight;
 }
 
 @media only screen and (max-width: 1000px) {
+
+    .tooltip {
+        display: none;
+        visibility: hidden !important;
+    }
     .mobile_only {
         display: flex;
     }
@@ -103,8 +108,21 @@
         padding-right: calc(0.5em + env(safe-area-inset-right));
     }
 
+    .page_view {
+        width: calc(100dvw - 73px);
+        position: absolute;
+        right: 0;
+
+        & .icon_button {
+            min-width: 0;
+            width: fit-content;
+            & span {
+            display: none;
+        }}
+    }
+
     .first_bar_container {
-        width: 100vw;
+        /*width: 100vw;*/
         height: 100vh;
         height: 100dvh;
         position: fixed;
@@ -217,7 +235,8 @@
     }
 
     .searchbox {
-        width: calc(100vw - 4em);
+        width: calc(100% - 1em);
+        margin: 0;
     }
     .dialog {
         width: 100dvw !important;
@@ -243,6 +262,7 @@
 
     .settings_item {
         margin-bottom: 0.2em;
+        background-color: var(--diff-one);
     }
 
     .settings_input {
@@ -264,7 +284,7 @@
         border: none;
         border-radius: 1em 1em 0 0;
         background-color: var(--bg-two);
-        gap: .3em;
+        gap: 0.3em;
         box-shadow: 0 0 1em black;
         &::before {
             background-color: var(--diff-three);
@@ -348,7 +368,7 @@
         background: var(--bg-two);
         flex-shrink: 0;
         z-index: 10;
-        margin-bottom: .5em;
+        margin-bottom: 0.5em;
     }
 
     .icon_button {

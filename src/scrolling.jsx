@@ -1144,6 +1144,7 @@ export function VirtualMessageList(props) {
             }}
           >
             <MessageActions
+              messageId={hoveredMessage().id}
               content={hoveredMessage().content}
               channel={props.channel}
               canEdit={hoveredMessage().user === props.conn.me()?.username}

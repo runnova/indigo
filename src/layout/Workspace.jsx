@@ -18,6 +18,8 @@ import {
   tempState,
   switchToChannel,
   conn as activeConn,
+  isMobile,
+  setMobileView,
 } from "../state.js";
 import { reconnectServer, pinServer } from "../core/server_connection.jsx";
 import { showSpotlight } from "../components/spotlight/Spotlight.jsx";
@@ -122,6 +124,25 @@ function PaneContent(props) {
     <div
       class="interactive_section y fill ws-pane-inner"
       classList={{ "ws-active": props.active() }}
+      onTouchStart={(e) => {
+        if (!isMobile() || e.touches.length !== 1) return;
+        e.currentTarget._swipeStartX = e.touches[0].clientX;
+        e.currentTarget._swipeStartY = e.touches[0].clientY;
+      }}
+      onTouchEnd={(e) => {
+        const startX = e.currentTarget._swipeStartX;
+        const startY = e.currentTarget._swipeStartY;
+        e.currentTarget._swipeStartX = null;
+        if (!isMobile() || startX == null) return;
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (dx > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          setMobileView("channels");
+        }
+      }}
+      onTouchCancel={(e) => {
+        e.currentTarget._swipeStartX = null;
+      }}
     >
       <Show
         when={ready() && info()}

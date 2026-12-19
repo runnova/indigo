@@ -201,8 +201,7 @@ export default function SettingsPage() {
           style={{
             gap: ".3em",
             padding: ".5em",
-            "background-color": "var(--bg-two)",
-            "min-width": "200px",
+            "background-color": "var(--bg-two)"
           }}
         >
           <For each={tabs}>

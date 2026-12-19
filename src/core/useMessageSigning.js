@@ -172,34 +172,87 @@ async function signOrAsk(sign) {
   }
 }
 
-export async function signMessageNew(payload, signedAt, signingUrl) {
-  const content = normalizeContent(payload);
-  const attachments = normalizeAttachments(payload);
-
-  const proof = await tempState.rotur.signing.sign((authorId) => [
-    "originchats.message.v1",
-    authorId,
-    content,
-    attachments,
-    signedAt,
-    signingUrl,
-  ]);
-
-  return { ...payload, timestamp: signedAt, signed_at: signedAt, ...proof };
+function getChannelSigningId(channelName, serverSrc) {
+  const conn = serverSrc ? getConnectionView(serverSrc) : tempState?.conn;
+  const channels = conn?.channels?.() ?? [];
+  const ch = channels.find((c) => c.name === channelName);
+  return ch?.signing_id || channelName;
 }
 
-export const signMessageEdit = signMessageNew;
+function buildMessageData(channelName, threadId, message, signingUrl, serverSrc) {
+  const channelSigningId = getChannelSigningId(channelName, serverSrc);
+  return [
+    "originchats.message.v2",
+    message.author_id,
+    normalizeContent(message),
+    normalizeAttachments(message),
+    message.signed_at,
+    signingUrl,
+    channelSigningId,
+    threadId ?? "",
+    message.reply_to?.id ?? message.reply?.id ?? "",
+    message.id,
+  ];
+}
+
+export async function signMessageNew(payload, signedAt, signingUrl) {
+  const authorId = tempState.rotur?.user?.id;
+  const id = payload.id ?? crypto.randomUUID();
+  const data = buildMessageData(
+    payload.channel,
+    payload.thread_id ?? "",
+    {
+      id,
+      author_id: authorId,
+      content: payload.content,
+      attachments: payload.attachments,
+      signed_at: signedAt,
+      reply_to: payload.reply_to ? { id: payload.reply_to } : null,
+    },
+    signingUrl,
+  );
+
+  const proof = await tempState.rotur.signing.sign(data);
+
+  return { ...payload, signed_id: id, timestamp: signedAt, ...proof };
+}
+
+export async function signMessageEdit(payload, signedAt, signingUrl, context = {}) {
+  const authorId = tempState.rotur?.user?.id;
+  const data = buildMessageData(
+    payload.channel,
+    context.threadId ?? "",
+    {
+      id: payload.id,
+      author_id: authorId,
+      content: payload.content,
+      attachments: payload.attachments,
+      signed_at: signedAt,
+      reply_to: context.replyToId ? { id: context.replyToId } : null,
+    },
+    signingUrl,
+  );
+
+  const proof = await tempState.rotur.signing.sign(data);
+
+  return { ...payload, timestamp: signedAt, ...proof };
+}
 
 export async function signSlashCall(payload, timestamp, signingUrl) {
   const nonce = crypto.randomUUID();
-  const proof = await tempState.rotur.signing.sign((authorId) => [
-    "originchats.slash.v1",
+  const authorId = tempState.rotur?.user?.id;
+  const channelSigningId = getChannelSigningId(payload.channel);
+  const proof = await tempState.rotur.signing.sign([
+    "originchats.slash.v2",
     authorId,
     payload.command,
     payload.args,
     timestamp,
     signingUrl,
     nonce,
+    channelSigningId,
+    payload.threadId ?? "",
+    payload.commander ?? "",
   ]);
   return { ...payload, timestamp, nonce, ...proof };
 }
@@ -232,7 +285,7 @@ export async function sendMessage(content, attachments = [], onPayload, options 
   });
   if (!outgoing) return;
 
-  if (hasCapability("message_signatures_v1")) {
+  if (hasCapability("message_signatures_v2") || hasCapability("message_signatures_v1")) {
     const timestamp = getServerTime();
     const signingUrl = getSigningUrl();
     try {
@@ -257,11 +310,21 @@ export async function sendSlashCall(command, args) {
     channel: state.current.channel,
     args,
   };
-  if (hasCapability("slash_signatures_v1")) {
+  if (hasCapability("slash_signatures_v2") || hasCapability("slash_signatures_v1")) {
     const timestamp = getServerTime();
     const signingUrl = getSigningUrl();
     try {
-      const signed = await signOrAsk(() => signSlashCall(basePayload, timestamp, signingUrl));
+      const signed = await signOrAsk(() =>
+        signSlashCall(
+          {
+            ...basePayload,
+            threadId: state.current.thread?.id ?? "",
+            commander: command.registeredBy ?? "",
+          },
+          timestamp,
+          signingUrl,
+        ),
+      );
       tempState.conn.send(signed);
     } catch (error) {
       console.error("Failed to sign slash command:", error);
@@ -288,12 +351,7 @@ const waitForSigningUrl = async (serverSrc) => {
 };
 
 async function verifyMessageUncached(message, serverSrc) {
-  if (
-    !message?.author_id ||
-    !message?.key_id ||
-    !message?.signature ||
-    message.signed_at === undefined
-  ) {
+  if (!message?.signature && !message?.certificate) {
     return "unsigned";
   }
 
@@ -303,8 +361,53 @@ async function verifyMessageUncached(message, serverSrc) {
     return "unavailable";
   }
 
+  if (message.certificate) {
+    const received = message.edited_at ?? message.timestamp;
+    if (
+      !Number.isFinite(received) ||
+      !Number.isFinite(message.signed_at) ||
+      Math.abs(received - message.signed_at) > 300
+    ) {
+      return "invalid";
+    }
+
+    const expected = buildMessageData(
+      message.channel,
+      message.thread_id ?? "",
+      message,
+      signingUrl,
+      serverSrc,
+    );
+
+    const result = await tempState.rotur.signing
+      ?.check(message, expected, received * 1000)
+      .catch(() => undefined);
+
+    if (result === undefined || result?.revocation === "unknown") {
+      return "unavailable";
+    }
+    if (!result || result.username.toLowerCase() !== message.user.toLowerCase()) {
+      return "invalid";
+    }
+
+    return "verified";
+  }
+
+  if (
+    !message?.author_id ||
+    !message?.key_id ||
+    !message?.signature ||
+    message.signed_at === undefined
+  ) {
+    return "unsigned";
+  }
+
+  if (!message.key_id.startsWith("rotur_sk_") || !tempState.rotur.signing?.verify) {
+    return "invalid";
+  }
+
   try {
-    const valid = await tempState.rotur.signing?.verify(
+    const valid = await tempState.rotur.signing.verify(
       {
         author_id: message.author_id,
         key_id: message.key_id,
@@ -366,11 +469,16 @@ export async function sendMessageEdit(id, edit, current) {
     : basePayload;
   if (!outgoing) return;
 
-  if (hasCapability("message_signatures_v1")) {
+  if (hasCapability("message_signatures_v2") || hasCapability("message_signatures_v1")) {
     const timestamp = getServerTime();
     const signingUrl = getSigningUrl();
     try {
-      const signed = await signOrAsk(() => signMessageEdit(outgoing, timestamp, signingUrl));
+      const signed = await signOrAsk(() =>
+        signMessageEdit(outgoing, timestamp, signingUrl, {
+          threadId: state.current.thread?.id,
+          replyToId: current.reply?.id,
+        }),
+      );
       tempState.conn.send(signed);
     } catch (error) {
       console.error("Failed to sign message edit:", error);

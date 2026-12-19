@@ -570,7 +570,28 @@ function App() {
   return (
     <div class="main x">
       <AnimatedPanel when={() => !isMobile() || mobileView() === "channels"} animation="left">
-        <div class="first_bar_container">
+        <div
+          class="first_bar_container"
+          onTouchStart={(e) => {
+            if (!isMobile() || e.touches.length !== 1) return;
+            e.currentTarget._swipeStartX = e.touches[0].clientX;
+            e.currentTarget._swipeStartY = e.touches[0].clientY;
+          }}
+          onTouchEnd={(e) => {
+            const startX = e.currentTarget._swipeStartX;
+            const startY = e.currentTarget._swipeStartY;
+            e.currentTarget._swipeStartX = null;
+            if (!isMobile() || startX == null) return;
+            const dx = e.changedTouches[0].clientX - startX;
+            const dy = e.changedTouches[0].clientY - startY;
+            if (dx < -60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+              setMobileView("chat");
+            }
+          }}
+          onTouchCancel={(e) => {
+            e.currentTarget._swipeStartX = null;
+          }}
+        >
           <div
             class="server_bar_wrapper"
             style={{

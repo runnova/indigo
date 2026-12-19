@@ -1,14 +1,9 @@
 import { For, Show, createMemo } from "solid-js";
-import {
-  HiOutlineChatBubbleOvalLeft,
-  HiOutlineFaceSmile,
-  HiOutlinePencil,
-  HiOutlineDocumentDuplicate,
-  HiOutlineTrash,
-} from "solid-icons/hi";
+import { HiOutlineEllipsisVertical } from "solid-icons/hi";
 
 import { state } from "../../state";
 import { twemojiUrl } from "./twemoji";
+import SystemContextMenu from "../Systemcontextmenu";
 
 export function MessageActions(props) {
   const reactions = createMemo(() =>
@@ -49,30 +44,21 @@ export function MessageActions(props) {
       <vr></vr>
 
       <button
-        data-tooltip="Copy Text"
-        onClick={() => navigator.clipboard.writeText(props.content)}
+        data-tooltip="More"
+        data-context="message"
+        data-id={props.messageId}
+        onClick={(e) => {
+          e.stopPropagation();
+          const rect = e.currentTarget.getBoundingClientRect();
+          SystemContextMenu.instance.openContext(
+            "message",
+            rect.left,
+            rect.bottom,
+            e.currentTarget,
+          );
+        }}
       >
-        <HiOutlineDocumentDuplicate />
-      </button>
-
-      <Show when={props.canEdit}>
-        <button data-tooltip="Edit" onClick={() => props.onEdit?.()}>
-          <HiOutlinePencil />
-        </button>
-      </Show>
-
-      <Show when={props.canDelete}>
-        <button data-tooltip="Delete" onClick={() => props.onDelete?.()}>
-          <HiOutlineTrash />
-        </button>
-      </Show>
-
-      <button onClick={() => props.onReact?.()} data-tooltip="React">
-        <HiOutlineFaceSmile />
-      </button>
-
-      <button onClick={() => props.onReply?.()} data-tooltip="Reply">
-        <HiOutlineChatBubbleOvalLeft />
+        <HiOutlineEllipsisVertical />
       </button>
     </div>
   );

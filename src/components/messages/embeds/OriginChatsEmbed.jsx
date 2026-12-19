@@ -44,8 +44,6 @@ export function OriginChatsEmbed(props) {
       >
         {(msg) => {
           const m = msg();
-          console.log("[OriginChatsEmbed] Rendering message:", m);
-
           const messageId = m?.id ?? m?._id ?? m?.message_id;
           const username = m?.user ?? m?.author?.username ?? m?.author?.user ?? "Unknown";
           const content = m?.content ?? m?.text ?? "";

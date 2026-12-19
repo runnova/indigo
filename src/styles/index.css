@@ -1462,6 +1462,7 @@ img.channel_icon_image {
 
 .browser_tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
 }
 
