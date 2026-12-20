@@ -166,3 +166,138 @@ strong i {
     background-color: var(--diff-one);
     border-radius: var(--br-mid);
 }
+
+.poll_embed {
+    background-color: var(--bg-two);
+    border: 1px solid var(--diff-three);
+    border-radius: var(--br-mid);
+    padding: 0.75em;
+    max-width: 420px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5em;
+}
+
+.poll_header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5em;
+}
+
+.poll_question {
+    font-weight: 600;
+    color: var(--fg-one);
+    font-size: 0.98em;
+}
+
+.poll_badges {
+    display: flex;
+    gap: 0.3em;
+    flex-shrink: 0;
+}
+
+.poll_badge {
+    font-size: 0.75em;
+    padding: 0.1em 0.4em;
+    border-radius: var(--br-tiny);
+    background-color: var(--bg-three);
+    color: var(--fg-dim);
+}
+
+.poll_badge_ended {
+    color: var(--fg-one);
+}
+
+.poll_options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35em;
+}
+
+.poll_option {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--bg-one);
+    border: 1px solid var(--diff-three);
+    border-radius: var(--br-tiny);
+    padding: 0.45em 0.6em;
+    color: var(--fg-one);
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+
+    &:hover:not(:disabled) {
+        border-color: var(--hl-one);
+    }
+
+    &.selected {
+        border-color: var(--hl-one);
+    }
+
+    &:disabled {
+        cursor: default;
+        opacity: 0.85;
+    }
+}
+
+.poll_option_bar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    background-color: var(--bg-three);
+    transition: width 0.2s ease;
+    pointer-events: none;
+}
+
+.poll_option.selected .poll_option_bar {
+    background-color: color-mix(in srgb, var(--hl-one) 25%, transparent);
+}
+
+.poll_option_content {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5em;
+    z-index: 1;
+}
+
+.poll_option_label {
+    display: flex;
+    align-items: center;
+    gap: 1em;
+    min-width: 0;
+}
+
+.poll_option_stats {
+    display: flex;
+    align-items: center;
+    gap: 0.3em;
+    font-size: 0.85em;
+    color: var(--fg-dim);
+    flex-shrink: 0;
+}
+
+.poll_option_check {
+    color: var(--hl-one);
+    font-weight: 700;
+}
+
+.poll_footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.8em;
+    color: var(--fg-dim);
+}
+
+.poll_embed .inline_emoji {
+    width: 1.15em;
+    height: 1.15em;
+    max-width: 1.15em;
+    max-height: 1.15em;
+    vertical-align: middle;
+}

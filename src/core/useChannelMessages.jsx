@@ -352,6 +352,9 @@ export function createChannelMessages({
   }
 
   function handleMessagesGet(event) {
+    if (event.val && Array.isArray(event.val.results)) {
+      return;
+    }
     if (pendingDirection) {
       return handleMessagesAround(event);
     }

@@ -79,6 +79,7 @@ export default function RightSidebar(props) {
               ? "0px"
               : `${thirdBarWidth()}px`,
             "overflow-x": "hidden",
+            "overflow-y": "scroll",
             "border-left": thirdBarCollapsed() ? "none" : undefined,
           }}
         >
@@ -136,7 +137,6 @@ export default function RightSidebar(props) {
                 transition: "opacity 0.2s ease-in-out",
                 "pointer-events": isLoading() ? "none" : "auto",
                 flex: 1,
-                overflow: "hidden",
               }}
             >
               <Dynamic component={View()}
@@ -222,6 +222,6 @@ export default function RightSidebar(props) {
           </div>
         </div>
       </AnimatedPanel>
-    </> 
+    </>
   );
 }

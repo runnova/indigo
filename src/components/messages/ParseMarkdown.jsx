@@ -3,6 +3,7 @@ import { setPreview } from "../../App";
 import { openPopout } from "../rightSidebar/memberList/popout.jsx";
 import { twemojiUrl } from "./twemoji.js";
 import { getEmbedProvider } from "./embeds/registry.jsx";
+import { PollEmbed } from "./embeds/PollEmbed.jsx";
 import hljs from "highlight.js";
 import { OriginChatsEmbed } from "./embeds/OriginChatsEmbed.jsx";
 
@@ -73,6 +74,9 @@ export function Embed(props) {
   }
 
   const embed = props.embed;
+  if (embed?.poll) {
+    return <PollEmbed poll={embed.poll} />;
+  }
   if (embed.type == "image") return;
 
   const provider = getEmbedProvider(embed.url);

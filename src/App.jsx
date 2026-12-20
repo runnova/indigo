@@ -618,6 +618,10 @@ function App() {
                 setActivePage((p) => (p === "discovery" ? null : "discovery"))
               }
               onOpenSettings={(id = "general") => {
+                if (activePage() === "settings") {
+                  setActivePage(null);
+                  return;
+                }
                 if (openSettings(id)) {
                   setActivePage("settings");
                 }
