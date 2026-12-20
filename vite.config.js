@@ -13,6 +13,10 @@ export default defineConfig(({ command }) => {
       VitePWA({
         base,
         registerType: "autoUpdate",
+        workbox: {
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          globIgnores: ["**/version.json"]
+        },
         manifest: {
           id: base,
           name: "Indigo",
