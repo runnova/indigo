@@ -271,11 +271,8 @@ export function createChannelMessages({
 
     request({
       cmd: "messages_get",
-      around: anchor,
-      bounds: {
-        above: 0,
-        below: PAGE_SIZE,
-      },
+      start: String(anchor),
+      limit: PAGE_SIZE,
     });
   }
 
@@ -355,6 +352,9 @@ export function createChannelMessages({
   }
 
   function handleMessagesGet(event) {
+    if (pendingDirection) {
+      return handleMessagesAround(event);
+    }
     const list = getMessageList(event);
 
     batch(() => {
@@ -554,9 +554,11 @@ export function createChannelMessages({
           attachments: incoming.attachments ?? message.attachments ?? [],
           embeds: incoming.embeds ?? message.embeds ?? [],
           edited: true,
+          edited_at: incoming.edited_at ?? message.edited_at,
           edited_by: incoming.edited_by ?? null,
           author_id: incoming.author_id ?? null,
           key_id: incoming.key_id ?? null,
+          certificate: incoming.certificate ?? null,
           signature: incoming.signature ?? null,
           signed_at: incoming.signed_at ?? null,
           content: incoming.content ?? message.content,

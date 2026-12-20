@@ -1,4 +1,4 @@
-export const PAGE_SIZE = 20;
+export const PAGE_SIZE = 15;
 
 const MAX_ENTRIES = 8;
 const MAX_CACHED_MESSAGES = 150;
@@ -133,9 +133,11 @@ export function applyEventToCache(key, event, { messageLogger = false } = {}) {
               attachments: inc.attachments ?? m.attachments ?? [],
               embeds: inc.embeds ?? m.embeds ?? [],
               edited: true,
+              edited_at: inc.edited_at ?? m.edited_at,
               edited_by: inc.edited_by ?? null,
               author_id: inc.author_id ?? null,
               key_id: inc.key_id ?? null,
+              certificate: inc.certificate ?? null,
               signature: inc.signature ?? null,
               signed_at: inc.signed_at ?? null,
             },

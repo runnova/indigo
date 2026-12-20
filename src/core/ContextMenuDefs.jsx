@@ -93,7 +93,7 @@ const nicknameActions = (el) => {
       label: "Set nickname",
       icon: HiOutlinePencil,
       fn: async () => {
-        const nick =(await window.prompt("Nickname:"))?.trim();
+        const nick =(await window.ask("Nickname:"))?.trim();
         if (nick) set(nick);
       },
     },
@@ -376,7 +376,7 @@ SystemContextMenu.init([
         label: "Rename group",
         icon: HiOutlineDocumentText,
         fn: (el) => {
-          const name = prompt("Group name:");
+          const name = window.ask("Group name:");
           if (name == null) return;
           setState("serverGroups", (groups) =>
             renameGroup(groups, el.dataset.groupId, name.trim() || "New Group"),
@@ -591,7 +591,7 @@ SystemContextMenu.init([
             target_id: el.dataset.id,
             channel: state.current.channel,
             ...(state.current.thread && { thread_id: state.current.thread.id }),
-            reason: window.prompt("Reason for report: ", "material that breaks server rules"),
+            reason: window.ask("Reason for report: ", "material that breaks server rules"),
           });
         },
       },

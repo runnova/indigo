@@ -1369,6 +1369,9 @@ img.channel_icon_image {
     & .settings_content {
         overflow-y: auto;
         padding-bottom: 7em !important;
+        max-width: 1000px;
+        margin: 0 auto;
+        margin-top: 2em;
     }
 }
 
@@ -2884,6 +2887,63 @@ hr.channelPageList {
 
     & .rotur-login-icon {
         width: 100px;
+    }
+
+    & .rotur-saved-accounts {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5em;
+        width: 100%;
+        max-width: 340px;
+    }
+
+    & .rotur-saved-accounts-label {
+        font-size: 0.85em;
+        opacity: 0.75;
+    }
+
+    & .rotur-saved-accounts-list {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.5em;
+        width: 100%;
+        max-height: 180px;
+        overflow-y: auto;
+    }
+
+    & .rotur-account-card {
+        display: flex;
+        align-items: center;
+        gap: .7em;
+        padding: .5em 1em;
+        border-radius: 0.6em;
+        padding-left: .5em;
+        background-color: var(--diff-one);
+        color: inherit;
+        cursor: pointer;
+
+        &:hover {
+            background-color: var(--diff-two);
+        }
+    }
+
+    & .rotur-account-avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: var(--br-tiny);
+        object-fit: cover;
+        flex-shrink: 0;
+    }
+
+    & .rotur-account-name {
+        font-size: 0.95em;
+        font-weight: 500;
+        max-width: 140px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 }
 

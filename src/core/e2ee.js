@@ -58,7 +58,7 @@ const aes = (key) => crypto.subtle.importKey("raw", key, "AES-GCM", false, ["enc
 const norm = (text) => text.trim().normalize("NFC");
 
 const ask = async (text) => {
-  const answer = await window.prompt(text);
+  const answer = await window.ask(text);
   if (answer === null) throw new Error("Cancelled");
   return answer;
 };

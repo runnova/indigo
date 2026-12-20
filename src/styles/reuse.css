@@ -34,12 +34,12 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  max-width: 12em;
 
   &.text {
     font-size: inherit;
     flex-direction: row;
     gap: .5em;
-    min-width: 8em;
     align-items: flex-start;
     justify-content: flex-start;
     text-align: left;

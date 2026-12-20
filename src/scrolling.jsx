@@ -85,7 +85,10 @@ export function VirtualMessageList(props) {
   let rootEl;
   let scrollEl;
   let innerEl;
+  let topSpacerEl;
+  let bottomSpacerEl;
   let resizeObserver;
+  let spacerObserver;
   let shiftWindowRaf = null;
   let scrollToMessageTimeout;
   let hideTimer;
@@ -130,6 +133,29 @@ export function VirtualMessageList(props) {
     });
     if (el) resizeObserver.observe(el);
     if (innerEl) resizeObserver.observe(innerEl);
+
+    spacerObserver?.disconnect();
+    if (el) {
+      spacerObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            if (entry.target === topSpacerEl && windowStart === 0 && hasOlderMessages()) {
+              loadOlder();
+            } else if (
+              entry.target === bottomSpacerEl &&
+              windowAtEnd() &&
+              hasNewerMessages()
+            ) {
+              loadNewer();
+            }
+          }
+        },
+        { root: el, rootMargin: "100px 0px" },
+      );
+      if (topSpacerEl) spacerObserver.observe(topSpacerEl);
+      if (bottomSpacerEl) spacerObserver.observe(bottomSpacerEl);
+    }
   }
 
   createEffect(() => {
@@ -149,7 +175,10 @@ export function VirtualMessageList(props) {
     pendingReplyFetches.delete(msg.id);
   });
 
-  onCleanup(() => resizeObserver?.disconnect());
+  onCleanup(() => {
+    resizeObserver?.disconnect();
+    spacerObserver?.disconnect();
+  });
   onCleanup(() => {
     if (shiftWindowRaf) cancelAnimationFrame(shiftWindowRaf);
   });
@@ -842,6 +871,13 @@ export function VirtualMessageList(props) {
         return;
       }
 
+      if (update.type === "prepend" || update.type === "older") {
+        const anchor = getAnchor();
+        rebuildSectionsFromMessages(false, anchor?.id);
+        restoreAnchor(anchor);
+        return;
+      }
+
       rebuildSectionsFromMessages(false);
 
       if (update.type === "reset") {
@@ -913,6 +949,24 @@ export function VirtualMessageList(props) {
           onPointerUp={(e) => endSwipe(e)}
           onPointerCancel={(e) => endSwipe(e, true)}
         >
+          <Show when={hasOlderMessages() && messages().length}>
+            <div
+              ref={(el) => {
+                topSpacerEl = el;
+                spacerObserver?.observe(el);
+              }}
+              class="vml-load-spacer vml-load-spacer--top"
+              style={{
+                height: "80px",
+                "flex-shrink": 0,
+                display: "flex",
+                "align-items": "center",
+                "justify-content": "center",
+              }}
+            >
+              <div class="loader_spinner"></div>
+            </div>
+          </Show>
           <Show when={!hasOlderMessages() && messages().length}>
             <div class="vml-beginning">You've reached the beginning.</div>
           </Show>
@@ -1044,7 +1098,7 @@ export function VirtualMessageList(props) {
                               signed={
                                 msg().__fake
                                   ? "unsigned"
-                                  : msg().signed ?? verifyMessage(msg(), props.serverSrc)
+                                  : msg().signed ?? verifyMessage(msg(), props.serverSrc, props.channel, props.threadId)
                               }
                               onDismiss={() => {
                                 const id = msg().id;
@@ -1125,6 +1179,24 @@ export function VirtualMessageList(props) {
               }}
             </For>
           </div>
+          <Show when={hasNewerMessages() && messages().length}>
+            <div
+              ref={(el) => {
+                bottomSpacerEl = el;
+                spacerObserver?.observe(el);
+              }}
+              class="vml-load-spacer vml-load-spacer--bottom"
+              style={{
+                height: "80px",
+                "flex-shrink": 0,
+                display: "flex",
+                "align-items": "center",
+                "justify-content": "center",
+              }}
+            >
+              <div class="loader_spinner"></div>
+            </div>
+          </Show>
         </div>
         <Show when={hoveredMessage() && hoverRect()}>
           <div

@@ -2,6 +2,7 @@ import { createSignal } from "solid-js";
 
 import { state, setState, setUnreads, setLoaded } from "../App";
 import { createStore, reconcile } from "solid-js/store";
+import { getAccounts, switchAccount } from "./accounts";
 
 export const [serverEmojis, setServerEmojis] = createStore({});
 export const [serverStickers, setServerStickers] = createStore({});
@@ -135,6 +136,7 @@ export async function fetchRoturValidator(validatorKey) {
 
 function showSigninDialog() {
   return new Promise((resolve, reject) => {
+    const accounts = getAccounts().filter((a) => a?.data?.access_token);
     const dialog = document.createElement("dialog");
     dialog.className = "rotur-login-prompt";
     dialog.innerHTML = `
@@ -142,7 +144,8 @@ function showSigninDialog() {
       <img class="rotur-login-icon" src="https://rotur.dev/Rotur%20Logo.png">
 
         <h1>Sign in with Rotur to continue to Indigo.</h1>
-        <button class="rotur-signin-button" value="signin">Continue
+        <div class="rotur-saved-accounts" hidden></div>
+        <button class="rotur-signin-button" value="signin">Add an account
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6">
           <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
         </svg>
@@ -150,6 +153,44 @@ function showSigninDialog() {
         <small>Rotur is a third party service, <br>please read their policy before use.</small>
       </form>
     `;
+
+    const accountsContainer = dialog.querySelector(".rotur-saved-accounts");
+    if (accounts.length > 0 && accountsContainer) {
+      accountsContainer.hidden = false;
+
+      const label = document.createElement("span");
+      label.className = "rotur-saved-accounts-label";
+      label.textContent = "Continue as";
+      accountsContainer.appendChild(label);
+
+      const list = document.createElement("div");
+      list.className = "rotur-saved-accounts-list";
+
+      for (const account of accounts) {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "rotur-account-card";
+        card.addEventListener("click", () => {
+          switchAccount(account.data.access_token);
+        });
+
+        const avatar = document.createElement("img");
+        avatar.className = "rotur-account-avatar";
+        avatar.src =
+          account.pfp || `https://avatars.rotur.dev/${account.username}`;
+        avatar.alt = account.username || "Account";
+
+        const name = document.createElement("span");
+        name.className = "rotur-account-name";
+        name.textContent = account.username || "Unknown";
+
+        card.appendChild(avatar);
+        card.appendChild(name);
+        list.appendChild(card);
+      }
+
+      accountsContainer.appendChild(list);
+    }
 
     document.body.appendChild(dialog);
 

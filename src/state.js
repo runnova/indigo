@@ -179,7 +179,7 @@ let savedState;
 try {
     savedState = JSON.parse(localStorage.getItem("state") || "{}");
 } catch {
-    const shouldReset = await confirm(
+    const shouldReset = await window.makeSure(
         "Your state has been corrupted. Do you want to reset it? (Deletes all data)"
     );
 

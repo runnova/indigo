@@ -137,7 +137,7 @@ window.confirm = (a, b) => {
   }).then((r) => (o.options ? r : r == "ok"));
 };
 
-window.prompt = (a, v) => {
+window.ask = (a, v) => {
   const o = args(a);
   return show({
     ...o,

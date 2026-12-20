@@ -49,12 +49,15 @@ export function getActiveAccountToken() {
 export function saveAccount({ username, pfp, data }) {
   if (!data?.access_token) return getAccounts();
 
+  const cleanName = username || "Unknown";
+  const normalizedName = cleanName.toLowerCase();
+
   const accounts = getAccounts();
   const existingIdx = accounts.findIndex(
-    (a) => a.data?.access_token === data.access_token,
+    (a) =>
+      a.data?.access_token === data.access_token ||
+      (cleanName !== "Unknown" && a.username?.toLowerCase() === normalizedName),
   );
-
-  const cleanName = username || "Unknown";
 
   const entry = {
     username: cleanName,
@@ -72,8 +75,17 @@ export function saveAccount({ username, pfp, data }) {
     accounts.push(entry);
   }
 
-  setAccounts(accounts);
-  return accounts;
+  // Ensure no duplicate entries with the same username or token remain
+  const deduped = accounts.filter(
+    (a, idx) =>
+      idx === existingIdx ||
+      (a.data?.access_token !== data.access_token &&
+        (cleanName === "Unknown" ||
+          a.username?.toLowerCase() !== normalizedName)),
+  );
+
+  setAccounts(deduped);
+  return deduped;
 }
 
 export function removeAccount(token) {

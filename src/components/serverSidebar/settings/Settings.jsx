@@ -182,26 +182,14 @@ export default function SettingsPage() {
 
   return (
     <>
-      <div className="dialog_header">
-        <div
-          className="x"
-          style={{
-            gap: ".3em",
-            "align-items": "center",
-            "padding-left": ".5em",
-          }}
-        >
-          <HiOutlineCog6Tooth />
-          <span>Settings</span>
-        </div>
-      </div>
       <div class="fill x" style={{ height: "100%" }}>
         <nav
           class="y"
           style={{
             gap: ".3em",
             padding: ".5em",
-            "background-color": "var(--bg-two)"
+            "background-color": "var(--bg-two)",
+            "width": "12em"
           }}
         >
           <For each={tabs}>
