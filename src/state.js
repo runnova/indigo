@@ -43,6 +43,7 @@ export const defaultState = {
     loadAttachments: "all",
     showNicknames: "nickname",
     blockedMessages: "collapsed",
+    timestampFormat: "12h",
     messageLogger: false,
     serverBarWidth: 66,
     firstBarWidth: 260,

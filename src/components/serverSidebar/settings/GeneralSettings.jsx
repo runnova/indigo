@@ -55,6 +55,15 @@ export function GeneralSettings() {
         </SettingSelect>
       </div>
       <div class="settings_item x">
+        <div class="settings_section_label">Timestamp clock</div>
+        <SettingSelect setting="timestampFormat">
+          <option value="12h">12-hour</option>
+          <option value="24h">24-hour</option>
+          <option value="utc">UTC (12-hour)</option>
+          <option value="unix">Unix timestamp</option>
+        </SettingSelect>
+      </div>
+      <div class="settings_item x">
         <div class="settings_section_label y">
           <span>Show unread counts in channel list</span>
           <small>Show the unread message count instead of a dot.</small>

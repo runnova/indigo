@@ -1,6 +1,7 @@
 
 import { createResource, Show } from "solid-js";
 import { Message } from "../message";
+import { formatDateTime } from "../../../core/formatTimestamp.js";
 import { state } from "../../../App";
 
 const MESSAGE_URL =
@@ -58,7 +59,7 @@ export function OriginChatsEmbed(props) {
                 avatar={avatar}
                 content={content}
                 timeRaw={timestamp * 1000}
-                time={new Date(timestamp * 1000).toLocaleString()}
+                time={formatDateTime(timestamp * 1000)}
                 grouped={false}
                 signed="unavailable"
                 embeds={m?.embeds ?? []}

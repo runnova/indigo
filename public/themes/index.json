@@ -1,5 +1,15 @@
 [
   {
+    "id": "pride",
+    "name": "Pride",
+    "author": "indigo",
+    "version": "2.0.0",
+    "description": "Rainbow light, gradient edges and ambient glow across a purple-tinted night palette — celebratory chrome, readable messages.",
+    "file": "pride.css",
+    "preview": "#ff5ca8",
+    "type": "theme"
+  },
+  {
     "id": "official",
     "name": "Clean Dark",
     "author": "darkdot",
@@ -100,7 +110,7 @@
     "type": "theme"
   },
   {
-    "id": "pride",
+    "id": "prideTopbar",
     "name": "Pride Topbar",
     "author": "darkdot",
     "version": "1.0.0",

@@ -17,6 +17,7 @@ import {
 import { Message } from "./components/messages/message.jsx";
 import { MessageActions } from "./components/messages/MessageActions.jsx";
 import { createChannelMessages } from "./core/useChannelMessages.jsx";
+import { formatTime } from "./core/formatTimestamp.js";
 import { tempState, state, setState, setEmojiPicker, unreads } from "./App.jsx";
 import { verifyMessage } from "./core/useMessageSigning.js";
 import { createUnreadTracking } from "./core/UseUnreadTracking.jsx";
@@ -1070,7 +1071,7 @@ export function VirtualMessageList(props) {
                               timeRaw={timestamp}
                               time={
                                 msg()?.time ??
-                                new Date(timestamp).toLocaleTimeString([], {
+                                formatTime(timestamp, {
                                   hour: "2-digit",
                                   minute: "2-digit",
                                 })
@@ -1147,13 +1148,10 @@ export function VirtualMessageList(props) {
                       username={item.user}
                       avatar={`https://avatars.rotur.dev/${item.user}`}
                       timeRaw={toMs(item.timestamp)}
-                      time={new Date(toMs(item.timestamp)).toLocaleTimeString(
-                        [],
-                        {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        },
-                      )}
+                      time={formatTime(toMs(item.timestamp), {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
                       content={item.content}
                       id={item.id}
                       renderOverlay={renderOverlay}

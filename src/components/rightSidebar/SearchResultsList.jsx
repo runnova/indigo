@@ -1,5 +1,6 @@
 import { createSignal, createEffect, createMemo, For, Show } from "solid-js";
 import { Message } from "../messages/message";
+import { formatTime } from "../../core/formatTimestamp.js";
 import { HiOutlineMagnifyingGlass, HiOutlineXMark } from "solid-icons/hi";
 import { setState, setThirdBarCollapsed } from "../../state";
 
@@ -335,7 +336,7 @@ export default function SearchResultsList(props) {
               attachments={msg.attachments}
               reactions={msg.reactions}
               reply={msg.reply}
-              time={new Date(msg.timestamp).toLocaleTimeString()}
+              time={formatTime(msg.timestamp)}
               grouped={false}
             />
           )}

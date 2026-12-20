@@ -1,3 +1,4 @@
+import { formatDateTime } from "../../core/formatTimestamp.js";
 import {
   For,
   Show,
@@ -540,7 +541,7 @@ export function Message(props) {
                 <div class="message_spacer">
                   <div
                     class="time"
-                    data-tooltip={`${timeAgo(props.timeRaw)} • ${new Date(props.timeRaw).toLocaleString()}`}
+                    data-tooltip={`${timeAgo(props.timeRaw)} • ${formatDateTime(props.timeRaw)}`}
                   >
                     {props.time}
                   </div>
@@ -575,7 +576,7 @@ export function Message(props) {
                     </div>
                     <div
                       class="time"
-                      data-tooltip={`${timeAgo(props.timeRaw)}: ${new Date(props.timeRaw).toLocaleString()}`}
+                      data-tooltip={`${timeAgo(props.timeRaw)}: ${formatDateTime(props.timeRaw)}`}
                     >
                       {props.time}{" "}
                     </div>{" "}

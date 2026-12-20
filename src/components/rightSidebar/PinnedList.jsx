@@ -1,5 +1,6 @@
 import { createSignal, createEffect, onMount, For } from "solid-js";
 import { Message } from "../messages/message";
+import { formatTime } from "../../core/formatTimestamp.js";
 import { tempState } from "../../App";
 
 export default function PinnedList(props) {
@@ -52,7 +53,7 @@ export default function PinnedList(props) {
             avatar={`https://avatars.rotur.dev/${msg.user}`}
             reactions={msg.reactions}
             reply={msg.reply}
-            time={new Date(msg.timestamp).toLocaleTimeString()}
+            time={formatTime(msg.timestamp)}
             grouped={
               i() > 0 &&
               messages()[i() - 1]?.user === msg.user

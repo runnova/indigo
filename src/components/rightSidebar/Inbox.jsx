@@ -1,5 +1,6 @@
 import { createSignal, createEffect, For } from "solid-js";
 import { Message } from "../messages/message";
+import { formatTime } from "../../core/formatTimestamp.js";
 
 export default function Inbox(props) {
   const [messages, setMessages] = createSignal([]);
@@ -41,7 +42,7 @@ export default function Inbox(props) {
             reactions={msg.reactions}
             reply={msg.reply_to}
             avatar={`https://avatars.rotur.dev/${msg.user}`}
-            time={new Date(msg.timestamp).toLocaleTimeString()}
+            time={formatTime(msg.timestamp)}
             grouped={false}
           />
         )}

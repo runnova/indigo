@@ -1,5 +1,6 @@
 import { createSignal, createEffect, createMemo, For, Show } from "solid-js";
 import { tempState } from "../../../state";
+import { formatDateTime } from "../../../core/formatTimestamp.js";
 import { notify } from "../../utility/notifications/Notifications.jsx";
 import { parseMarkdown } from "../ParseMarkdown.jsx";
 import "./embeds.css";
@@ -185,7 +186,7 @@ export function PollEmbed(props) {
         </span>
         <Show when={pollData().expires_at && !pollData().ended}>
           <span>
-            Ends {new Date(pollData().expires_at * 1000).toLocaleString()}
+            Ends {formatDateTime(pollData().expires_at * 1000)}
           </span>
         </Show>
       </div>

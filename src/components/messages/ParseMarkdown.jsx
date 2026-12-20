@@ -1,5 +1,6 @@
 import { For, createResource, createSignal, Show } from "solid-js";
 import { setPreview } from "../../App";
+import { formatDate, formatDateTime, formatTime } from "../../core/formatTimestamp.js";
 import { openPopout } from "../rightSidebar/memberList/popout.jsx";
 import { twemojiUrl } from "./twemoji.js";
 import { getEmbedProvider } from "./embeds/registry.jsx";
@@ -133,7 +134,7 @@ export function Embed(props) {
 
         {embed.timestamp && (
           <div class="embed_timestamp">
-            {new Date(embed.timestamp).toLocaleString()}
+            {formatDateTime(embed.timestamp)}
           </div>
         )}
       </div>
@@ -649,38 +650,38 @@ function renderToken(token, depth = 0) {
         }
 
         case "t":
-          return date.toLocaleTimeString([], {
+          return formatTime(date, {
             hour: "numeric",
             minute: "2-digit",
           });
 
         case "T":
-          return date.toLocaleTimeString();
+          return formatTime(date);
 
         case "d":
-          return date.toLocaleDateString();
+          return formatDate(date);
 
         case "D":
-          return date.toLocaleDateString([], {
+          return formatDate(date, {
             year: "numeric",
             month: "long",
             day: "numeric",
           });
 
         case "f":
-          return date.toLocaleString([], {
+          return formatDateTime(date, {
             dateStyle: "medium",
             timeStyle: "short",
           });
 
         case "F":
-          return date.toLocaleString([], {
+          return formatDateTime(date, {
             dateStyle: "full",
             timeStyle: "long",
           });
 
         default:
-          return date.toLocaleString();
+          return formatDateTime(date);
       }
     }
 
