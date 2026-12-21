@@ -972,6 +972,23 @@ function applyUserPatch(connection, ref, patch) {
   syncActive(connection);
 }
 
+function patchChannelVoiceState(connection, channelName, updater) {
+  if (!channelName) return;
+  let changed = false;
+  const next = connection.state.channels.map((ch) => {
+    if (ch?.name !== channelName) return ch;
+    const current = Array.isArray(ch.voice_state) ? ch.voice_state : [];
+    const updated = updater(current);
+    if (updated === current) return ch;
+    changed = true;
+    return { ...ch, voice_state: updated };
+  });
+  if (changed) {
+    connection.state.channels = next;
+    syncActive(connection);
+  }
+}
+
 export function patchConnectionMembers(username, patch) {
   if (!username || !patch) return;
   const target = username.toLowerCase();
@@ -1476,6 +1493,59 @@ function handlePacketInner(connection, packet) {
       }
       break;
     }
+    case "voice_state": {
+      const list = Array.isArray(packet.val)
+        ? packet.val
+        : packet.val?.participants ?? [];
+      const entries = list.map((u) => ({
+        id: u.id,
+        username: u.username,
+        muted: !!u.muted,
+      }));
+      patchChannelVoiceState(connection, packet.channel, () => entries);
+      break;
+    }
+
+    case "voice_user_joined": {
+      const v = packet.val ?? packet.user;
+      if (!v?.username) break;
+      const entry = { id: v.id, username: v.username, muted: !!v.muted };
+      patchChannelVoiceState(connection, packet.channel, (list) =>
+        list.some((u) => u?.username === v.username)
+          ? list.map((u) =>
+              u?.username === v.username ? { ...u, ...entry } : u,
+            )
+          : [...list, entry],
+      );
+      break;
+    }
+
+    case "voice_user_updated": {
+      const v = packet.val ?? packet.user;
+      if (!v?.username) break;
+      patchChannelVoiceState(connection, packet.channel, (list) => {
+        if (!list.some((u) => u?.username === v.username)) return list;
+        return list.map((u) =>
+          u?.username === v.username
+            ? { ...u, id: v.id ?? u.id, muted: !!v.muted }
+            : u,
+        );
+      });
+      break;
+    }
+
+    case "voice_user_left": {
+      const v = packet.val ?? packet.user;
+      const username =
+        typeof v === "string" ? v : v?.username ?? packet.username;
+      if (!username) break;
+      patchChannelVoiceState(connection, packet.channel, (list) => {
+        if (!list.some((u) => u?.username === username)) return list;
+        return list.filter((u) => u?.username !== username);
+      });
+      break;
+    }
+
     default:
       break;
   }

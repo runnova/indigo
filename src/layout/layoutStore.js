@@ -7,7 +7,8 @@ export const CHAN_MIME = "application/x-indigo-channel";
 let seq = 0;
 const nid = (p) => `${p}${Date.now().toString(36)}${(seq++).toString(36)}`;
 
-export const tabKey = (t) => `${t.src}|${t.channel}|${t.threadId ?? ""}`;
+export const tabKey = (t) =>
+  `${t.src}|${t.channel}|${t.threadId ?? ""}${t.kind ? `|${t.kind}` : ""}`;
 
 export function makeTab(d) {
   return {
@@ -18,6 +19,7 @@ export function makeTab(d) {
     channel: d.channel,
     title: d.title ?? d.channel,
     threadId: d.threadId ?? null,
+    kind: d.kind ?? null,
   };
 }
 
@@ -150,6 +152,50 @@ export function openTab(data, { groupId, replaceActive = false } = {}) {
       else g.tabs.splice(ai + 1, 0, tab);
 
       g.active = tab.id;
+    }),
+  );
+}
+
+// Opens a tab in a new pane split off the given group (beside it), or focuses
+// the tab if that exact tab is already open somewhere.
+export function openTabBeside(
+  data,
+  { groupId, side = "right", ratio = 0.5 } = {},
+) {
+  setLayout(
+    produce((s) => {
+      const key = tabKey(data);
+      for (const g of listGroups(s.root)) {
+        const existing = g.tabs.find((t) => tabKey(t) === key);
+        if (existing) {
+          g.active = existing.id;
+          s.focusedGroup = g.id;
+          return;
+        }
+      }
+
+      const target =
+        findNode(s.root, groupId ?? s.focusedGroup) ?? listGroups(s.root)[0];
+      const tab = makeTab(data);
+      const ng = newGroup([tab]);
+      const dir = side === "left" || side === "right" ? "row" : "col";
+      const before = side === "left" || side === "top";
+      const r = Math.min(0.9, Math.max(0.1, ratio));
+
+      const split = {
+        type: "split",
+        id: nid("s"),
+        dir,
+        children: before ? [ng, target] : [target, ng],
+        sizes: before ? [r, 1 - r] : [1 - r, r],
+      };
+
+      const p = findParent(s.root, target.id);
+      if (p) p.parent.children[p.index] = split;
+      else s.root = split;
+
+      finish(s);
+      s.focusedGroup = ng.id;
     }),
   );
 }

@@ -5,6 +5,7 @@ import {
   Show,
   createEffect,
   onMount,
+  onCleanup,
 } from "solid-js";
 import "./../emojiPicker.css";
 import { HiOutlineMagnifyingGlass, HiOutlineSparkles } from "solid-icons/hi";
@@ -36,9 +37,218 @@ const GROUP_ICONS = {
 
 const GROUPS = [...new Set(emojis.map((e) => e.group))].sort((a, b) => a - b);
 
+const GROUP_NAMES = {
+  0: "Smileys & Emotion",
+  1: "People & Body",
+  2: "Component",
+  3: "Animals & Nature",
+  4: "Food & Drink",
+  5: "Travel & Places",
+  6: "Activities",
+  7: "Objects",
+  8: "Symbols",
+  9: "Flags",
+};
+
+const MAX_COLS = 8;
+const GAP = 4;
+const MIN_TILE = 20;
+const MAX_TILE = 36;
+const HEADER_H = 26;
+const SECTION_PAD = 10;
+const OVERSCAN = 140;
+
+function EmojiTile(props) {
+  const emoji = () => props.emoji;
+
+  return (
+    <button
+      type="button"
+      class={`emoji_tile ${emoji().custom ? "custom_emoji" : "unicode_emoji"}`}
+      title={emoji().custom ? emoji().name : emoji().annotation}
+      onClick={() => props.onSelect(emoji())}
+    >
+      <Show
+        when={emoji().custom}
+        fallback={
+          state.settings.twemoji ? (
+            <img
+              class="twemoji"
+              src={twemojiUrl(emoji().emoji)}
+              alt={emoji().emoji}
+              draggable={false}
+              loading="lazy"
+            />
+          ) : (
+            emoji().emoji
+          )
+        }
+      >
+        <img src={customEmojiUrl(emoji().src, emoji().id)} alt={emoji().name} />
+      </Show>
+    </button>
+  );
+}
+
+function EmojiBrowser(props) {
+  let scrollEl;
+  const [view, setView] = createSignal({ w: 320, h: 240 });
+  const [scrollTop, setScrollTop] = createSignal(0);
+
+  const measure = () => {
+    if (!scrollEl) return;
+    setView({ w: scrollEl.clientWidth, h: scrollEl.clientHeight });
+  };
+
+  onMount(() => {
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (scrollEl) ro.observe(scrollEl);
+    onCleanup(() => ro.disconnect());
+  });
+
+  createEffect(() => {
+    props.sections();
+    scrollEl?.scrollTo({ top: 0 });
+    setScrollTop(0);
+  });
+
+  const cols = createMemo(() =>
+    Math.min(
+      MAX_COLS,
+      Math.max(1, Math.floor((view().w + GAP) / (MIN_TILE + GAP))),
+    ),
+  );
+
+  const tile = createMemo(() => {
+    const c = cols();
+    const t = Math.floor((view().w - GAP * (c - 1)) / c);
+    return Math.max(MIN_TILE, Math.min(MAX_TILE, t));
+  });
+
+  const rowH = () => tile() + GAP;
+
+  const layout = createMemo(() => {
+    const c = cols();
+    const rh = rowH();
+    let y = 0;
+    const sections = props.sections().map((sec) => {
+      const rows = [];
+      for (let i = 0; i < sec.items.length; i += c) {
+        rows.push({
+          y: HEADER_H + rows.length * rh,
+          items: sec.items.slice(i, i + c),
+        });
+      }
+      const height = HEADER_H + rows.length * rh + SECTION_PAD;
+      const s = { ...sec, top: y, height, rows };
+      y += height;
+      return s;
+    });
+    return { sections, total: y };
+  });
+
+  const inView = (top, bottom) =>
+    bottom >= scrollTop() - OVERSCAN &&
+    top <= scrollTop() + view().h + OVERSCAN;
+
+  const activeKey = () => {
+    const y = scrollTop() + HEADER_H;
+    let cur = layout().sections[0]?.key ?? null;
+    for (const s of layout().sections) {
+      if (s.top <= y) cur = s.key;
+    }
+    return cur;
+  };
+
+  const jumpTo = (s) => scrollEl?.scrollTo({ top: s.top, behavior: "smooth" });
+
+  return (
+    <div class="x fill emoji_browser">
+      <Show when={props.showNav?.()}>
+        <div class="emoji_categories y">
+          <For each={layout().sections}>
+            {(s) => (
+              <button
+                type="button"
+                class="emoji_category"
+                classList={{ active: activeKey() === s.key }}
+                title={s.title}
+                onClick={() => jumpTo(s)}
+              >
+                <Show
+                  when={s.icon}
+                  fallback={
+                    <span class="emoji_category_badge">{s.badge ?? "?"}</span>
+                  }
+                >
+                  <img src={s.icon} alt="" />
+                </Show>
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+
+      <div
+        class="emoji_scroll"
+        ref={scrollEl}
+        onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+      >
+        <div
+          class="emoji_scroll_inner"
+          style={{ height: `${layout().total}px` }}
+        >
+          <For each={layout().sections}>
+            {(s) => (
+              <div class="emoji_section" style={{ height: `${s.height}px` }}>
+                <div
+                  class="emoji_section_header"
+                  style={{ height: `${HEADER_H}px` }}
+                >
+                  <Show
+                    when={s.icon}
+                    fallback={
+                      <span class="emoji_section_badge">{s.badge ?? "?"}</span>
+                    }
+                  >
+                    <img src={s.icon} alt="" />
+                  </Show>
+                  <span class="emoji_section_title">{s.title}</span>
+                </div>
+
+                <For each={s.rows}>
+                  {(row) => (
+                    <Show when={inView(s.top + row.y, s.top + row.y + rowH())}>
+                      <div
+                        class="emoji_row"
+                        style={{
+                          top: `${row.y}px`,
+                          height: `${tile()}px`,
+                          gap: `${GAP}px`,
+                          "--emoji-tile": `${tile()}px`,
+                        }}
+                      >
+                        <For each={row.items}>
+                          {(emoji) => (
+                            <EmojiTile emoji={emoji} onSelect={props.onSelect} />
+                          )}
+                        </For>
+                      </div>
+                    </Show>
+                  )}
+                </For>
+              </div>
+            )}
+          </For>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function EmojiPicker(props) {
   const [query, setQuery] = createSignal("");
-  const [group, setGroup] = createSignal(0);
   const [tab, setTab] = createSignal("emoji");
   const [gifs, setGifs] = createSignal([]);
   const [gifLoading, setGifLoading] = createSignal(false);
@@ -111,17 +321,6 @@ export default function EmojiPicker(props) {
       name: server.name ?? server.src,
       icon: server.icon ?? null,
     }));
-  });
-
-  const [customServer, setCustomServer] = createSignal(null);
-
-  const activeCustomServer = createMemo(() => {
-    return (
-      customServer() ??
-      tempState.conn?.serverInfo?.()?.src ??
-      emojiServers()[0]?.src ??
-      null
-    );
   });
 
   const customEmojisFor = (src) => {
@@ -198,13 +397,7 @@ export default function EmojiPicker(props) {
   const results = createMemo(() => {
     const q = query().trim().toLowerCase();
 
-    if (!q) {
-      if (group() === "custom") {
-        return customEmojisFor(activeCustomServer());
-      }
-
-      return grouped().get(group()) ?? [];
-    }
+    if (!q) return [];
 
     const unicodeMatches = emojis.filter((emoji) => {
       const searchable = [
@@ -225,6 +418,39 @@ export default function EmojiPicker(props) {
     );
 
     return [...customMatches, ...unicodeMatches];
+  });
+
+  const sections = createMemo(() => {
+    if (query().trim()) {
+      return [{ key: "search", title: "Results", badge: "🔎", items: results() }];
+    }
+
+    const out = [];
+
+    for (const server of emojiServers()) {
+      const items = customEmojisFor(server.src);
+      if (!items.length) continue;
+      out.push({
+        key: `custom:${server.src}`,
+        title: server.name,
+        icon: server.icon,
+        badge: server.name?.[0] ?? "?",
+        items,
+      });
+    }
+
+    for (const id of GROUPS) {
+      const items = grouped().get(id);
+      if (!items?.length) continue;
+      out.push({
+        key: `group:${id}`,
+        title: GROUP_NAMES[id] ?? `Group ${id}`,
+        badge: GROUP_ICONS[id] ?? "❓",
+        items,
+      });
+    }
+
+    return out;
   });
 
   return (
@@ -424,91 +650,15 @@ export default function EmojiPicker(props) {
           </>
         }
       >
-        <div class="x fill">
-          <Show when={!query().trim()}>
-            <div class="emoji_categories y">
-              <For each={emojiServers()}>
-                {(server) => (
-                  <button
-                    type="button"
-                    class="emoji_category"
-                    classList={{
-                      active:
-                        group() === "custom" &&
-                        activeCustomServer() === server.src,
-                    }}
-                    title={server.name}
-                    onClick={() => {
-                      setCustomServer(server.src);
-                      setGroup("custom");
-                    }}
-                  >
-                    <Show when={server.icon} fallback={server.name?.[0] ?? "?"}>
-                      <img src={server.icon} alt="" />
-                    </Show>
-                  </button>
-                )}
-              </For>
-
-              <For each={GROUPS}>
-                {(id) => (
-                  <button
-                    type="button"
-                    class="emoji_category"
-                    classList={{
-                      active: group() === id,
-                    }}
-                    title={`Group ${id}`}
-                    onClick={() => setGroup(id)}
-                  >
-                    {GROUP_ICONS[id] ?? "❓"}
-                  </button>
-                )}
-              </For>
-            </div>
-          </Show>
-
-          <div class="emoji_grid">
-            <For each={results()}>
-              {(emoji) => (
-                <button
-                  type="button"
-                  class={emoji.custom ? "custom_emoji" : "unicode_emoji"}
-                  title={emoji.custom ? emoji.name : emoji.annotation}
-                  onClick={() => {
-                    props.onSelect(
-                      emoji.custom
-                        ? `<emoji:${emoji.src}/${emoji.id}>`
-                        : emoji.emoji,
-                    );
-                  }}
-                >
-                  <Show
-                    when={emoji.custom}
-                    fallback={
-                      state.settings.twemoji ? (
-                        <img
-                          class="twemoji"
-                          src={twemojiUrl(emoji.emoji)}
-                          alt={emoji.emoji}
-                          draggable={false}
-                          loading="lazy"
-                        />
-                      ) : (
-                        emoji.emoji
-                      )
-                    }
-                  >
-                    <img
-                      src={customEmojiUrl(emoji.src, emoji.id)}
-                      alt={emoji.name}
-                    />
-                  </Show>
-                </button>
-              )}
-            </For>
-          </div>
-        </div>
+        <EmojiBrowser
+          sections={sections}
+          showNav={() => !query().trim()}
+          onSelect={(emoji) =>
+            props.onSelect(
+              emoji.custom ? `<emoji:${emoji.src}/${emoji.id}>` : emoji.emoji,
+            )
+          }
+        />
       </Show>
     </div>
   );

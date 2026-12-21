@@ -11,6 +11,7 @@ export const [emojiPicker, setEmojiPicker] = createStore({
   open: false,
   x: 0,
   y: 0,
+  owner: null,
   onSelect: null,
 });
 

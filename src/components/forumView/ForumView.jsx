@@ -51,6 +51,7 @@ export function ForumView(props) {
         serverSrc={props.serverSrc}
         conn={props.conn}
         active={props.active}
+        groupId={props.groupId}
         sendRequest={props.sendRequest}
         wsMessages={props.wsMessages}
         onReady={props.onReady}
@@ -59,6 +60,7 @@ export function ForumView(props) {
       <MessageComposer
         channel={props.channel}
         thread={state.current.thread}
+        groupId={props.groupId}
         onSend={(content, attachments) => {
           props.conn.send({
             cmd: "message_new",

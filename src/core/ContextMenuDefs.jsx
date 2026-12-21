@@ -46,6 +46,7 @@ import {
 } from "../components/serverSidebar/groups.js";
 import { translateTextToEnglish } from "./services/translate.js";
 import { openTreeDialog } from "../components/utility/treeDialog/TreeDialog.jsx";
+import { openVoiceChat } from "../components/voiceChannel/voiceChat.js";
 
 const removeServer = (src) => {
   setState("servers", (servers) =>
@@ -77,6 +78,30 @@ const markServerAsRead = (src) => {
 const markChannelAsRead = (serverSrc, channelName) => {
   if (!serverSrc || !channelName) return;
   setUnreads("servers", serverSrc, channelName, { count: 0, ping_count: 0 });
+};
+
+const openVoiceChatAction = (el) => {
+  const channelName = el?.dataset?.name;
+  if (!channelName) return [];
+  const channel = tempState.conn?.channels?.().find((c) => c.name === channelName);
+  if (channel?.type !== "voice") return [];
+  return [
+    {
+      label: "Open chat",
+      icon: HiOutlineChatBubbleLeftRight,
+      fn: () => {
+        const server = state.current.server;
+        if (!server) return;
+        openVoiceChat({
+          src: server.src,
+          serverName: server.name ?? server.src,
+          icon: server.icon ?? null,
+          channel: channel.name,
+          title: channel.display_name || channel.name,
+        });
+      },
+    },
+  ];
 };
 
 const markGroupAsRead = (groupId) => {
@@ -238,6 +263,7 @@ SystemContextMenu.init([
     "data-context": "channel",
     actions: (el) => [
       ...nicknameActions(el),
+      ...openVoiceChatAction(el),
       {
         label: (el) => {
           const serverSrc = state.current.server?.src;

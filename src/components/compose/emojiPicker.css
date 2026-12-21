@@ -128,3 +128,111 @@
   aspect-ratio: 1;
   object-fit: contain;
 }
+
+.emoji_browser {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.emoji_scroll {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-snap-type: y proximity;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+  padding: 0 .5em;
+}
+
+.emoji_scroll_inner {
+  position: relative;
+  width: 100%;
+}
+
+.emoji_section {
+  position: relative;
+  width: 100%;
+  scroll-snap-align: start;
+}
+
+.emoji_section_header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: .35em;
+  box-sizing: border-box;
+  padding: 0 .2em;
+  font-size: 11px;
+  letter-spacing: .04em;
+  color: var(--fg-dim, rgba(255, 255, 255, 0.55));
+  background: var(--bg-two, #111);
+}
+
+.emoji_section_header img {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.emoji_section_title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.emoji_section_badge,
+.emoji_category_badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.emoji_row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  gap: 4px;
+  contain: layout style;
+}
+
+.emoji_tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--emoji-tile, 36px);
+  height: var(--emoji-tile, 36px);
+  padding: 0;
+  border: 0;
+  border-radius: .3em;
+  background: transparent;
+  color: inherit;
+  font-size: calc(var(--emoji-tile, 36px) * 0.67);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.emoji_tile:hover {
+  background-color: var(--diff-one);
+}
+
+.emoji_tile img {
+  width: 80%;
+  height: 80%;
+  object-fit: contain;
+  pointer-events: none;
+  border-radius: 0;
+}

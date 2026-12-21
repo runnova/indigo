@@ -1,56 +1,129 @@
-import { HiOutlineSpeakerXMark, HiOutlineSpeakerWave } from "solid-icons/hi";
 import { Show } from "solid-js";
+import {
+  HiOutlineComputerDesktop,
+  HiOutlineSpeakerWave,
+  HiOutlineSpeakerXMark,
+  HiOutlineVideoCamera,
+} from "solid-icons/hi";
 import { setUserMuted, setUserVolume } from "../../core/voiceClient";
 import { StatusDot } from "./VoiceChannelView";
 
 export function Participant(props) {
-    return (
-        <div class={"voice_channel_participant y" + (props.speaking ? " speaking" : "")}>
-            <StatusDot state={props.state} />
+  const p = () => props.participant ?? {};
+  const username = () => p().username ?? props.username ?? "Unknown";
+  const speaking = () => !!p().speaking;
+  const muted = () => !!p().muted;
+  const locallyMuted = () => !!p().locallyMuted;
+  const volume = () => p().localVolume ?? 1;
+  const connection = () => p().connection ?? "connected";
+  const stream = () => props.stream ?? null;
+  const streamLabel = () =>
+    (props.isSelf ? "Your" : `${username()}'s`) +
+    (stream()?.kind === "screen" ? " screen share" : " camera");
 
-            <div class="pfpWO">
-                <img
-                    src={`https://avatars.rotur.dev/${props.username}`}
-                    alt=""
-                    class={"pfp " + (!props.renderOverlay ? "overlayless" : "")}
-                    loading="lazy" />
-
-                {props.renderOverlay && (
-                    <img
-                        src={`https://avatars.rotur.dev/.overlay/${props.username}`}
-                        alt=""
-                        class="overlay"
-                        loading="lazy" />
-                )}
-            </div>
-
-            <span>{props.username}</span>
-
-            <Show when={props.muted}>
-                <HiOutlineSpeakerXMark />
-            </Show>
-
-            <Show when={!props.isSelf}>
-                <div class="voice_channel_participant_controls x">
-                    <button
-                        type="button"
-                        class="voice_channel_btn_icon small"
-                        aria-pressed={props.locallyMuted}
-                        title={props.locallyMuted ? "Unmute for me" : "Mute for me"}
-                        onClick={() => setUserMuted(props.peerId, !props.locallyMuted)}
-                    >
-                        {props.locallyMuted ? <HiOutlineSpeakerXMark /> : <HiOutlineSpeakerWave />}
-                    </button>
-                    <input
-                        type="range"
-                        min="0"
-                        max="2"
-                        step="0.1"
-                        value={props.localVolume}
-                        title="Volume"
-                        onInput={(e) => setUserVolume(props.peerId, parseFloat(e.currentTarget.value))} />
-                </div>
-            </Show>
+  return (
+    <div
+      class={
+        "voice_channel_participant y" +
+        (speaking() ? " speaking" : "") +
+        (props.isSelf ? " self" : "") +
+        (stream() ? " streaming clickable" : "") +
+        (stream()?.focused ? " focused_stream" : "")
+      }
+      tabIndex={stream() ? 0 : undefined}
+      title={
+        stream()
+          ? stream()?.focused
+            ? "Stop watching"
+            : `Watch ${streamLabel()}`
+          : undefined
+      }
+      onClick={() => stream() && props.onStreamClick?.(stream())}
+      onKeyDown={(e) => {
+        if (!stream() || e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          props.onStreamClick?.(stream());
+        }
+      }}
+    >
+      <div class="voice_participant_card y">
+        <div class="pfpWO">
+          <img
+            src={`https://avatars.rotur.dev/${username()}`}
+            alt=""
+            class={"pfp " + (!props.renderOverlay ? "overlayless" : "")}
+            loading="lazy"
+          />
+          <Show when={props.renderOverlay}>
+            <img
+              src={`https://avatars.rotur.dev/.overlay/${username()}`}
+              alt=""
+              class="overlay"
+              loading="lazy"
+            />
+          </Show>
         </div>
-    );
+
+        <div class="voice_participant_name">{username()}</div>
+      </div>
+
+      <Show when={!props.isSelf && p().peer_id}>
+        <div
+          class="voice_channel_participant_controls x"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            class="voice_channel_btn_icon small"
+            aria-pressed={locallyMuted()}
+            title={locallyMuted() ? "Unmute for me" : "Mute for me"}
+            onClick={() => setUserMuted(p().peer_id, !locallyMuted())}
+          >
+            {locallyMuted() ? (
+              <HiOutlineSpeakerXMark />
+            ) : (
+              <HiOutlineSpeakerWave />
+            )}
+          </button>
+          <input
+            type="range"
+            min="0"
+            max="2"
+            step="0.05"
+            value={volume()}
+            title={`Volume ${Math.round(volume() * 100)}%`}
+            onInput={(e) =>
+              setUserVolume(p().peer_id, parseFloat(e.currentTarget.value))
+            }
+          />
+        </div>
+      </Show>
+
+      <div class="voice_participant_flags x">
+        <Show when={!props.isSelf}>
+          <StatusDot state={connection()} />
+        </Show>
+        <Show when={props.isSelf}>
+          <span class="voice_participant_you">you</span>
+        </Show>
+        <Show when={stream()}>
+          <span class="voice_participant_stream_badge x" title={streamLabel()}>
+            <Show
+              when={stream()?.kind === "screen"}
+              fallback={<HiOutlineVideoCamera />}
+            >
+              <HiOutlineComputerDesktop />
+            </Show>
+            {stream()?.kind === "screen" ? "screen" : "camera"}
+          </span>
+        </Show>
+        <Show when={muted()}>
+          <span class="voice_participant_muted" title="Muted">
+            <HiOutlineSpeakerXMark />
+          </span>
+        </Show>
+      </div>
+    </div>
+  );
 }

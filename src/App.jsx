@@ -70,7 +70,6 @@ import "./styles/fun.css";
 import Home from "./components/home/Home.jsx";
 
 import { VoiceChannelView } from "./components/voiceChannel/VoiceChannelView.jsx";
-import { bindVoiceEvents } from "./core/voiceClient.js";
 
 import ContextMenu from "./components/Contextmenu.jsx";
 import { AnimatedPanel } from "./components/AnimatedPanel.jsx";
@@ -195,7 +194,6 @@ function App() {
 
   tempState.conn = activeConn;
   tempState.notify = notify;
-  bindVoiceEvents(activeConn);
 
   const [showLoader, setShowLoader] = createSignal(true);
 

@@ -1049,14 +1049,11 @@ iframe#rotur-auth {
     }
 }
 
-.emoji_button_wrapper {
-    position: relative;
-}
-
 .emoji_popup {
     position: absolute;
     bottom: 58px;
     right: 0;
+    max-width: 100%;
     z-index: 1000;
 
     .x.fill {
@@ -1068,6 +1065,7 @@ iframe#rotur-auth {
     }
 
     & > .emoji_picker {
+        max-width: calc(100% - 1em);
         width: 375px;
         min-height: 300px;
         height: 40vh;

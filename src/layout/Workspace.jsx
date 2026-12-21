@@ -10,7 +10,7 @@ import {
   onMount,
   untrack,
 } from "solid-js";
-import { HiOutlineArrowPath, HiOutlinePlus, HiOutlineViewColumns, HiOutlineXMark } from "solid-icons/hi";
+import { HiOutlineArrowPath, HiOutlineChatBubbleLeftRight, HiOutlinePlus, HiOutlineViewColumns, HiOutlineXMark } from "solid-icons/hi";
 
 import {
   state,
@@ -50,6 +50,28 @@ const TABBAR_H = 35;
 const EDGE = 0.25;
 
 const [showTabBar, setShowTabBar] = createSignal({});
+const [autoTabBar, setAutoTabBar] = createSignal({});
+const autoBarTimers = new Map();
+
+function clearAutoBar(gid) {
+  clearTimeout(autoBarTimers.get(gid));
+  autoBarTimers.delete(gid);
+  setAutoTabBar((m) => {
+    if (!m[gid]) return m;
+    const next = { ...m };
+    delete next[gid];
+    return next;
+  });
+}
+
+function revealTabBar(gid, ms = 2500) {
+  clearTimeout(autoBarTimers.get(gid));
+  setAutoTabBar((m) => (m[gid] ? m : { ...m, [gid]: true }));
+  autoBarTimers.set(
+    gid,
+    setTimeout(() => clearAutoBar(gid), ms),
+  );
+}
 
 export function TabBarToggle() {
   const group = createMemo(() => findNode(layout.root, layout.focusedGroup));
@@ -59,10 +81,15 @@ export function TabBarToggle() {
     <Show when={group()?.tabs.length === 1}>
       <button
         class="ws-tabbar-toggle"
-        classList={{ active: !!showTabBar()[gid()] }}
+        classList={{ active: !!showTabBar()[gid()] || !!autoTabBar()[gid()] }}
         title="Toggle tab bar"
         aria-label="Toggle tab bar"
-        onClick={() => setShowTabBar((m) => ({ ...m, [gid()]: !m[gid()] }))}
+        onClick={() => {
+          const id = gid();
+          const wasVisible = !!showTabBar()[id] || !!autoTabBar()[id];
+          clearAutoBar(id);
+          setShowTabBar((m) => ({ ...m, [id]: !wasVisible }));
+        }}
       >
         <HiOutlineViewColumns />
       </button>
@@ -170,11 +197,11 @@ function PaneContent(props) {
           </div>
         }
       >
-        {info()?.type === "voice" ? (
+        {info()?.type === "voice" && props.tab.kind !== "chat" ? (
           <VoiceChannelView
             channel={props.tab.channel}
             server={serverObj()}
-            conn={state.current.server?.src === props.tab.src ? activeConn : pconn}
+            conn={pconn}
           />
         ) : info()?.type === "forum" ? (
           <ForumView
@@ -182,23 +209,48 @@ function PaneContent(props) {
             serverSrc={props.tab.src}
             conn={pconn}
             active={props.active}
+            groupId={props.groupId}
             sendRequest={pconn.send}
             wsMessages={pconn.lastEvent}
             onReady={(api) => props.registerApi(props.tab.id, api)}
           />
         ) : (
           <>
+            <Show when={props.tab.kind === "chat"}>
+              <div class="voice_chat_header x">
+                <span class="voice_chat_header_title x">
+                  <HiOutlineChatBubbleLeftRight />
+                  <span>
+                    {info()?.display_name || info()?.name || props.tab.channel}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  class="voice_chat_close"
+                  title="Close chat"
+                  aria-label="Close chat"
+                  onClick={() => closeTab(props.groupId, props.tab.id)}
+                >
+                  <HiOutlineXMark />
+                </button>
+              </div>
+            </Show>
             <VirtualMessageList
               channel={props.tab.channel}
               threadId={props.tab.threadId}
               serverSrc={props.tab.src}
               conn={pconn}
               active={props.active}
+              groupId={props.groupId}
               sendRequest={pconn.send}
               wsMessages={pconn.lastEvent}
               onReady={(api) => props.registerApi(props.tab.id, api)}
             />
-            <MessageComposer channel={props.tab.channel} thread={thread()} />
+            <MessageComposer
+              channel={props.tab.channel}
+              thread={thread()}
+              groupId={props.groupId}
+            />
           </>
         )}
       </Show>
@@ -226,7 +278,13 @@ export function Workspace() {
 
   const barVisible = (gid) => {
     const g = groupById()[gid];
-    return !!g && (g.tabs.length > 1 || !!showTabBar()[gid]);
+    return (
+      !!g &&
+      (g.tabs.length > 1 ||
+        !!showTabBar()[gid] ||
+        !!autoTabBar()[gid] ||
+        dragging())
+    );
   };
   const barH = (gid) => (barVisible(gid) ? TABBAR_H : 0);
 
@@ -304,13 +362,17 @@ export function Workspace() {
       state.current.thread?.id ?? ""
     }`;
 
+  // Compares tabs by channel only, so a voice channel and its chat pane count
+  // as the same channel.
+  const tabChannelKey = (t) => `${t.src}|${t.channel}|${t.threadId ?? ""}`;
+
   let syncing = false;
 
   createEffect(
     on(
       focusedTab,
       async (tab) => {
-        if (!tab || tabKey(tab) === untrack(currentKey)) return;
+        if (!tab || tabChannelKey(tab) === untrack(currentKey)) return;
         syncing = true;
         try {
           await switchToChannel(tab.src, tab.channel, tab.threadId || undefined);
@@ -330,7 +392,7 @@ export function Workspace() {
     if (syncing || !src || !channel) return;
 
     const ft = untrack(focusedTab);
-    if (ft && tabKey(ft) === `${src}|${channel}|${threadId ?? ""}`) return;
+    if (ft && tabChannelKey(ft) === `${src}|${channel}|${threadId ?? ""}`) return;
 
     const info = untrack(() =>
       getPaneConn(src)
@@ -383,6 +445,23 @@ export function Workspace() {
 
   const [dragging, setDragging] = createSignal(false);
   const [hover, setHover] = createSignal(null);
+
+  const seenTabs = new Map();
+  createEffect(() => {
+    const gs = groups();
+    for (const g of gs) {
+      const ids = new Set(g.tabs.map((t) => t.id));
+      const prev = seenTabs.get(g.id);
+      if (prev && [...ids].some((id) => !prev.has(id))) revealTabBar(g.id);
+      seenTabs.set(g.id, ids);
+    }
+    for (const id of [...seenTabs.keys()]) {
+      if (!gs.some((g) => g.id === id)) seenTabs.delete(id);
+    }
+  });
+  onCleanup(() => {
+    for (const id of [...autoBarTimers.keys()]) clearAutoBar(id);
+  });
 
   let lastOver = 0;
   const cancelStale = () => {
@@ -638,6 +717,7 @@ export function Workspace() {
               >
                 <PaneContent
                   tab={tab}
+                  groupId={gid()}
                   active={() => layout.focusedGroup === gid()}
                   registerApi={registerApi}
                 />

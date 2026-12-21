@@ -164,6 +164,56 @@
   position: relative;
 }
 
+.voice_chat_header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5em;
+  flex: none;
+  padding: .2em .2em .55em;
+  margin-bottom: .35em;
+  border-bottom: var(--br-thicc) solid var(--ws-line);
+}
+
+.voice_chat_header_title {
+  align-items: center;
+  gap: .4em;
+  min-width: 0;
+  font-size: 1em;
+  font-weight: 600;
+  color: var(--fg-one, #fff);
+}
+
+.voice_chat_header_title svg {
+  flex: none;
+  opacity: .7;
+}
+
+.voice_chat_header_title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice_chat_close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.9em;
+  height: 1.9em;
+  padding: .45em;
+  border: 0;
+  border-radius: var(--br-mid);
+  background: transparent;
+  color: var(--fg-dim, rgba(255, 255, 255, 0.6));
+  cursor: pointer;
+}
+
+.voice_chat_close:hover {
+  color: var(--fg-one, #fff);
+  background: var(--diff-two);
+}
+
 .ws-splitter {
   position: absolute;
   z-index: 5;

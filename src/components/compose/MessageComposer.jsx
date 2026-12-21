@@ -59,6 +59,9 @@ export default function MessageComposer(props) {
   const [giftOpen, setGiftOpen] = createSignal(false);
   const [hasText, setHasText] = createSignal(false);
 
+  const isPickerOwner = () =>
+    emojiPicker.open && emojiPicker.owner === (props.groupId ?? null);
+
   const previewGallery = () =>
     attachments
       .filter((attachment) => attachment.preview)
@@ -709,12 +712,15 @@ export default function MessageComposer(props) {
             <button
               class="icon_button"
               onPointerDown={(e) => e.preventDefault()}
-              onClick={() => setEmojiPicker("open", (open) => !open)}
+              onClick={() => {
+                if (isPickerOwner()) setEmojiPicker({ open: false, owner: null });
+                else setEmojiPicker({ open: true, owner: props.groupId ?? null });
+              }}
             >
               <HiOutlineFaceSmile />
             </button>
 
-            <Show when={emojiPicker.open}>
+            <Show when={isPickerOwner()}>
               <div class="emoji_popup">
                 <EmojiPicker
                   src={state.current.server?.src}
@@ -727,6 +733,7 @@ export default function MessageComposer(props) {
 
                     setEmojiPicker({
                       open: false,
+                      owner: null,
                       onSelect: null,
                     });
                   }}

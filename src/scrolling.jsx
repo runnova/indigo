@@ -1252,6 +1252,7 @@ export function VirtualMessageList(props) {
 
                 setEmojiPicker({
                   open: true,
+                  owner: props.groupId ?? null,
                   onSelect: (emoji) => {
                     props.conn.send({
                       cmd: "reaction_new",
