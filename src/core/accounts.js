@@ -1,6 +1,13 @@
 
 import { state } from "../state";
 import { fetchBlockedUsers } from "./blocked";
+import {
+  getItem,
+  setItem,
+  removeItem,
+  keys as storageKeys,
+  flushStorage,
+} from "./storage/kv.js";
 
 const ACCOUNTS_KEY = "indigo_accounts";
 const SDK_STORAGE_KEY = "rotur:app_8e2233f6e4b5a577";
@@ -13,7 +20,7 @@ export function isSwitchingAccount() {
 
 export function getAccounts() {
   try {
-    const raw = localStorage.getItem(ACCOUNTS_KEY);
+    const raw = getItem(ACCOUNTS_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -22,7 +29,35 @@ export function getAccounts() {
 }
 
 function setAccounts(accounts) {
-  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+  setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+}
+
+function isGenericName(name) {
+  return !name || name === "Unknown" || name === "Token Account";
+}
+
+function findAccountIndex(accounts, data) {
+  const userId = data?.user?.id;
+  if (userId != null) {
+    const idx = accounts.findIndex(
+      (a) => (a.userId ?? a.data?.user?.id) === userId,
+    );
+    if (idx >= 0) return idx;
+  }
+
+  const username = data?.user?.username?.toLowerCase();
+  if (username && !isGenericName(username)) {
+    const idx = accounts.findIndex(
+      (a) => a.username?.toLowerCase() === username,
+    );
+    if (idx >= 0) return idx;
+  }
+
+  return accounts.findIndex(
+    (a) =>
+      (data?.access_token && a.data?.access_token === data.access_token) ||
+      (data?.refresh_token && a.data?.refresh_token === data.refresh_token),
+  );
 }
 
 export function getActiveAccountData() {
@@ -62,6 +97,9 @@ export function saveAccount({ username, pfp, data }) {
   const entry = {
     username: cleanName,
     pfp: pfp || `https://avatars.rotur.dev/${cleanName}`,
+    userId:
+      data?.user?.id ??
+      (existingIdx >= 0 ? accounts[existingIdx].userId : undefined),
     data,
     addedAt:
       existingIdx >= 0
@@ -94,7 +132,7 @@ export function removeAccount(token) {
   );
 
   setAccounts(accounts);
-  localStorage.removeItem(`indigo_user_state:${token}`);
+  removeItem(`indigo_user_state:${token}`);
 
   if (getActiveAccountToken() === token) {
     setActiveAccountData(null);
@@ -111,8 +149,7 @@ export function cleanupOrphanedUserStates() {
   if (activeToken) validTokens.add(activeToken);
 
   const toRemove = [];
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
+  for (const key of storageKeys()) {
     if (key?.startsWith("indigo_user_state:")) {
       const token = key.slice("indigo_user_state:".length);
       if (!validTokens.has(token)) {
@@ -122,7 +159,7 @@ export function cleanupOrphanedUserStates() {
   }
 
   for (const key of toRemove) {
-    localStorage.removeItem(key);
+    removeItem(key);
   }
 
   return toRemove.length;
@@ -165,9 +202,44 @@ export function syncCurrentAccount() {
   return saveAccount({ username, pfp, data });
 }
 
+export function syncActiveAccountData() {
+  const data = getActiveAccountData();
+  if (!data?.access_token) return getAccounts();
+
+  const accounts = getAccounts();
+  const idx = findAccountIndex(accounts, data);
+  if (idx < 0) return accounts;
+
+  const current = accounts[idx];
+  const nextName =
+    data.user?.username && isGenericName(current.username)
+      ? data.user.username
+      : current.username;
+  const nextUserId = data.user?.id ?? current.userId;
+
+  if (
+    current.username === nextName &&
+    current.userId === nextUserId &&
+    JSON.stringify(current.data) === JSON.stringify(data)
+  ) {
+    return accounts;
+  }
+
+  accounts[idx] = {
+    ...current,
+    username: nextName,
+    userId: nextUserId,
+    data,
+  };
+  setAccounts(accounts);
+  return accounts;
+}
+
 export async function switchAccount(token) {
   if (!token) return;
   console.log("SWITCHING ACCOUNT")
+
+  syncActiveAccountData();
 
   const account = getAccounts().find(
     (a) => a.data?.access_token === token,
@@ -178,6 +250,7 @@ export async function switchAccount(token) {
   switchingAccount = true;
   setActiveAccountData(account.data);
   tempState.conn?.close?.();
+  await flushStorage();
   window.location.reload();
 }
 
@@ -188,6 +261,7 @@ export async function addAccountWithSignIn() {
   switchingAccount = true;
 
   try {
+    syncActiveAccountData();
     if (tempState.rotur.user) {
       await tempState.rotur.signOut();
     }
@@ -209,6 +283,7 @@ export async function addAccountWithSignIn() {
   } catch (err) {
     if (prevData) {
       setActiveAccountData(prevData);
+      await flushStorage();
       window.location.reload();
     }
 

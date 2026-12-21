@@ -1,9 +1,10 @@
 import { setSocketReady, applyRoomState, applyStatusUpdate, applyProfileUpdate, applyMemberJoin } from "../App";
-import { isSwitchingAccount } from "./accounts";
+import { isSwitchingAccount, syncActiveAccountData } from "./accounts";
 import { fetchBlockedUsers } from "./blocked";
 import { ROTUR_APP, ROTUR_PERMISSIONS } from "./server_connection";
 import { restoreAddons } from "./addons/AddonsSystem.jsx";
 import { refreshUserCosmetics } from "./cosmetics.js";
+import { removeItem } from "./storage/kv.js";
 
 export default async function (conn, setState, state, Rotur, setLoadingProgress) {
   Object.assign(tempState, {
@@ -15,7 +16,7 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
   setState("current", "server", server);
   setLoadingProgress(20);
 
-  localStorage.removeItem("settings");
+  removeItem("settings");
   setLoadingProgress(35);
 
   tempState.rotur = new Rotur({ app: ROTUR_APP, permissions: ROTUR_PERMISSIONS });
@@ -23,6 +24,7 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
   const signedIn = !!tempState.rotur.user;
   tempState.rotur.onChange((user) => {
     if (isSwitchingAccount()) return;
+    syncActiveAccountData();
     if (!!user !== signedIn) location.reload();
   });
   if (tempState.rotur.token) {

@@ -1,6 +1,7 @@
 import { createSignal, createEffect, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
 import { getActiveAccountToken, cleanupOrphanedUserStates, patchAccountProfile } from "./core/accounts.js";
+import { getItem, removeItem } from "./core/storage/kv.js";
 import {
   serverEmojis,
   patchConnectionMembers,
@@ -179,23 +180,35 @@ export async function previewServer(serverSrc) {
 let savedState;
 
 try {
-    savedState = JSON.parse(localStorage.getItem("state") || "{}");
+    savedState = JSON.parse(getItem("state") || "{}");
 } catch {
     const shouldReset = await window.makeSure(
         "Your state has been corrupted. Do you want to reset it? (Deletes all data)"
     );
 
     if (shouldReset) {
-        localStorage.removeItem("state");
+        removeItem("state");
         savedState = {};
     } else {
     }
 }
 cleanupOrphanedUserStates();
 const activeToken = getActiveAccountToken();
-const savedUserState = activeToken
-  ? JSON.parse(localStorage.getItem(`indigo_user_state:${activeToken}`) || "{}")
-  : {};
+let savedUserState = {};
+try {
+  savedUserState = activeToken
+    ? JSON.parse(getItem(`indigo_user_state:${activeToken}`) || "{}")
+    : {};
+} catch {
+  savedUserState = {};
+}
+
+const nowValidators = Date.now();
+const savedValidators = Object.fromEntries(
+  Object.entries(savedState.validators ?? {}).filter(
+    ([, entry]) => entry?.validator && entry.expiry > nowValidators,
+  ),
+);
 
 export const [state, setState] = createStore({
   servers: savedUserState.servers ?? savedState.servers ?? defaultState.servers,
@@ -226,8 +239,7 @@ export const [state, setState] = createStore({
     ...defaultState.settings,
     ...(savedState.settings ?? {}),
   },
-  validators: savedState.validators ?? {},
-  emojiCache: savedState.emojiCache ?? {},
+  validators: savedValidators,
 });
 
 export const [serverBarWidth, setServerBarWidth] = createSignal(
@@ -276,6 +288,36 @@ export const [presenceStore, setPresenceStore] = createStore({});
 
 const presenceUserIds = new Map();
 
+const PRESENCE_TTL_MS = 30 * 60 * 1000;
+const PRESENCE_PRUNE_MS = 60 * 1000;
+
+function prunePresenceStore() {
+  const cutoff = Date.now() - PRESENCE_TTL_MS;
+  let removed = 0;
+
+  for (const username of Object.keys(presenceStore)) {
+    const entry = presenceStore[username];
+    if (entry && (entry._seenAt ?? 0) < cutoff) {
+      setPresenceStore(username, undefined);
+      removed++;
+    }
+  }
+
+  if (removed) {
+    for (const [userId, username] of presenceUserIds) {
+      if (!presenceStore[username]) presenceUserIds.delete(userId);
+    }
+  }
+
+  return removed;
+}
+
+export { prunePresenceStore };
+
+if (typeof window !== "undefined") {
+  setInterval(prunePresenceStore, PRESENCE_PRUNE_MS);
+}
+
 function rememberPresenceUserId(userId, username) {
   if (userId != null && username) presenceUserIds.set(String(userId), username);
 }
@@ -308,6 +350,7 @@ export function applyRoomState(msg) {
       activities: m.activities ?? [],
       status: m.status ?? "",
       data: m.data,
+      _seenAt: Date.now(),
     }));
   }
 }
@@ -320,6 +363,7 @@ export function applyMemberJoin(msg) {
     presence: msg.presence ?? prev?.presence,
     status: msg.status ?? prev?.status,
     activities: msg.activities ?? prev?.activities ?? [],
+    _seenAt: Date.now(),
   }));
 }
 
@@ -332,6 +376,7 @@ export function applyStatusUpdate(msg) {
     presence: msg.presence ?? prev?.presence,
     status: msg.status ?? prev?.status,
     activities: msg.activities ?? prev?.activities ?? [],
+    _seenAt: Date.now(),
   }));
 }
 
@@ -352,6 +397,7 @@ export function applyProfileUpdate(msg) {
       ...previous,
       ...prev,
       username: newUsername,
+      _seenAt: Date.now(),
     }));
     setPresenceStore(oldUsername, undefined);
 
@@ -369,6 +415,7 @@ export function applyProfileUpdate(msg) {
       ...prev,
       ...(nextPfp ? { pfp: nextPfp } : {}),
       ...(version != null ? { pfpVersion: version } : {}),
+      _seenAt: Date.now(),
     }));
 
     const pfpFor = (member) =>
@@ -394,25 +441,26 @@ export function applyProfileUpdate(msg) {
     setPresenceStore(oldUsername, (prev) => ({
       ...prev,
       display_name: displayName,
+      _seenAt: Date.now(),
     }));
     patchConnectionMembers(oldUsername, { display_name: displayName });
     return;
   }
 
   if (key === "sys.banner") {
-    setPresenceStore(oldUsername, (prev) => ({ ...prev, banner: value ?? null }));
+    setPresenceStore(oldUsername, (prev) => ({ ...prev, banner: value ?? null, _seenAt: Date.now() }));
     patchConnectionMembers(oldUsername, { banner: value ?? null });
     return;
   }
 
   if (key === "sys.overlay") {
-    setPresenceStore(oldUsername, (prev) => ({ ...prev, overlay: value ?? null }));
+    setPresenceStore(oldUsername, (prev) => ({ ...prev, overlay: value ?? null, _seenAt: Date.now() }));
     patchConnectionMembers(oldUsername, { overlay: value ?? null });
     return;
   }
 
   if (key === "sys.group") {
-    setPresenceStore(oldUsername, (prev) => ({ ...prev, group: value ?? null }));
+    setPresenceStore(oldUsername, (prev) => ({ ...prev, group: value ?? null, _seenAt: Date.now() }));
     patchConnectionMembers(oldUsername, { group: value ?? null });
   }
 }
@@ -554,5 +602,7 @@ if (typeof window !== "undefined") {
 export async function logout() {
   tempState.conn?.close?.();
   await tempState.rotur?.signOut();
+  const { flushStorage } = await import("./core/storage/kv.js");
+  await flushStorage();
   window.location.reload();
 }

@@ -1,10 +1,14 @@
 import { createSignal, createEffect, createRoot } from "solid-js";
+import { getItem, setItem } from "./core/storage/kv.js";
 
 const STORAGE_KEY = "themes";
 
-const saved = JSON.parse(
-  localStorage.getItem(STORAGE_KEY) || "{}"
-);
+let saved = {};
+try {
+  saved = JSON.parse(getItem(STORAGE_KEY) || "{}");
+} catch {
+  saved = {};
+}
 
 const base = import.meta.env.BASE_URL;
 
@@ -70,7 +74,7 @@ createRoot((dispose) => {
     syncThemes();
     syncQuickCss();
 
-    localStorage.setItem(
+    setItem(
       STORAGE_KEY,
       JSON.stringify({
         themes: themes(),

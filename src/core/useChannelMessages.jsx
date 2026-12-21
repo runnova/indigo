@@ -13,6 +13,7 @@ import {
 import {
   cacheKey,
   getCached,
+  getCachedAsync,
   setCached,
   invalidate,
   PAGE_SIZE,
@@ -46,6 +47,11 @@ function getThreadList(event) {
   if (Array.isArray(event.val)) return event.val;
   if (event.val && Array.isArray(event.val.threads)) return event.val.threads;
   return [];
+}
+
+function readFlag(event, key) {
+  if (event?.[key] !== undefined) return event[key];
+  return event?.val?.[key];
 }
 
 function handleUnreadEvent(event) {
@@ -99,7 +105,10 @@ export function createForumThreads({ channel, wsEvent, sendRequest }) {
     const list = getThreadList(event);
 
     setThreads(list);
-    const hasMore = event.has_more === true || event.at_end === false || list.length >= PAGE_SIZE;
+    const hasMore =
+      readFlag(event, "has_more") === true ||
+      readFlag(event, "at_end") === false ||
+      list.length >= PAGE_SIZE;
     setHasMore(hasMore);
     setLoading(false);
   }
@@ -204,9 +213,22 @@ export function createChannelMessages({
   }
 
   const currentKey = () =>
-    threadId?.() ? null : cacheKey(serverSrc(), channel());
+    threadId?.() || isEncryptedServer(serverSrc())
+      ? null
+      : cacheKey(serverSrc(), channel());
 
   let lastLoadSig = null;
+
+  function applyCachedHit(hit) {
+    batch(() => {
+      setMessages(hit.messages);
+      setHasOlderMessages(hit.hasOlder);
+      setHasNewerMessages(false);
+      setLoadingOlder(false);
+      setLoadingInitial(false);
+      setLastUpdate({ type: "initial" });
+    });
+  }
 
   function loadChannel() {
     const sig = `${serverSrc()}|${channel()}|${threadId?.() ?? ""}`;
@@ -217,18 +239,12 @@ export function createChannelMessages({
     lastNewerLoadTime = 0;
     setHasNewerMessages(false);
 
-    loadedKey = currentKey();
+    const key = currentKey();
+    loadedKey = key;
 
-    const hit = getCached(currentKey());
+    const hit = getCached(key);
     if (hit) {
-      batch(() => {
-        setMessages(hit.messages);
-        setHasOlderMessages(hit.hasOlder);
-        setHasNewerMessages(false);
-        setLoadingOlder(false);
-        setLoadingInitial(false);
-        setLastUpdate({ type: "initial" });
-      });
+      applyCachedHit(hit);
       return;
     }
 
@@ -238,7 +254,37 @@ export function createChannelMessages({
       setHasNewerMessages(false);
       setLastUpdate(null);
     });
-    fetchInitial();
+
+    if (!key) {
+      fetchInitial();
+      return;
+    }
+
+    setLoadingInitial(true);
+    getCachedAsync(key)
+      .catch(() => null)
+      .then((stored) => {
+        if (lastLoadSig !== sig) return;
+
+        if (!stored) {
+          fetchInitial();
+          return;
+        }
+
+        // Live events may have arrived while the read was in flight.
+        const live = messages();
+        if (live.length) {
+          const map = new Map(stored.messages.map((m) => [m.id, m]));
+          for (const m of live) map.set(m.id, m);
+          applyCachedHit({
+            messages: sortMessages([...map.values()]),
+            hasOlder: stored.hasOlder,
+          });
+          return;
+        }
+
+        applyCachedHit(stored);
+      });
   }
 
   function reload() {
@@ -370,7 +416,7 @@ export function createChannelMessages({
 
     batch(() => {
       setMessages(sortMessages(list));
-      const hasOlder = event.at_start === false || list.length >= PAGE_SIZE;
+      const hasOlder = readFlag(event, "at_start") === false || list.length >= PAGE_SIZE;
       setHasOlderMessages(hasOlder);
       setLoadingInitial(false);
     });
@@ -430,13 +476,16 @@ export function createChannelMessages({
       });
 
       if (direction === "older") {
-        const hasOlder = event.at_start === false || incoming.length >= PAGE_SIZE;
+        const hasOlder =
+          readFlag(event, "at_start") === false ||
+          incoming.length >= PAGE_SIZE;
         setHasOlderMessages(hasOlder);
         setLoadingOlder(false);
       } else if (direction === "jump") {
         setHasNewerMessages(true);
       } else if (direction === "newer") {
-        const hasNewer = event.at_end === false && !reachedLiveEnd;
+        const hasNewer =
+          readFlag(event, "at_end") === false && !reachedLiveEnd;
         setHasNewerMessages(hasNewer);
       }
     });
@@ -664,8 +713,16 @@ export function createChannelMessages({
     if (!event || event.channel !== channel() || !isEncryptedServer(serverSrc())) return event;
 
     if (event.cmd === "messages_get" || event.cmd === "messages_around") {
-      const key = event.val ? "val" : "messages";
-      return { ...event, [key]: await Promise.all(getMessageList(event).map(openOne)) };
+      const opened = await Promise.all(getMessageList(event).map(openOne));
+
+      if (Array.isArray(event.val)) return { ...event, val: opened };
+      if (Array.isArray(event.messages)) return { ...event, messages: opened };
+      if (Array.isArray(event.results)) return { ...event, results: opened };
+      if (event.val && Array.isArray(event.val.messages)) {
+        return { ...event, val: { ...event.val, messages: opened } };
+      }
+
+      return event;
     }
 
     if (event.cmd === "message_new") {

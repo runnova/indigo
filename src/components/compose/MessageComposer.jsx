@@ -59,6 +59,28 @@ export default function MessageComposer(props) {
   const [giftOpen, setGiftOpen] = createSignal(false);
   const [hasText, setHasText] = createSignal(false);
 
+  const previewGallery = () =>
+    attachments
+      .filter((attachment) => attachment.preview)
+      .map((attachment) => ({
+        url: attachment.preview,
+        mime_type: attachment.mime_type ?? "image/*",
+        name: attachment.name,
+      }));
+
+  const openPreview = (attachment) => {
+    const items = previewGallery();
+    setPreview({
+      src: attachment.preview,
+      type: "image",
+      items: items.length ? items : undefined,
+      index: Math.max(
+        0,
+        items.findIndex((item) => item.url === attachment.preview),
+      ),
+    });
+  };
+
   const {
     slashState,
     setSlashState,
@@ -288,7 +310,7 @@ export default function MessageComposer(props) {
                       alt={attachment.name}
                       class="attachment_preview"
                       style={{ cursor: "pointer" }}
-                      onClick={() => setPreview({ src: attachment.preview, type: "image" })}
+                      onClick={() => openPreview(attachment)}
                     />
 
                     <Show when={attachment.progress < 100}>

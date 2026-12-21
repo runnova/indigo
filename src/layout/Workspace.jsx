@@ -22,6 +22,7 @@ import {
   setMobileView,
 } from "../state.js";
 import { reconnectServer, pinServer } from "../core/server_connection.jsx";
+import { setItem } from "../core/storage/kv.js";
 import { showSpotlight } from "../components/spotlight/Spotlight.jsx";
 import { VirtualMessageList } from "../scrolling";
 import { ForumView } from "../components/forumView/ForumView";
@@ -352,7 +353,7 @@ export function Workspace() {
 
   createEffect(() => {
     try {
-      localStorage.setItem("workspace", JSON.stringify(layout));
+      setItem("workspace", JSON.stringify(layout));
     } catch {}
   });
 

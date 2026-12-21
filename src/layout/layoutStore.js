@@ -1,4 +1,5 @@
 import { createStore, produce } from "solid-js/store";
+import { getItem } from "../core/storage/kv.js";
 
 export const TAB_MIME = "application/x-indigo-tab";
 export const CHAN_MIME = "application/x-indigo-channel";
@@ -98,7 +99,7 @@ function finish(s) {
 
 function load() {
   try {
-    const s = JSON.parse(localStorage.getItem("workspace") || "null");
+    const s = JSON.parse(getItem("workspace") || "null");
     if (s?.root) {
       if (!s.focusedGroup || !findNode(s.root, s.focusedGroup)) {
         s.focusedGroup = listGroups(s.root)[0].id;

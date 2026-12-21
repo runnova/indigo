@@ -2,6 +2,7 @@ import { x25519 } from "@noble/curves/ed25519.js";
 import * as oce5 from "./oce5";
 import { tempState } from "../App";
 import { argon2id } from "hash-wasm";
+import { getItem, setItem } from "./storage/kv.js";
 
 const API = "https://api.rotur.dev";
 const ENCRYPTED_HOSTS = ["dms.mistium.com", "dms.originchats.com"];
@@ -13,7 +14,7 @@ const MAX_SKEW_MS = 10 * 60 * 1000;
 
 const read = (key, fallback) => {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = getItem(key);
     return raw ? JSON.parse(raw) : fallback;
   } catch {
     return fallback;
@@ -22,7 +23,7 @@ const read = (key, fallback) => {
 
 const write = (key, value) => {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    setItem(key, JSON.stringify(value));
   } catch {}
 };
 

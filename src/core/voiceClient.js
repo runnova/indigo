@@ -1,25 +1,11 @@
 import { createStore } from "solid-js/store";
 import { createSignal, createEffect, on } from "solid-js";
 import { VoiceClient } from "@originchats/voice";
+import { kvStorage } from "./storage/kv.js";
 
 const STORAGE_PREFIX = "voice_";
 
-function memoryStorage() {
-  const map = new Map();
-  return {
-    getItem: (k) => (map.has(k) ? map.get(k) : null),
-    setItem: (k, v) => map.set(k, v),
-  };
-}
-
-let storage;
-try {
-  window.localStorage.setItem("voice_probe", "1");
-  window.localStorage.removeItem("voice_probe");
-  storage = window.localStorage;
-} catch {
-  storage = memoryStorage();
-}
+const storage = kvStorage;
 
 function readSetting(key, fallback) {
   try {

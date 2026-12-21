@@ -92,13 +92,26 @@ const stop = (handler) => (e) => {
   handler();
 };
 
-function previewFile(file, element) {
+function previewFile(file, element, gallery = []) {
   const rect = element.getBoundingClientRect();
 
   if (!rect.width || !rect.height) return;
 
+  const own = {
+    url: file.url,
+    mime_type: file.mime_type,
+    name: file.name,
+  };
+  const items = gallery?.length ? gallery : [own];
+  const index = Math.max(
+    0,
+    items.findIndex((item) => item.url === file.url),
+  );
+
   setPreview({
     file,
+    items,
+    index,
     rect: {
       x: rect.x,
       y: rect.y,
@@ -157,6 +170,7 @@ function AliasIcon(props) {
 function Attachment(props) {
   const file = props.file;
   const mime = file.mime_type;
+  const open = (e) => previewFile(file, e.currentTarget, props.gallery);
 
   if (mime?.startsWith("image/")) {
     return (
@@ -166,7 +180,7 @@ function Attachment(props) {
         class="attachment_image"
         loading="lazy"
         data-context="attachment"
-        onClick={(e) => previewFile(file, e.currentTarget)}
+        onClick={open}
       />
     );
   }
@@ -178,7 +192,7 @@ function Attachment(props) {
         src={file.url}
         class="attachment_video"
         controls
-        onClick={(e) => previewFile(file, e.currentTarget)}
+        onClick={open}
       />
     );
   }
@@ -328,6 +342,20 @@ export function Message(props) {
   let editTextarea;
 
   const [revealed, setRevealed] = createSignal(false);
+
+  const previewGallery = () =>
+    (props.attachments ?? [])
+      .filter(
+        (file) =>
+          !file?._file &&
+          (file.mime_type?.startsWith("image/") ||
+            file.mime_type?.startsWith("video/")),
+      )
+      .map((file) => ({
+        url: file.url,
+        mime_type: file.mime_type,
+        name: file.name,
+      }));
   const [showBlocked, setShowBlocked] = createSignal(false);
   const isBlocked = createMemo(
     () => !props.webhook && isUserBlocked(props.username),
@@ -719,6 +747,7 @@ export function Message(props) {
                               file={file}
                               url={file.url}
                               id={file.id || file.url}
+                              gallery={previewGallery()}
                             />
                           }
                         >

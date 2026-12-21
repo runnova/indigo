@@ -1,8 +1,9 @@
 import { createSignal } from "solid-js";
 
 import { state, setState, setUnreads, setLoaded } from "../App";
-import { createStore, reconcile } from "solid-js/store";
+import { createStore, reconcile, produce } from "solid-js/store";
 import { getAccounts, switchAccount } from "./accounts";
+import { readServerCache, writeServerCache } from "./storage/serverCache.js";
 
 export const [serverEmojis, setServerEmojis] = createStore({});
 export const [serverStickers, setServerStickers] = createStore({});
@@ -255,40 +256,218 @@ function markUsed(src) {
   setState("lastActive", (prev) => ({ ...prev, [src]: Date.now() }));
 }
 
+const PERSIST_DELAY_MS = 800;
+
+const trackedStateKinds = [
+  "members",
+  "membersOnline",
+  "channels",
+  "roles",
+  "emojis",
+  "stickers",
+  "serverInfo",
+];
+
+const offloadedKinds = ["members", "membersOnline"];
+
+const isEmptyListValue = (value) =>
+  value == null ||
+  (Array.isArray(value)
+    ? value.length === 0
+    : typeof value === "object" && Object.keys(value).length === 0);
+
+function needsPersist(connection) {
+  const s = connection.state;
+  const last = connection.persistedRefs ?? {};
+  return trackedStateKinds.some((kind) => s[kind] !== last[kind]);
+}
+
+function scheduleConnectionPersist(connection) {
+  if (!connection) return;
+  if (connection.persistTimer != null) clearTimeout(connection.persistTimer);
+  connection.persistTimer = setTimeout(() => {
+    connection.persistTimer = null;
+    void flushConnectionPersist(connection);
+  }, PERSIST_DELAY_MS);
+}
+
+function flushConnectionPersist(connection) {
+  if (!connection) return Promise.resolve();
+  if (connection.persistTimer != null) {
+    clearTimeout(connection.persistTimer);
+    connection.persistTimer = null;
+  }
+
+  const last = (connection.persistedRefs ??= {});
+  const s = connection.state;
+  const jobs = [];
+
+  for (const kind of trackedStateKinds) {
+    const value = s[kind];
+    if (value === undefined || value === last[kind]) continue;
+    if (
+      connection.listsDropped &&
+      offloadedKinds.includes(kind) &&
+      isEmptyListValue(value)
+    ) {
+      last[kind] = value;
+      continue;
+    }
+    last[kind] = value;
+    jobs.push(writeServerCache(connection.src, kind, value));
+  }
+
+  if (!jobs.length) return connection.persisting ?? Promise.resolve();
+
+  connection.persisting = Promise.allSettled(jobs)
+    .catch(() => {})
+    .finally(() => {
+      connection.persisting = null;
+    });
+  return connection.persisting;
+}
+
+const staleRequests = {
+  members: { cmd: "users_list" },
+  membersOnline: { cmd: "users_online" },
+};
+
+function dropConnectionLists(connection) {
+  if (!connection || connection.listsDropped) return;
+
+  void flushConnectionPersist(connection);
+
+  const s = connection.state;
+  connection.listsDropped = true;
+  connection.staleKinds ??= new Set();
+
+  for (const kind of offloadedKinds) {
+    s[kind] = [];
+  }
+
+  connection.persistedRefs = {
+    ...(connection.persistedRefs ?? {}),
+    members: s.members,
+    membersOnline: s.membersOnline,
+  };
+
+  connection.view?.sync();
+}
+
+function resumeConnectionLists(connection) {
+  if (!connection?.listsDropped) return;
+
+  connection.listsDropped = false;
+  const stale = connection.staleKinds ?? new Set();
+  connection.staleKinds = null;
+
+  void hydrateConnectionCache(connection).then(() => {
+    if (connections.get(connection.src) !== connection) return;
+    if (connection.listsDropped) return;
+    if (connection.state.status !== "ready") return;
+    if (connection.ws?.readyState !== WebSocket.OPEN) return;
+
+    for (const kind of stale) {
+      const payload = staleRequests[kind];
+      if (payload) sendOn(connection, payload);
+    }
+  });
+}
+
+function skipDroppedList(connection, ...kinds) {
+  if (!connection.listsDropped) return false;
+  for (const kind of kinds) connection.staleKinds?.add(kind);
+  return true;
+}
+
+const isEmptyList = (value) => !Array.isArray(value) || value.length === 0;
+const isEmptyObject = (value) =>
+  !value || typeof value !== "object" || Object.keys(value).length === 0;
+const hasServerEmojis = (src) =>
+  Array.isArray(serverEmojis[src]) && serverEmojis[src].length > 0;
+const hasServerStickers = (src) =>
+  !!serverStickers[src] && Object.keys(serverStickers[src]).length > 0;
+
+async function hydrateConnectionCache(connection) {
+  const src = connection.src;
+
+  const [emojis, stickers, members, membersOnline, channels, roles, serverInfo] =
+    await Promise.all([
+      readServerCache(src, "emojis"),
+      readServerCache(src, "stickers"),
+      readServerCache(src, "members"),
+      readServerCache(src, "membersOnline"),
+      readServerCache(src, "channels"),
+      readServerCache(src, "roles"),
+      readServerCache(src, "serverInfo"),
+    ]).catch(() => []);
+
+  if (connections.get(src) !== connection) return;
+
+  const s = connection.state;
+  const last = (connection.persistedRefs ??= {});
+  const listsOffloaded = !!connection.listsDropped;
+  let changed = false;
+
+  if (Array.isArray(emojis) && isEmptyList(s.emojis) && !hasServerEmojis(src)) {
+    s.emojis = emojis;
+    setServerEmojis(src, emojis);
+    last.emojis = emojis;
+    changed = true;
+  }
+  if (stickers && isEmptyObject(s.stickers) && !hasServerStickers(src)) {
+    s.stickers = stickers;
+    setServerStickers(src, reconcile(stickers));
+    last.stickers = stickers;
+    changed = true;
+  }
+  if (!listsOffloaded && Array.isArray(members) && isEmptyList(s.members)) {
+    s.members = members;
+    last.members = members;
+    changed = true;
+  }
+  if (!listsOffloaded && Array.isArray(membersOnline) && isEmptyList(s.membersOnline)) {
+    s.membersOnline = membersOnline;
+    last.membersOnline = membersOnline;
+    changed = true;
+  }
+  if (Array.isArray(channels) && isEmptyList(s.channels)) {
+    s.channels = channels;
+    last.channels = channels;
+    changed = true;
+  }
+  if (roles && isEmptyObject(s.roles)) {
+    s.roles = roles;
+    last.roles = roles;
+    changed = true;
+  }
+  if (serverInfo !== undefined && s.serverInfo == null) {
+    s.serverInfo = serverInfo;
+    last.serverInfo = serverInfo;
+    changed = true;
+  }
+
+  if (changed) syncActive(connection);
+}
+
 function cacheEmojiData(src, patch) {
-  if (!state.emojiCache) setState("emojiCache", {});
-  if (!state.emojiCache[src]) setState("emojiCache", src, {});
+  const connection = connections.get(src);
 
   for (const [key, value] of Object.entries(patch)) {
-    setState("emojiCache", src, key, reconcile(value));
+    void writeServerCache(src, key, value).catch(() => {});
+    if (connection) {
+      connection.persistedRefs = {
+        ...(connection.persistedRefs ?? {}),
+        [key]: value,
+      };
+    }
   }
 }
 
-function hydrateEmojiData(src) {
-  const cached = state.emojiCache?.[src];
-  if (!cached) return;
-
+async function hydrateEmojiData(src) {
   const connection = connections.get(src);
-
-  if (cached.emojis) {
-    if (!serverEmojis[src]) {
-      setServerEmojis(src, cached.emojis);
-    }
-    if (connection) {
-      connection.state.emojis = cached.emojis;
-    }
-  }
-  if (cached.stickers) {
-    if (!serverStickers[src]) {
-      setServerStickers(src, reconcile(cached.stickers));
-    }
-    if (connection) {
-      connection.state.stickers = cached.stickers;
-    }
-  }
-  if (connection && (cached.emojis || cached.stickers)) {
-    syncActive(connection);
-  }
+  if (!connection) return;
+  return hydrateConnectionCache(connection);
 }
 
 function applyUnreadsPayload(src, unreadsMap) {
@@ -353,7 +532,6 @@ function startSleepPoll(src) {
   if (sleepers.has(src)) return;
 
   setUnreads("servers", src, (prev) => prev ?? { online: false });
-  hydrateEmojiData(src);
 
   const entry = {
     timer: null,
@@ -589,6 +767,8 @@ function closeConnection(connection, { sleep = false } = {}) {
     connection.reconnectTimer = null;
   }
 
+  void flushConnectionPersist(connection);
+
   connections.delete(connection.src);
   bumpConn((v) => v + 1);
   if (!sleep) setUnreads("servers", connection.src, "online", false);
@@ -604,6 +784,32 @@ function closeConnection(connection, { sleep = false } = {}) {
 
   connection.ws = null;
   connection.pending.length = 0;
+  if (connection.persistTimer != null) {
+    clearTimeout(connection.persistTimer);
+    connection.persistTimer = null;
+  }
+
+  const s = connection.state;
+  s.members = [];
+  s.membersOnline = [];
+  s.channels = [];
+  s.roles = [];
+  s.emojis = [];
+  s.stickers = {};
+  s.serverInfo = null;
+  connection.persistedRefs = {};
+  connection.lastEvent = null;
+
+  setServerEmojis(
+    produce((store) => {
+      delete store[connection.src];
+    }),
+  );
+  setServerStickers(
+    produce((store) => {
+      delete store[connection.src];
+    }),
+  );
 }
 
 export function applyIdlePolicy() {
@@ -671,7 +877,6 @@ function handleDisconnect(connection) {
   syncActive(connection);
 }
 function createConnection(server, roturToken, crackedUser) {
-  const cachedEmojiData = state.emojiCache?.[server.src];
   const connection = {
     src: server.src,
     roturToken,
@@ -682,6 +887,10 @@ function createConnection(server, roturToken, crackedUser) {
     reconnectAttempts: 0,
     maxReconnectAttempts: 2,
     reconnectTimer: null,
+    persistTimer: null,
+    persisting: null,
+    listsDropped: true,
+    staleKinds: null,
     state: {
       status: "connecting",
       error: null,
@@ -689,8 +898,8 @@ function createConnection(server, roturToken, crackedUser) {
       me: null,
       channels: [],
       roles: [],
-      emojis: cachedEmojiData?.emojis ?? [],
-      stickers: cachedEmojiData?.stickers ?? {},
+      emojis: [],
+      stickers: {},
       members: [],
       membersOnline: [],
       loaded: false,
@@ -698,19 +907,35 @@ function createConnection(server, roturToken, crackedUser) {
   };
   stopSleepPoll(server.src);
   connection.view = createView(connection);
+  connection.persistedRefs = {
+    members: connection.state.members,
+    membersOnline: connection.state.membersOnline,
+    channels: connection.state.channels,
+    roles: connection.state.roles,
+    emojis: connection.state.emojis,
+    stickers: connection.state.stickers,
+    serverInfo: connection.state.serverInfo,
+  };
 
   setUnreads("servers", server.src, (prev) => prev ?? { online: false });
   connections.set(server.src, connection);
   bumpConn((v) => v + 1);
-  hydrateEmojiData(server.src);
+  void hydrateConnectionCache(connection);
 
   openSocket(connection);
 
   return connection;
 }
 function syncActive(connection) {
+  if (connection.mode !== "active") {
+    dropConnectionLists(connection);
+    void flushConnectionPersist(connection);
+    connection.view?.sync();
+    return;
+  }
+
   connection.view?.sync();
-  if (connection.mode !== "active") return;
+  if (needsPersist(connection)) scheduleConnectionPersist(connection);
 
   const ui = connection.ui;
 
@@ -736,6 +961,7 @@ function matchesUser(user, ref, fallbackName) {
 
 function applyUserPatch(connection, ref, patch) {
   if (!patch || !Object.keys(patch).length) return;
+  if (skipDroppedList(connection, "members", "membersOnline")) return;
   const username = typeof ref === "string" ? ref : ref?.username;
   const merge = (u) => (matchesUser(u, ref, username) ? { ...u, ...patch } : u);
   connection.state.members = connection.state.members.map(merge);
@@ -1099,12 +1325,14 @@ function handlePacketInner(connection, packet) {
     }
 
     case "users_list":
+      if (skipDroppedList(connection, "members")) break;
       connection.state.members = packet.users ?? packet.val?.users ?? packet.val ?? [];
 
       syncActive(connection);
       break;
 
     case "users_online":
+      if (skipDroppedList(connection, "membersOnline")) break;
       connection.state.membersOnline = packet.users ?? packet.val?.users ?? packet.val ?? [];
       syncActive(connection);
       break;
@@ -1121,6 +1349,7 @@ function handlePacketInner(connection, packet) {
       break;
 
     case "user_connect": {
+      if (skipDroppedList(connection, "membersOnline")) break;
       const user = packet.user ?? packet.val?.user ?? packet.val;
       if (
         user &&
@@ -1138,6 +1367,7 @@ function handlePacketInner(connection, packet) {
     }
 
     case "user_disconnect": {
+      if (skipDroppedList(connection, "membersOnline")) break;
       const username =
         packet.username ?? packet.user?.username ?? packet.val?.username ?? packet.val?.user?.username;
       connection.state.membersOnline = connection.state.membersOnline.filter(
@@ -1148,6 +1378,7 @@ function handlePacketInner(connection, packet) {
     }
 
     case "user_join": {
+      if (skipDroppedList(connection, "members", "membersOnline")) break;
       const user = packet.user ?? packet.val?.user ?? packet.val;
       if (user?.username) {
         const exists = connection.state.members.some(
@@ -1165,6 +1396,7 @@ function handlePacketInner(connection, packet) {
 
     case "user_leave":
     case "user_kick": {
+      if (skipDroppedList(connection, "members", "membersOnline")) break;
       const username =
         packet.username ?? packet.user?.username ?? packet.val?.username ?? packet.val?.user?.username;
       connection.state.members = connection.state.members.filter(
@@ -1218,6 +1450,7 @@ function handlePacketInner(connection, packet) {
     }
 
     case "user_get": {
+      if (skipDroppedList(connection, "members")) break;
       const user = packet.val?.user ?? packet.val;
       if (user?.username) {
         applyUserPatch(connection, user, user);
@@ -1325,6 +1558,7 @@ export function useServerConnection() {
 
     ws = connection.ws;
 
+    resumeConnectionLists(connection);
     applyIdlePolicy();
   }
 
@@ -1344,6 +1578,7 @@ export function useServerConnection() {
     ws = connection.ws;
     attachConnection(connection);
 
+    resumeConnectionLists(connection);
     applyIdlePolicy();
   }
 
@@ -1374,6 +1609,7 @@ export function useServerConnection() {
     if (activeConnection) {
       markUsed(activeConnection.src);
       activeConnection.mode = "idle";
+      dropConnectionLists(activeConnection);
 
       if (activeConnection.reconnectTimer) {
         clearTimeout(activeConnection.reconnectTimer);

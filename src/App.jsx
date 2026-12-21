@@ -60,6 +60,9 @@ import {
 } from "./core/server_connection.jsx";
 import MediaPreview from "./components/MediaPreview";
 import useAppInitialization from "./core/useAppInitialization.js";
+import { setItem } from "./core/storage/kv.js";
+import { pruneServerCaches } from "./core/storage/serverCache.js";
+import { pruneStoredChannels } from "./core/storage/channelStore.js";
 
 import { Rotur } from "rotur-sdk";
 import "./styles/fun.css";
@@ -78,6 +81,7 @@ import "./components/utility/dialogs/dialogs.jsx"
 
 import Spotlight from "./components/spotlight/Spotlight.jsx";
 import { updateClockOffset } from "./core/useMessageSigning.js";
+import { isEncryptedServer } from "./core/e2ee.js";
 import ServerJoinDialog from "./components/dialogs/ServerJoinDialog.jsx";
 import ServerBrowser from "./components/serverSidebar/discovery/ServerBrowser.jsx";
 import Settings, { openSettings } from "./components/serverSidebar/settings/Settings.jsx";
@@ -179,6 +183,7 @@ export {
 
 function preloadChannelMessages(channelName) {
   const src = state.current.server?.src;
+  if (isEncryptedServer(src)) return Promise.resolve([]);
   return preload(cacheKey(src, channelName), () =>
     conn.send({ cmd: "messages_get", channel: channelName, limit: PAGE_SIZE }),
   );
@@ -233,6 +238,7 @@ function App() {
     if (!e?.channel || conn.status() !== "ready") return;
     const src = state.current.server?.src;
     if (!src || e.channel === state.current.channel) return;
+    if (isEncryptedServer(src)) return;
     applyEventToCache(cacheKey(src, e.channel), e, {
       messageLogger: state.settings.messageLogger,
     });
@@ -330,16 +336,15 @@ function App() {
       theme: state.theme,
       settings: state.settings,
       validators: state.validators,
-      emojiCache: state.emojiCache,
       channelNicknames: state.channelNicknames,
       pinnedChannels: state.pinnedChannels,
     };
   }
   createEffect(() => {
-    localStorage.setItem("state", JSON.stringify(getPersistedState()));
+    setItem("state", JSON.stringify(getPersistedState()));
     const token = tempState.rotur?.token;
     if (token) {
-      localStorage.setItem(
+      setItem(
         `indigo_user_state:${token}`,
         JSON.stringify({
           servers: state.servers,
@@ -347,6 +352,14 @@ function App() {
         }),
       );
     }
+  });
+
+  createEffect(() => {
+    // cleanup deleted servers
+    const sources = state.servers.map((s) => s.src).filter(Boolean);
+    sources.join("|");
+    pruneServerCaches(sources).catch(() => {});
+    pruneStoredChannels(sources).catch(() => {});
   });
   createEffect(() => {
     const info = conn.serverInfo();
@@ -1063,12 +1076,16 @@ function App() {
       </Show>
       <MemberPopout />
       <Show when={preview()}>
-        <MediaPreview
-          src={preview().file.url}
-          type={preview().file.mime_type}
-          rect={preview().rect}
-          onClose={() => setPreview(null)}
-        />
+        {(p) => (
+          <MediaPreview
+            src={p().file?.url ?? p().src}
+            type={p().file?.mime_type ?? p().type}
+            items={p().items}
+            index={p().index}
+            rect={p().rect}
+            onClose={() => setPreview(null)}
+          />
+        )}
       </Show>
       <ContextMenu />
       <Spotlight />

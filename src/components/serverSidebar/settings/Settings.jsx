@@ -4,11 +4,15 @@ import { state, setState } from "../../../App";
 
 import {
   HiOutlineAdjustmentsHorizontal,
+  HiOutlineArrowDownTray,
+  HiOutlineArrowPath,
   HiOutlineCog6Tooth,
+  HiOutlineEllipsisVertical,
   HiOutlinePaintBrush,
   HiOutlinePencilSquare,
   HiOutlinePuzzlePiece,
   HiOutlineShieldExclamation,
+  HiOutlineTrash,
   HiOutlineUser,
 } from "solid-icons/hi";
 
@@ -22,6 +26,10 @@ import { BlocklistsSettings } from "./BlocklistsSettings.jsx";
 import VersionUpdate from "./VersionUpdate.jsx";
 import { clearCacheAndReload } from "../../../core/swClient.js";
 import { YouSettings } from "./YouSettings.jsx";
+import { removeItem } from "../../../core/storage/kv.js";
+import { notify } from "../../utility/notifications/Notifications";
+import { migrateLegacyStorage } from "../../../core/storage/migrateLegacy.js";
+import SystemContextMenu, { menuState } from "../../Systemcontextmenu.js";
 
 function AppIcon(props) {
   return <img src={appIcon} alt="" {...props} />;
@@ -76,7 +84,67 @@ export function openSettings(id) {
   return false;
 }
 
+function clearE2EEState() {
+  ["oce5.me", "oce5.trust", "oce5.seen"].forEach((k) => removeItem(k));
+  notify({ text: "E2EE state cleared." });
+}
+
+async function migrateLegacyData() {
+  const result = await migrateLegacyStorage({ force: true });
+  const cleaned = result.cleared + result.orphans;
+
+  if (result.migrated) {
+    notify({
+      text: `Moved ${result.migrated} entries to IndexedDB. Reloading…`,
+    });
+    setTimeout(() => window.location.reload(), 400);
+    return;
+  }
+
+  notify({
+    text: cleaned
+      ? `Cleaned up ${cleaned} stale entries.`
+      : "Nothing left in localStorage to migrate.",
+  });
+}
+
 function AboutSettings() {
+  const openMoreMenu = (e) => {
+    e.stopPropagation();
+
+    const button = e.currentTarget;
+
+    if (menuState.open && menuState.contextElement === button) {
+      SystemContextMenu.instance.close();
+      return;
+    }
+
+    const rect = button.getBoundingClientRect();
+
+    SystemContextMenu.instance.openAt(
+      [
+        {
+          label: "Update Now",
+          icon: HiOutlineArrowPath,
+          fn: clearCacheAndReload,
+        },
+        {
+          label: "Clear E2EE State",
+          icon: HiOutlineTrash,
+          fn: clearE2EEState,
+        },
+        {
+          label: "Migrate Legacy Data",
+          icon: HiOutlineArrowDownTray,
+          fn: migrateLegacyData,
+        },
+      ],
+      rect.left,
+      rect.bottom,
+      button,
+    );
+  };
+
   return (
     <>
       <VersionUpdate
@@ -110,16 +178,11 @@ function AboutSettings() {
           View Source
         </button>
         <button
-          onclick={clearCacheAndReload}
+          data-tooltip="More"
+          aria-label="More"
+          onclick={openMoreMenu}
         >
-          Update Now
-        </button>
-        <button
-          onclick={() => {
-            ["oce5.me", "oce5.trust", "oce5.seen"].forEach((k) => localStorage.removeItem(k))
-          }}
-        >
-          Clear E2EE State
+          <HiOutlineEllipsisVertical />
         </button>
       </div>
     </>
