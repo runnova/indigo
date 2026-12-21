@@ -6,6 +6,11 @@ import { verifyMessage } from "./useMessageSigning.js";
 import { executeHook } from "./addons/AddonsSystem.jsx";
 import { isEncryptedServer, isSealedMessage, openIncoming } from "./e2ee.js";
 import {
+  applyReactionToMessage,
+  isReactionEvent,
+  parseReactionEvent,
+} from "./reactionEvents.js";
+import {
   cacheKey,
   getCached,
   setCached,
@@ -355,6 +360,9 @@ export function createChannelMessages({
     if (event.val && Array.isArray(event.val.results)) {
       return;
     }
+    if (Array.isArray(event.val)) {
+      return;
+    }
     if (pendingDirection) {
       return handleMessagesAround(event);
     }
@@ -577,27 +585,17 @@ export function createChannelMessages({
     });
   }
 
-  function handleReactionAdd(event) {
-    const id = event.id ?? event.val;
-    if (id == null) return;
+  function handleReactionEvent(event) {
+    const parsed = parseReactionEvent(event);
+    if (!parsed) return;
 
     setMessages((prev) =>
-      prev.map((m) => {
-        if (m.id !== id) return m;
-
-        return {
-          ...m,
-          reactions: {
-            ...m.reactions,
-            [event.emoji]: [...(m.reactions?.[event.emoji] ?? []), event.from ?? 'you'],
-          },
-        };
-      }),
+      prev.map((m) => applyReactionToMessage(m, event)),
     );
 
     setLastUpdate({
       type: "update",
-      id,
+      id: parsed.id,
     });
   }
 
@@ -619,7 +617,7 @@ export function createChannelMessages({
     if (event.cmd === "messages_around") return handleMessagesAround(event);
     if (event.cmd === "message_new") return handleMessageNew(event);
     if (event.cmd === "message_edit") return handleMessageEdit(event);
-    if (event.cmd === "reaction_add") return handleReactionAdd(event);
+    if (isReactionEvent(event.cmd)) return handleReactionEvent(event);
     if (event.cmd === "message_delete") return handleMessageDelete(event);
   }
 

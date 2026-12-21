@@ -64,12 +64,24 @@ export function createMember(props) {
         }
       : { color: props.user.color };
 
-  const avatar = () =>
-    member()?.pfp ||
-    `https://avatars.rotur.dev/${member().username}`;
+  const withPfpVersion = (url) => {
+    const version = userStatus()?.pfpVersion;
+    if (!url || version == null || version === "") return url;
+    return `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
+  };
 
-  const overlay = () =>
-    `https://avatars.rotur.dev/.overlay/${member().username}`;
+  const avatar = () =>
+    withPfpVersion(
+      member()?.pfp ||
+        `https://avatars.rotur.dev/${member().username}`
+    );
+
+  const overlay = () => {
+    const value = member()?.overlay;
+    return typeof value === "string" && /^https?:\/\//.test(value)
+      ? value
+      : `https://avatars.rotur.dev/.overlay/${member().username}`;
+  };
 
   const clients = () =>
     (props.user.clients ?? []).map((item) => {

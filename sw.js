@@ -30,6 +30,7 @@ function shouldHandle(request) {
   if (request.method !== 'GET') return false;
   if (!request.url.startsWith(BASE)) return false;
   if (request.headers.has('range')) return false;
+  if (new URL(request.url).pathname.endsWith('/version.json')) return false;
   return true;
 }
 

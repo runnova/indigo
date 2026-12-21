@@ -19,6 +19,7 @@ import {
 import { renderICN } from "./renderICN";
 import { ActivityCard } from "./ActivityCard";
 import SystemContextMenu from "../../Systemcontextmenu";
+import { presenceStore } from "../../../state.js";
 
 export function formatTime(ms) {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -54,6 +55,21 @@ export default function MemberProfile(props) {
   const [showAllRoles, setShowAllRoles] = createSignal(false);
 
   const status = () => profile()?.status;
+
+  const live = () => presenceStore?.[props.username] ?? {};
+  const livePresence = () => live().presence ?? status()?.presence;
+  const liveStatusText = () => live().status ?? status()?.status;
+  const displayName = () =>
+    live().display_name ||
+    profile()?.display_name ||
+    profile()?.username ||
+    props.username;
+  const pfpSrc = () => {
+    const base = live().pfp || `https://avatars.rotur.dev/${props.username}`;
+    const version = live().pfpVersion;
+    if (version == null || version === "") return base;
+    return `${base}${base.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
+  };
 
   const dropdownActions = [
     { label: "Sort by name", fn: () => {} },
@@ -127,16 +143,16 @@ export default function MemberProfile(props) {
             alt=""
             class="banner"
           />
-          <Show when={status()?.status}>
+          <Show when={liveStatusText()}>
             <div className="status">
-              <div className="status_text">{status().status}</div>
+              <div className="status_text">{liveStatusText()}</div>
             </div>
           </Show>
 
           <div class="popupMemberHeader x">
             <div class="pfpWO">
               <img
-                src={`https://avatars.rotur.dev/${props.username}`}
+                src={pfpSrc()}
                 alt=""
                 class="pfp"
               />
@@ -146,14 +162,14 @@ export default function MemberProfile(props) {
                 class="overlay"
                 onError={(e) => (e.currentTarget.style.display = "none")}
               />
-              {status() && (
+              {livePresence() && (
                 <span
                   class="status_dot"
                   classList={{
-                    online: status().presence === "online",
-                    idle: status().presence === "idle",
+                    online: livePresence() === "online",
+                    idle: livePresence() === "idle",
                     offline:
-                      status().presence === "offline" || !status().presence,
+                      livePresence() === "offline" || !livePresence(),
                   }}
                 />
               )}
@@ -178,7 +194,7 @@ export default function MemberProfile(props) {
                   class="username_clickable"
                   style={{ "margin-right": ".3em" }}
                 >
-                  {profile()?.display_name || profile()?.username}
+                  {displayName()}
                 </span>
                 {profile()?.group_tag ? (
                   <button
@@ -204,7 +220,7 @@ export default function MemberProfile(props) {
                 </small>
               </div>
               <span class="user_byline">
-                {profile()?.display_name ? profile()?.username : ""}
+                {displayName() !== profile()?.username ? profile()?.username : ""}
                 {profile()?.pronouns && <> &bull; {profile()?.pronouns}</>}
               </span>
             </div>

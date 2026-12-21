@@ -1,6 +1,14 @@
 import { tempState } from "../App.jsx";
+import { patchConnectionMembers } from "./server_connection.jsx";
 
 const pendingCosmeticsFetches = new Set();
+const loadedCosmeticsAt = new Map();
+const COSMETICS_TTL = 5 * 60 * 1000;
+
+function isFresh(key) {
+  const at = loadedCosmeticsAt.get(key);
+  return at != null && Date.now() - at < COSMETICS_TTL;
+}
 
 export function hasUserCosmetics(username) {
   if (!username) return false;
@@ -61,33 +69,37 @@ function extractCosmetics(activeCosmetics) {
   return result;
 }
 
-function enrichMemberCosmetics(member, activeCosmetics) {
-  const extracted = extractCosmetics(activeCosmetics);
-  if (!extracted) return false;
-  if (!member.cosmetics) {
-    member.cosmetics = {};
-  }
+function mergeCosmetics(existing, extracted) {
+  const result = { ...(existing || {}) };
   for (const [key, val] of Object.entries(extracted)) {
-    member.cosmetics[key] = {
-      ...(member.cosmetics[key] || {}),
+    result[key] = {
+      ...(result[key] || {}),
       ...val,
     };
   }
-  return true;
+  return result;
 }
 
-export async function fetchUserCosmetics(username) {
-  if (!username || pendingCosmeticsFetches.has(username)) return;
-  pendingCosmeticsFetches.add(username);
+function applyCosmetics(username, activeCosmetics) {
+  const extracted = extractCosmetics(activeCosmetics);
+  if (!extracted) return;
+  patchConnectionMembers(username, (member) => ({
+    cosmetics: mergeCosmetics(member.cosmetics, extracted),
+  }));
+}
+
+export async function fetchUserCosmetics(username, { force = false } = {}) {
+  if (!username) return;
+  const key = username.toLowerCase();
+  if (pendingCosmeticsFetches.has(key)) return;
+  if (!force && isFresh(key)) return;
+  pendingCosmeticsFetches.add(key);
 
   try {
     const res = await fetch(
       `https://api.rotur.dev/v3/users/${encodeURIComponent(username)}/cosmetics`
     );
-    if (!res.ok) {
-      pendingCosmeticsFetches.delete(username);
-      return;
-    }
+    if (!res.ok) return;
 
     const data = await res.json();
     if (!data || typeof data !== "object") return;
@@ -95,53 +107,40 @@ export async function fetchUserCosmetics(username) {
     const activeCosmetics =
       data.active_cosmetics ||
       data[username]?.active_cosmetics ||
-      data[username.toLowerCase()]?.active_cosmetics;
+      data[key]?.active_cosmetics;
 
+    loadedCosmeticsAt.set(key, Date.now());
     if (!activeCosmetics) return;
 
-    let membersList = tempState?.conn?.members?.() ?? [];
-    let updated = false;
-
-    let member = membersList.find(
-      (m) =>
-        m.username === username ||
-        m.username?.toLowerCase() === username.toLowerCase()
-    );
-
-    if (!member) {
-      member = { username, cosmetics: {} };
-      membersList.push(member);
-      updated = true;
-    }
-
-    if (enrichMemberCosmetics(member, activeCosmetics)) {
-      updated = true;
-    }
-
-    if (updated) {
-      if (typeof tempState?.conn?.setMembers === "function") {
-        tempState.conn.setMembers([...membersList]);
-      } else if (tempState?.conn?._setMembers) {
-        tempState.conn._setMembers([...membersList]);
-      }
-    }
+    applyCosmetics(username, activeCosmetics);
   } catch (err) {
-    pendingCosmeticsFetches.delete(username);
     console.error("Failed to fetch user cosmetics:", err);
+  } finally {
+    pendingCosmeticsFetches.delete(key);
   }
+}
+
+export function refreshUserCosmetics(username) {
+  if (!username) return;
+  const key = username.toLowerCase();
+  loadedCosmeticsAt.delete(key);
+  fetchUserCosmetics(username, { force: true });
 }
 
 export async function fetchCosmeticsForUsers(usernames) {
   if (!usernames || usernames.length === 0) return;
 
-  const needed = usernames.filter(
-    (name) => name && !pendingCosmeticsFetches.has(name)
-  );
-  if (needed.length === 0) return;
-
-  for (const name of needed) {
-    pendingCosmeticsFetches.add(name);
+  const needed = [];
+  const keys = [];
+  for (const name of usernames) {
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (pendingCosmeticsFetches.has(key) || isFresh(key)) continue;
+    pendingCosmeticsFetches.add(key);
+    needed.push(name);
+    keys.push(key);
   }
+  if (needed.length === 0) return;
 
   try {
     const res = await fetch("https://api.rotur.dev/v3/users/cosmetics", {
@@ -152,57 +151,27 @@ export async function fetchCosmeticsForUsers(usernames) {
       body: JSON.stringify({ usernames: needed }),
     });
 
-    if (!res.ok) {
-      for (const name of needed) {
-        pendingCosmeticsFetches.delete(name);
-      }
-      return;
-    }
+    if (!res.ok) return;
 
     const data = await res.json();
     if (!data || typeof data !== "object") return;
 
-    let membersList = tempState?.conn?.members?.() ?? [];
-    let updated = false;
+    const now = Date.now();
+    for (const key of keys) loadedCosmeticsAt.set(key, now);
 
     for (const [key, val] of Object.entries(data)) {
       if (!val) continue;
       const uname = val.username || key;
-      let member = membersList.find(
-        (m) =>
-          m.username === uname ||
-          m.username?.toLowerCase() === uname.toLowerCase()
-      );
-      if (!member) {
-        member = { username: uname, cosmetics: {} };
-        membersList.push(member);
-        updated = true;
-      }
-    }
+      const activeCosmetics =
+        val.active_cosmetics ||
+        val[uname]?.active_cosmetics ||
+        val[key.toLowerCase()]?.active_cosmetics;
 
-    for (const member of membersList) {
-      const userData =
-        data[member.username] ||
-        (member.username ? data[member.username.toLowerCase()] : null);
-
-      if (userData?.active_cosmetics) {
-        if (enrichMemberCosmetics(member, userData.active_cosmetics)) {
-          updated = true;
-        }
-      }
-    }
-
-    if (updated) {
-      if (typeof tempState?.conn?.setMembers === "function") {
-        tempState.conn.setMembers([...membersList]);
-      } else if (tempState?.conn?._setMembers) {
-        tempState.conn._setMembers([...membersList]);
-      }
+      if (activeCosmetics) applyCosmetics(uname, activeCosmetics);
     }
   } catch (err) {
-    for (const name of needed) {
-      pendingCosmeticsFetches.delete(name);
-    }
     console.error("Failed to fetch cosmetics:", err);
+  } finally {
+    for (const key of keys) pendingCosmeticsFetches.delete(key);
   }
 }

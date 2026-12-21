@@ -1,6 +1,7 @@
 import { createSignal } from "solid-js";
 import emojis from "emoji-picker-element-data/en/emojibase/data.json";
 import { tempState, state } from "../../App";
+import { serverEmojis } from "../../core/server_connection.jsx";
 
 export function createEmojiAutocomplete() {
   const [autoState, setState] = createSignal({
@@ -12,7 +13,7 @@ export function createEmojiAutocomplete() {
   const [items, setItems] = createSignal([]);
 
   function customEmojisFor(src) {
-    const list = tempState.serverEmojis?.[src];
+    const list = serverEmojis[src] ?? tempState.serverEmojis?.[src];
     if (!list) return [];
 
     if (Array.isArray(list)) {
@@ -21,6 +22,7 @@ export function createEmojiAutocomplete() {
         src,
         id: emoji.id,
         name: emoji.name,
+        fileName: emoji.fileName,
       }));
     }
 

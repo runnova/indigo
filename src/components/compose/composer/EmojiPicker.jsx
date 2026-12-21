@@ -13,7 +13,11 @@ import emojis from "emoji-picker-element-data/en/emojibase/data.json";
 import { tempState, state, setState } from "../../../App.jsx";
 import { twemojiUrl } from "../../messages/twemoji.js";
 
-import { serverStickers } from "../../../core/server_connection.jsx";
+import {
+  serverEmojis,
+  serverStickers,
+} from "../../../core/server_connection.jsx";
+import { customEmojiUrl } from "../../../core/emojiUrls.js";
 
 let searchInput;
 
@@ -121,7 +125,8 @@ export default function EmojiPicker(props) {
   });
 
   const customEmojisFor = (src) => {
-    const list = tempState.serverEmojis?.[src];
+    const list = serverEmojis[src] ?? tempState.serverEmojis?.[src];
+    if (!list) return [];
 
     if (!list) return [];
 
@@ -131,6 +136,7 @@ export default function EmojiPicker(props) {
         src,
         id: emoji.id,
         name: emoji.name,
+        fileName: emoji.fileName,
       }));
     }
 
@@ -494,7 +500,7 @@ export default function EmojiPicker(props) {
                     }
                   >
                     <img
-                      src={`https://${emoji.src}/emojis/${emoji.id}`}
+                      src={customEmojiUrl(emoji.src, emoji.id)}
                       alt={emoji.name}
                     />
                   </Show>

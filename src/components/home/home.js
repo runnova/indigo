@@ -28,15 +28,20 @@ function normalize(entry) {
 }
 
 export function getAvatar(username) {
-  return `${AVATAR_BASE}/${encodeURIComponent(username)}`;
+  const entry = presenceStore?.[username];
+  const base =
+    entry?.pfp || `${AVATAR_BASE}/${encodeURIComponent(username)}`;
+  const version = entry?.pfpVersion;
+  if (version == null || version === "") return base;
+  return `${base}${base.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
 }
 
 export function getPresence(username) {
   const entry = presenceStore?.[username];
-  const status = entry?.status ?? entry?.state ?? "offline";
+  const status = entry?.presence ?? entry?.state ?? "offline";
   return {
     status,
-    text: entry?.text ?? entry?.custom_status ?? "",
+    text: entry?.status ?? entry?.text ?? entry?.custom_status ?? "",
     online: !OFFLINE_STATUSES.includes(status),
   };
 }
@@ -63,7 +68,20 @@ export async function loadFriends() {
   try {
     const res = await rotur.friends.list();
     const raw = res?.friends ?? [];
-    setFriends(raw.map(normalize).filter((f) => f.username));
+    const list = raw.map(normalize).filter((f) => f.username);
+    setFriends(list);
+
+    const watchable = list
+      .map((f) => f.username)
+      .filter(Boolean)
+      .slice(0, 100);
+    if (watchable.length) {
+      try {
+        rotur.socket?.watch?.(watchable);
+      } catch (err) {
+        console.error("Failed to watch friends:", err);
+      }
+    }
 
     const me = tempState.conn?.me?.();
     if (me) me.friends = raw;

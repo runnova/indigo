@@ -1,3 +1,5 @@
+import { applyReactionToMessage, isReactionEvent, parseReactionEvent } from "../core/reactionEvents.js";
+
 export const PAGE_SIZE = 15;
 
 const MAX_ENTRIES = 8;
@@ -152,24 +154,15 @@ export function applyEventToCache(key, event, { messageLogger = false } = {}) {
         : msgs.filter((m) => m.id !== id);
       break;
     }
-    case "reaction_add": {
-      const id = event.id ?? event.val;
-      if (id == null) return;
-      msgs = msgs.map((m) =>
-        m.id !== event.id
-          ? m
-          : {
-              ...m,
-              reactions: {
-                ...m.reactions,
-                [event.emoji]: [...(m.reactions?.[event.emoji] ?? []), event.from ?? 'you'],
-              },
-            },
-      );
-      break;
-    }
-    default:
+    default: {
+      if (isReactionEvent(event.cmd)) {
+        const parsed = parseReactionEvent(event);
+        if (!parsed) return;
+        msgs = msgs.map((m) => applyReactionToMessage(m, event));
+        break;
+      }
       return;
+    }
   }
 
   entry.messages = msgs;

@@ -1,8 +1,9 @@
-import { setSocketReady, applyRoomState, applyStatusUpdate } from "../App";
+import { setSocketReady, applyRoomState, applyStatusUpdate, applyProfileUpdate, applyMemberJoin } from "../App";
 import { isSwitchingAccount } from "./accounts";
 import { fetchBlockedUsers } from "./blocked";
 import { ROTUR_APP, ROTUR_PERMISSIONS } from "./server_connection";
 import { restoreAddons } from "./addons/AddonsSystem.jsx";
+import { refreshUserCosmetics } from "./cosmetics.js";
 
 export default async function (conn, setState, state, Rotur, setLoadingProgress) {
   Object.assign(tempState, {
@@ -43,7 +44,18 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
   setLoadingProgress(80);
 
   tempState.rotur.socket.on("room_state", applyRoomState);
+  tempState.rotur.socket.on("watch_ok", applyRoomState);
+  tempState.rotur.socket.on("member_join", applyMemberJoin);
   tempState.rotur.socket.on("status_update", applyStatusUpdate);
+  tempState.rotur.socket.on("profile_update", (msg) => {
+    applyProfileUpdate(msg);
+    if (
+      msg?.username &&
+      (msg.key === "sys.overlay" || msg.key === "sys.banner")
+    ) {
+      refreshUserCosmetics(msg.username);
+    }
+  });
   setSocketReady(true);
 
   await tempState.rotur.socket.join(

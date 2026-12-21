@@ -268,17 +268,26 @@ function hydrateEmojiData(src) {
   const cached = state.emojiCache?.[src];
   if (!cached) return;
 
-  if (cached.emojis && !serverEmojis[src]) {
-    setServerEmojis(src, cached.emojis);
-  }
-  if (cached.stickers && !serverStickers[src]) {
-    setServerStickers(src, reconcile(cached.stickers));
-  }
+  const connection = connections.get(src);
+
   if (cached.emojis) {
-    const connection = connections.get(src);
+    if (!serverEmojis[src]) {
+      setServerEmojis(src, cached.emojis);
+    }
     if (connection) {
       connection.state.emojis = cached.emojis;
     }
+  }
+  if (cached.stickers) {
+    if (!serverStickers[src]) {
+      setServerStickers(src, reconcile(cached.stickers));
+    }
+    if (connection) {
+      connection.state.stickers = cached.stickers;
+    }
+  }
+  if (connection && (cached.emojis || cached.stickers)) {
+    syncActive(connection);
   }
 }
 
@@ -662,6 +671,7 @@ function handleDisconnect(connection) {
   syncActive(connection);
 }
 function createConnection(server, roturToken, crackedUser) {
+  const cachedEmojiData = state.emojiCache?.[server.src];
   const connection = {
     src: server.src,
     roturToken,
@@ -679,8 +689,8 @@ function createConnection(server, roturToken, crackedUser) {
       me: null,
       channels: [],
       roles: [],
-      emojis: [],
-      stickers: {},
+      emojis: cachedEmojiData?.emojis ?? [],
+      stickers: cachedEmojiData?.stickers ?? {},
       members: [],
       membersOnline: [],
       loaded: false,
@@ -692,6 +702,7 @@ function createConnection(server, roturToken, crackedUser) {
   setUnreads("servers", server.src, (prev) => prev ?? { online: false });
   connections.set(server.src, connection);
   bumpConn((v) => v + 1);
+  hydrateEmojiData(server.src);
 
   openSocket(connection);
 
@@ -714,6 +725,68 @@ function syncActive(connection) {
   ui.setMembers(connection.state.members);
   ui.setMembersOnline(connection.state.membersOnline);
   ui.setError(connection.state.error ?? null);
+}
+
+function matchesUser(user, ref, fallbackName) {
+  if (!user) return false;
+  if (ref?.id != null && user.id === ref.id) return true;
+  const name = ref?.username ?? fallbackName;
+  return !!name && user.username?.toLowerCase() === name.toLowerCase();
+}
+
+function applyUserPatch(connection, ref, patch) {
+  if (!patch || !Object.keys(patch).length) return;
+  const username = typeof ref === "string" ? ref : ref?.username;
+  const merge = (u) => (matchesUser(u, ref, username) ? { ...u, ...patch } : u);
+  connection.state.members = connection.state.members.map(merge);
+  connection.state.membersOnline = connection.state.membersOnline.map(merge);
+  if (matchesUser(connection.state.me, ref, username)) {
+    connection.state.me = { ...connection.state.me, ...patch };
+  }
+  syncActive(connection);
+}
+
+export function patchConnectionMembers(username, patch) {
+  if (!username || !patch) return;
+  const target = username.toLowerCase();
+
+  for (const connection of connections.values()) {
+    const resolve = typeof patch === "function" ? patch : () => patch;
+    let changed = false;
+
+    const apply = (list) => {
+      let dirty = false;
+      const next = (list ?? []).map((u) => {
+        if (!u?.username || u.username.toLowerCase() !== target) return u;
+        const update = resolve(u);
+        if (!update) return u;
+        dirty = true;
+        return { ...u, ...update };
+      });
+      if (dirty) {
+        changed = true;
+        return next;
+      }
+      return list;
+    };
+
+    const members = apply(connection.state.members);
+    const online = apply(connection.state.membersOnline);
+
+    const me = connection.state.me;
+    if (me?.username?.toLowerCase() === target) {
+      const update = resolve(me);
+      if (update) {
+        changed = true;
+        connection.state.me = { ...me, ...update };
+      }
+    }
+
+    if (!changed) continue;
+    connection.state.members = members ?? connection.state.members;
+    connection.state.membersOnline = online ?? connection.state.membersOnline;
+    syncActive(connection);
+  }
 }
 
 function handlePacket(connection, packet) {
@@ -827,8 +900,9 @@ function handlePacketInner(connection, packet) {
       if (!connection.state.loaded) {
         connection.state.loaded = true;
         setLoaded({ done: true });
+      }
 
-        const echoedCapabilities = [
+      const echoedCapabilities = [
           "ping",
           "capabilities",
           "config_get",
@@ -901,8 +975,8 @@ function handlePacketInner(connection, packet) {
           "self_role_remove",
           "self_roles_list",
           "self_roles_reorder",
-          "reaction_add",
-          "reaction_remove",
+          "reaction_new",
+          "reaction_delete",
           "emoji_add",
           "emoji_delete",
           "emoji_list",
@@ -961,8 +1035,6 @@ function handlePacketInner(connection, packet) {
           // "plugin_file_get",
           // "plugin_file_put",
           "typing",
-          "message_react_add",
-          "message_react_remove",
           "server_side_embeds",
           "auth",
         ];
@@ -980,9 +1052,8 @@ function handlePacketInner(connection, packet) {
         connection.ws.send(JSON.stringify({ cmd: "users_list" }));
         connection.ws.send(JSON.stringify({ cmd: "users_online" }));
         connection.ws.send(JSON.stringify({ cmd: "roles_list" }));
-        connection.ws.send(JSON.stringify({ cmd: "asset_list", type: "emoji" }));
-        connection.ws.send(JSON.stringify({ cmd: "asset_list", type: "sticker" }));
-      }
+        connection.ws.send(JSON.stringify({ cmd: "assets_get", type: "emoji" }));
+        connection.ws.send(JSON.stringify({ cmd: "assets_get", type: "sticker" }));
 
       break;
     }
@@ -999,20 +1070,33 @@ function handlePacketInner(connection, packet) {
 
     case "emoji_list":
     case "asset_list":
+    case "assets_get":
+    case "sticker_list": {
       const assetVal = packet.val ?? {};
-      if (packet.type === "emoji" || !packet.type) {
-        connection.state.emojis = packet.emojis ?? assetVal.emojis ?? assetVal.val ?? [];
+      const assetType =
+        assetVal.type ??
+        packet.type ??
+        (packet.cmd === "sticker_list" ? "sticker" : "emoji");
+
+      if (assetType === "sticker") {
+        connection.state.stickers =
+          packet.stickers ?? assetVal.stickers ?? {};
+        setServerStickers(
+          connection.src,
+          reconcile(connection.state.stickers),
+        );
+        cacheEmojiData(connection.src, {
+          stickers: connection.state.stickers,
+        });
+      } else {
+        connection.state.emojis =
+          packet.emojis ?? assetVal.emojis ?? assetVal.val ?? [];
         setServerEmojis(connection.src, connection.state.emojis);
         cacheEmojiData(connection.src, { emojis: connection.state.emojis });
-        syncActive(connection);
       }
-      if (packet.type === "sticker") {
-        connection.state.stickers = packet.stickers ?? assetVal.stickers ?? assetVal.val ?? {};
-        setServerStickers(connection.src, reconcile(connection.state.stickers));
-        cacheEmojiData(connection.src, { stickers: connection.state.stickers });
-        syncActive(connection);
-      }
+      syncActive(connection);
       break;
+    }
 
     case "users_list":
       connection.state.members = packet.users ?? packet.val?.users ?? packet.val ?? [];
@@ -1065,8 +1149,17 @@ function handlePacketInner(connection, packet) {
 
     case "user_join": {
       const user = packet.user ?? packet.val?.user ?? packet.val;
-      if (user) connection.state.members = [...connection.state.members, user];
-      syncActive(connection);
+      if (user?.username) {
+        const exists = connection.state.members.some(
+          (u) => u.username === user.username,
+        );
+        if (exists) {
+          applyUserPatch(connection, user, user);
+        } else {
+          connection.state.members = [...connection.state.members, user];
+          syncActive(connection);
+        }
+      }
       break;
     }
 
@@ -1087,15 +1180,67 @@ function handlePacketInner(connection, packet) {
     case "user_update":
     case "nickname_update":
     case "nickname_remove": {
-      const user = packet.user ?? packet.val?.user ?? packet.val;
-      const username = user?.username ?? packet.username ?? packet.val?.username;
-      if (username) {
-        const merge = (u) => (u.username === username ? { ...u, ...user } : u);
-        connection.state.members = connection.state.members.map(merge);
-        connection.state.membersOnline =
-          connection.state.membersOnline.map(merge);
-      }
+      const payload = packet.val ?? packet.user ?? {};
+      const object = typeof payload === "object" && payload ? payload : null;
+      const ref =
+        object?.user ??
+        object ??
+        (packet.username ? { username: packet.username } : null);
+      const patch = {
+        ...(object?.user && typeof object.user === "object" ? object.user : {}),
+        ...(object ?? {}),
+      };
+      delete patch.user;
+      if (packet.cmd === "nickname_remove") patch.nickname = null;
+      applyUserPatch(connection, ref, patch);
       syncActive(connection);
+      break;
+    }
+
+    case "status_get": {
+      const val = packet.val ?? {};
+      const ref = val.user ?? packet.user ?? val;
+      const status = val.status ?? packet.status;
+      if (status !== undefined) applyUserPatch(connection, ref, { status });
+      syncActive(connection);
+      break;
+    }
+
+    case "user_clients": {
+      const val = packet.val ?? {};
+      const ref = val.user ?? packet.user ?? val;
+      const patch = {};
+      if (val.clients !== undefined) patch.clients = val.clients;
+      if (val.devices !== undefined) patch.devices = val.devices;
+      applyUserPatch(connection, ref, patch);
+      syncActive(connection);
+      break;
+    }
+
+    case "user_get": {
+      const user = packet.val?.user ?? packet.val;
+      if (user?.username) {
+        applyUserPatch(connection, user, user);
+        const exists = connection.state.members.some(
+          (u) => u.username === user.username,
+        );
+        if (!exists) {
+          connection.state.members = [...connection.state.members, user];
+          syncActive(connection);
+        }
+      }
+      break;
+    }
+
+    case "user_cosmetics":
+    case "cosmetics_update":
+    case "user_cosmetics_update": {
+      const val = packet.val ?? {};
+      const ref = val.user ?? packet.user ?? val;
+      const cosmetics = val.cosmetics ?? packet.cosmetics;
+      if (cosmetics && typeof cosmetics === "object") {
+        applyUserPatch(connection, ref, { cosmetics });
+      }
       break;
     }
     default:
@@ -1259,6 +1404,7 @@ export function useServerConnection() {
     membersOnline,
     lastEvent,
     error,
+    hydrateEmojiData,
 
     connect,
     connectCracked,

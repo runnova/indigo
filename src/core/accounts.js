@@ -128,6 +128,27 @@ export function cleanupOrphanedUserStates() {
   return toRemove.length;
 }
 
+export function patchAccountProfile({ oldUsername, username, pfp }) {
+  if (!oldUsername) return getAccounts();
+
+  const target = oldUsername.toLowerCase();
+  const accounts = getAccounts();
+  let changed = false;
+
+  const next = accounts.map((account) => {
+    if (account.username?.toLowerCase() !== target) return account;
+    changed = true;
+    return {
+      ...account,
+      ...(username ? { username } : {}),
+      ...(pfp ? { pfp } : {}),
+    };
+  });
+
+  if (changed) setAccounts(next);
+  return next;
+}
+
 export function syncCurrentAccount() {
   const data = getActiveAccountData();
   if (!data?.access_token) return getAccounts();

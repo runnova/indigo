@@ -1,8 +1,9 @@
 import { createSignal, createEffect, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
-import { getActiveAccountToken, cleanupOrphanedUserStates } from "./core/accounts.js";
+import { getActiveAccountToken, cleanupOrphanedUserStates, patchAccountProfile } from "./core/accounts.js";
 import {
   serverEmojis,
+  patchConnectionMembers,
 } from "./core/server_connection.jsx";
 
 export const [emojiPicker, setEmojiPicker] = createStore({
@@ -273,27 +274,147 @@ window.state = state;
 export const [socketReady, setSocketReady] = createSignal(false);
 export const [presenceStore, setPresenceStore] = createStore({});
 
+const presenceUserIds = new Map();
+
+function rememberPresenceUserId(userId, username) {
+  if (userId != null && username) presenceUserIds.set(String(userId), username);
+}
+
+function presenceUsername(msg) {
+  if (msg?.username) return msg.username;
+  if (msg?.user_id != null) return presenceUserIds.get(String(msg.user_id)) ?? null;
+  return null;
+}
+
+function stampVersion(url, version) {
+  if (!url || version == null || version === "") return url;
+  const sep = url.includes("?") ? "&" : "?";
+  return `${url}${sep}v=${encodeURIComponent(version)}`;
+}
+
+function withoutQuery(url) {
+  return typeof url === "string" ? url.split("?")[0] : url;
+}
+
 export function applyRoomState(msg) {
-  if (!Array.isArray(msg?.members)) return;
-  for (const m of msg.members) {
+  const members = msg?.members ?? msg?.users;
+  if (!Array.isArray(members)) return;
+  for (const m of members) {
+    if (!m?.username) continue;
+    rememberPresenceUserId(m.user_id, m.username);
     setPresenceStore(m.username, (prev) => ({
       ...prev,
       presence: m.presence,
       activities: m.activities ?? [],
-      status: m.status,
+      status: m.status ?? "",
       data: m.data,
     }));
   }
 }
 
-export function applyStatusUpdate(msg) {
-  const username = msg.username ?? msg.user_id;
-  if (!username) return;
-  setPresenceStore(username, (prev) => ({
+export function applyMemberJoin(msg) {
+  if (!msg?.username) return;
+  rememberPresenceUserId(msg.user_id, msg.username);
+  setPresenceStore(msg.username, (prev) => ({
     ...prev,
-    presence: msg.presence,
+    presence: msg.presence ?? prev?.presence,
+    status: msg.status ?? prev?.status,
     activities: msg.activities ?? prev?.activities ?? [],
   }));
+}
+
+export function applyStatusUpdate(msg) {
+  const username = presenceUsername(msg);
+  if (!username) return;
+  rememberPresenceUserId(msg.user_id, username);
+  setPresenceStore(username, (prev) => ({
+    ...prev,
+    presence: msg.presence ?? prev?.presence,
+    status: msg.status ?? prev?.status,
+    activities: msg.activities ?? prev?.activities ?? [],
+  }));
+}
+
+export function applyProfileUpdate(msg) {
+  const key = msg?.key;
+  const value = msg?.value;
+  const oldUsername = presenceUsername(msg);
+  if (!oldUsername || !key) return;
+  rememberPresenceUserId(msg.user_id, oldUsername);
+
+  if (key === "username") {
+    const newUsername = typeof value === "string" ? value : null;
+    if (!newUsername || newUsername === oldUsername) return;
+    rememberPresenceUserId(msg.user_id, newUsername);
+
+    const previous = presenceStore[oldUsername];
+    setPresenceStore(newUsername, (prev) => ({
+      ...previous,
+      ...prev,
+      username: newUsername,
+    }));
+    setPresenceStore(oldUsername, undefined);
+
+    patchConnectionMembers(oldUsername, { username: newUsername });
+    patchAccountProfile({ oldUsername, username: newUsername });
+    return;
+  }
+
+  if (key === "pfp") {
+    const version = msg.version;
+    const nextPfp =
+      typeof value === "string" && /^https?:\/\//.test(value) ? value : undefined;
+
+    setPresenceStore(oldUsername, (prev) => ({
+      ...prev,
+      ...(nextPfp ? { pfp: nextPfp } : {}),
+      ...(version != null ? { pfpVersion: version } : {}),
+    }));
+
+    const pfpFor = (member) =>
+      stampVersion(
+        nextPfp ??
+          withoutQuery(member.pfp) ??
+          `https://avatars.rotur.dev/${encodeURIComponent(oldUsername)}`,
+        version,
+      );
+
+    patchConnectionMembers(oldUsername, (member) => ({
+      pfp: pfpFor(member),
+    }));
+    patchAccountProfile({
+      oldUsername,
+      pfp: pfpFor({ pfp: nextPfp }),
+    });
+    return;
+  }
+
+  if (key === "display_name") {
+    const displayName = value ?? null;
+    setPresenceStore(oldUsername, (prev) => ({
+      ...prev,
+      display_name: displayName,
+    }));
+    patchConnectionMembers(oldUsername, { display_name: displayName });
+    return;
+  }
+
+  if (key === "sys.banner") {
+    setPresenceStore(oldUsername, (prev) => ({ ...prev, banner: value ?? null }));
+    patchConnectionMembers(oldUsername, { banner: value ?? null });
+    return;
+  }
+
+  if (key === "sys.overlay") {
+    setPresenceStore(oldUsername, (prev) => ({ ...prev, overlay: value ?? null }));
+    patchConnectionMembers(oldUsername, { overlay: value ?? null });
+    return;
+  }
+
+  if (key === "sys.group") {
+    setPresenceStore(oldUsername, (prev) => ({ ...prev, group: value ?? null }));
+    patchConnectionMembers(oldUsername, { group: value ?? null });
+  }
 }
 
 export var conn;

@@ -25,6 +25,7 @@ import {
   HiOutlineLockClosed,
 } from "solid-icons/hi";
 import { sendMessageEdit } from "../../core/useMessageSigning.js";
+import { customEmojiUrl } from "../../core/emojiUrls.js";
 import { isUserBlocked } from "../../core/blocked.js";
 import { timeAgo } from "../Utility.jsx";
 import "./embeds/BeamEmbed.jsx";
@@ -228,7 +229,7 @@ function Attachment(props) {
 }
 
 function Reaction(props) {
-  const customEmoji = props.emoji.match(/^<emoji:([^/]+)\/(\d+)>$/);
+  const customEmoji = props.emoji.match(/^<emoji:([^/]+)\/([^>]+)>$/);
 
   return (
     <div
@@ -240,7 +241,7 @@ function Reaction(props) {
       {customEmoji ? (
         <img
           class="inline_emoji"
-          src={`https://${customEmoji[1]}/emojis/${customEmoji[2]}`}
+          src={customEmojiUrl(customEmoji[1], customEmoji[2])}
           alt=""
           draggable={false}
           loading="lazy"
@@ -379,6 +380,7 @@ export function Message(props) {
     props.alias?.name ||
     props.webhook?.name ||
     member?.nickname ||
+    member?.display_name ||
     props.username;
 
   const displayAvatar = () =>
@@ -439,9 +441,25 @@ export function Message(props) {
   };
 
   const toggleReaction = (emoji) => () => {
-    tempState.conn.send({
-      cmd: "reaction_add",
-      channel: state.current.channel,
+    const connection = props.conn ?? tempState.conn;
+    if (!connection) return;
+
+    const channel = props.channel ?? state.current.channel;
+    const threadId = props.threadId ?? state.current.thread?.id;
+    const meName =
+      connection.me?.()?.username ?? tempState.conn?.me?.()?.username;
+    const users = props.reactions?.[emoji] ?? [];
+    const reacted =
+      Boolean(meName) &&
+      users.some(
+        (user) =>
+          (typeof user === "string" ? user : user?.username) === meName,
+      );
+
+    connection.send({
+      cmd: reacted ? "reaction_delete" : "reaction_new",
+      channel,
+      ...(threadId ? { thread_id: threadId } : {}),
       id: props.id,
       emoji,
     });

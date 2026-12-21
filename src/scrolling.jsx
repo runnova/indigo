@@ -1080,6 +1080,9 @@ export function VirtualMessageList(props) {
                               id={msg().id}
                               renderOverlay={renderOverlay}
                               reactions={msg().reactions}
+                              conn={props.conn}
+                              channel={props.channel}
+                              threadId={props.threadId}
                               webhook={msg().webhook}
                               alias={msg().alias}
                               attachments={msg()?.attachments}
@@ -1251,8 +1254,9 @@ export function VirtualMessageList(props) {
                   open: true,
                   onSelect: (emoji) => {
                     props.conn.send({
-                      cmd: "reaction_add",
+                      cmd: "reaction_new",
                       channel: props.channel,
+                      ...(props.threadId && { thread_id: props.threadId }),
                       id: messageId,
                       emoji,
                     });
@@ -1261,8 +1265,9 @@ export function VirtualMessageList(props) {
               }}
               onQuickReact={(emoji, messageId, channel) => {
                 props.conn.send({
-                  cmd: "reaction_add",
+                  cmd: "reaction_new",
                   channel: channel ?? props.channel,
+                  ...(props.threadId && { thread_id: props.threadId }),
                   id: messageId ?? hoveredMessage()?.id,
                   emoji,
                 });

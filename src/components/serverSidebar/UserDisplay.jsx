@@ -103,7 +103,10 @@ export default function UserDisplay(props) {
       <div class="header x" onClick={toggle}>
         <div class="pfpWO">
           <img
-            src={`https://avatars.rotur.dev/${conn.me()?.username}`}
+            src={
+              conn.me()?.pfp ||
+              `https://avatars.rotur.dev/${conn.me()?.username}`
+            }
             alt=""
             class="pfp"
             loading="lazy"

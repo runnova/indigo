@@ -5,18 +5,19 @@ import { tempState } from "../../App";
 
 export default function PinnedList(props) {
   const [messages, setMessages] = createSignal([]);
+  let requestedChannel = null;
 
   createEffect(() => {
     const channel = props.state.current.channel;
 
     if (!channel) return;
 
+    requestedChannel = channel;
     setMessages([]);
 
     props.conn.send({
-      cmd: "messages_get",
+      cmd: "messages_pinned",
       channel,
-      pinned: true,
     });
   });
 
@@ -25,15 +26,15 @@ export default function PinnedList(props) {
 
     if (!event) return;
 
-    if (event.cmd === "messages_get") {
-      let msgs;
-      if (Array.isArray(event.val)) msgs = event.val;
-      else if (Array.isArray(event.messages)) msgs = event.messages;
-      else if (Array.isArray(event.results)) msgs = event.results;
-      else if (event.val && Array.isArray(event.val.messages)) msgs = event.val.messages;
-      else msgs = [];
-      setMessages(msgs);
-    }
+    if (event.cmd !== "messages_pinned") return;
+    if (event.channel !== requestedChannel) return;
+
+    const msgs = Array.isArray(event.messages)
+      ? event.messages
+      : Array.isArray(event.val)
+        ? event.val
+        : [];
+    setMessages(msgs);
   });
 
   return (

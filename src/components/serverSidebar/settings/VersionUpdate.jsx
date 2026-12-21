@@ -6,7 +6,7 @@ let versionCheckPromise;
 
 export function getLatestVersion() {
   if (!versionCheckPromise) {
-    versionCheckPromise = fetch("version.json", {
+    versionCheckPromise = fetch(`version.json?t=${Date.now()}`, {
       cache: "no-store",
     })
       .then((response) => {
@@ -18,9 +18,11 @@ export function getLatestVersion() {
         return String(data.version);
       })
       .catch((error) => {
-        versionCheckPromise = undefined;
         console.error("Failed to check application version:", error);
         return null;
+      })
+      .finally(() => {
+        versionCheckPromise = undefined;
       });
   }
 

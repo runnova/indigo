@@ -1,5 +1,6 @@
 import { Show, For, createSignal, createEffect, onMount, on } from "solid-js";
 import { twemojiUrl } from "../messages/twemoji.js";
+import { customEmojiUrl } from "../../core/emojiUrls.js";
 import EmojiPicker from "./composer/EmojiPicker";
 import {
   state,
@@ -352,7 +353,7 @@ export default function MessageComposer(props) {
           e.custom ? (
             <span>
               <img
-                src={`https://${e.src}/emojis/${e.id}`}
+                src={customEmojiUrl(e.src, e.id)}
                 alt={e.name}
                 style={{
                   width: "1em",

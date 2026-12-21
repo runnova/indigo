@@ -19,9 +19,17 @@ export default function Inbox(props) {
 
     if (!event) return;
 
-    if (event.cmd === "pings_get") {
-      setMessages(event.val ?? event.messages ?? []);
-    }
+    if (event.cmd !== "pings_get") return;
+
+    const msgs = Array.isArray(event.messages)
+      ? event.messages
+      : Array.isArray(event.val)
+        ? event.val
+        : Array.isArray(event.val?.messages)
+          ? event.val.messages
+          : [];
+
+    setMessages(msgs);
   });
 
   return (

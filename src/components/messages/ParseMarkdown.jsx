@@ -15,22 +15,10 @@ import "highlight.js/styles/atom-one-dark.css";
 import { state, tempState } from "../../App";
 import { parseMarkdown as tokenizeMarkdown } from "./markdown_tokenizer.js";
 import { switchToChannel, openMessageLink } from "../../state.js";
+import { customEmojiUrl, customStickerUrl } from "../../core/emojiUrls.js";
 import { HiOutlineHashtag } from "solid-icons/hi";
 
 const markdownCache = new Map();
-
-const ROTUR_API_HOST = "api.rotur.dev";
-
-function customEmojiUrl(host, id) {
-  if (host === ROTUR_API_HOST) {
-    return `https://${ROTUR_API_HOST}/v2/emojis/${id}`;
-  }
-  return `https://${host}/emojis/${id}`;
-}
-
-function customStickerUrl(host, id) {
-  return `https://${host}/stickers/${id}`;
-}
 
 function emojiOwnerLabel(host = "") {
   return host.startsWith("api.rotur") ? "User" : "Server";

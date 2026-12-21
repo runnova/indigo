@@ -53,6 +53,7 @@ import {
   useServerConnection,
   ensureConnected,
   connections,
+  serverEmojis,
   applyIdlePolicy,
   reconnectServer,
   removeToken,
@@ -106,6 +107,8 @@ import {
   setPresenceStore,
   applyRoomState,
   applyStatusUpdate,
+  applyProfileUpdate,
+  applyMemberJoin,
   conn,
   setConn,
   openMessageLink,
@@ -157,6 +160,8 @@ export {
   setPresenceStore,
   applyRoomState,
   applyStatusUpdate,
+  applyProfileUpdate,
+  applyMemberJoin,
   conn,
   openMessageLink,
   clearJoinUrl,
@@ -504,7 +509,7 @@ function App() {
     const emojiMap = {};
 
     for (const [src, connection] of connections.entries()) {
-      emojiMap[src] = connection.state.emojis ?? [];
+      emojiMap[src] = serverEmojis[src] ?? connection.state.emojis ?? [];
     }
 
     tempState.serverEmojis = emojiMap;
