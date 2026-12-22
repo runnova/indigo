@@ -205,12 +205,13 @@ export async function sendMessage(content, attachments = [], onPayload, options 
   if (!options.replyTo && state.replying) setState("replying", null);
 }
 
-export function sendSlashCall(command, args) {
+export function sendSlashCall(command, args, channel = state.current.channel) {
   const basePayload = {
     cmd: "slash_call",
     command: command.name,
-    channel: state.current.channel,
+    channel,
     args,
+    ...(command.registeredBy && { username: command.registeredBy }),
   };
   return dispatch(basePayload, "slash", (t, url) =>
     signSlashCall(

@@ -22,11 +22,32 @@ export function createSlashCommands() {
   });
 
   createEffect(() => {
-    const event = tempState?.conn.lastEvent();
+    const event = tempState?.conn?.lastEvent();
     if (!event) return;
 
-    if (event.cmd === "slash_list") {
-      setSlashCommands(event.commands);
+    if (event.cmd === "slash_list" || event.cmd === "slashes_get") {
+      // the server replies with the list in `val` (older builds sent `commands`)
+      const list = Array.isArray(event.val)
+        ? event.val
+        : Array.isArray(event.commands)
+          ? event.commands
+          : [];
+      setSlashCommands(list);
+      return;
+    }
+
+    if (event.cmd === "slash_add" && Array.isArray(event.val)) {
+      setSlashCommands(prev => {
+        const next = (prev ?? []).filter(
+          c => !event.val.some(n => n.name === c.name && n.registeredBy === c.registeredBy)
+        );
+        return [...next, ...event.val];
+      });
+    } else if (event.cmd === "slash_remove" && Array.isArray(event.val)) {
+      const removed = new Set(event.val.map(c => `${c.registeredBy ?? ""}:${c.name}`));
+      setSlashCommands(prev =>
+        (prev ?? []).filter(c => !removed.has(`${c.registeredBy ?? ""}:${c.name}`))
+      );
     }
   });
 
@@ -37,12 +58,13 @@ export function createSlashCommands() {
     }
 
     const name = value.slice(1).trim();
+    const commands = slashCommands() ?? [];
 
-    const command = slashCommands().find(c => c.name === name);
+    const command = commands.find(c => c.name === name);
 
     if (!command) {
       const filter = providerFilter();
-      const filtered = slashCommands().filter(c =>
+      const filtered = commands.filter(c =>
         c.name.startsWith(name) &&
         (!filter || c.registeredBy === filter)
       );
@@ -58,7 +80,7 @@ export function createSlashCommands() {
 
     const values = {};
 
-    command.options.forEach(option => {
+    (command.options ?? []).forEach(option => {
       values[option.name] = "";
     });
 
@@ -93,7 +115,7 @@ export function createSlashCommands() {
         "/" +
         slashState.command.name +
         " " +
-        slashState.command.options
+        (slashState.command.options ?? [])
           .map(option => slashState.values[option.name] || "")
           .join(" ");
     }
@@ -104,20 +126,16 @@ export function createSlashCommands() {
   function sendSlash(channel, textarea) {
     if (!slashState.command) return;
 
+    const command = slashState.command;
     const args = {};
 
-    slashState.command.options.forEach(option => {
+    (command.options ?? []).forEach(option => {
       args[option.name] = slashState.values[option.name] || "";
     });
 
-    tempState?.conn?.send({
-      cmd: "slash_call",
-      command: slashState.command.name,
-      channel,
-      args
-    });
-
     closeSlash(textarea);
+
+    return { command, args };
   }
 
   return {

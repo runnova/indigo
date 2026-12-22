@@ -97,9 +97,9 @@ export default function MessageComposer(props) {
   } = createSlashCommands();
 
   const handleSlashSend = async () => {
-    const result = sendSlash(props.channel, textarea);
+    const result = sendSlash(textarea);
     if (result?.command && result?.args) {
-      await sendSlashCall(result.command, result.args);
+      await sendSlashCall(result.command, result.args, props.channel);
     }
   };
   const canSend = (item) =>
