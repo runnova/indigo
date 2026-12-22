@@ -1,0 +1,13 @@
+:root {
+    --hl-one: #FF7959;
+    --hl-two: white;
+    --hl-three: #3B2931;
+    --hl-four: rgb(101, 78, 88);
+
+    --bg-one: #26212C;
+    --bg-two: #2D2833;
+    --bg-three: #252525;
+    --bg-four: #3a3a3a;
+
+    --diff-one: #3B2931;
+}

@@ -22,6 +22,17 @@
     "type": "theme"
   },
   {
+    "id": "mocha",
+    "name": "mocha",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "A minimal dark theme around violet and coffee hues.",
+    "file": "mocha.css",
+    "preview": "#FF7959",
+    "category": "dark",
+    "type": "theme"
+  },
+  {
     "id": "graphite",
     "name": "Graphite Dark",
     "author": "darkdot",
