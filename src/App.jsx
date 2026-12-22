@@ -1,7 +1,9 @@
 import {
   Show,
+  For,
   createEffect,
   onMount,
+  onCleanup,
   createMemo,
   createSignal,
   on,
@@ -180,6 +182,88 @@ export {
   emojiPicker,
   setEmojiPicker,
 };
+
+const THIRD_BAR_CONTEXTS = [
+  { id: "selfroles", icon: HiOutlineUserCircle, title: "Self roles" },
+  { id: "inbox", icon: HiOutlineInbox, title: "Inbox" },
+  { id: "pinned", icon: HiOutlineMapPin, title: "Pinned messages" },
+  { id: "members", icon: HiOutlineUsers, title: "Members" },
+  { id: "search", icon: HiOutlineMagnifyingGlass, title: "Search" },
+];
+
+function ThirdBarSwitcher() {
+  let switcherEl;
+
+  const [highlight, setHighlight] = createSignal({ left: 0, width: 0 });
+  const [animate, setAnimate] = createSignal(false);
+
+  const syncHighlight = () => {
+    const button = switcherEl?.querySelector(
+      `button[data-context="${state.thirdBarContext}"]`,
+    );
+
+    if (!button) return;
+
+    setHighlight({ left: button.offsetLeft, width: button.offsetWidth });
+  };
+
+  createEffect(syncHighlight);
+
+  onMount(() => {
+    // measure before turning transitions on, so it doesn't slide in on load
+    requestAnimationFrame(() => {
+      syncHighlight();
+      requestAnimationFrame(() => setAnimate(true));
+    });
+
+    const observer = new ResizeObserver(syncHighlight);
+    observer.observe(switcherEl);
+
+    onCleanup(() => observer.disconnect());
+  });
+
+  return (
+    <div class="stack-switcher x" ref={switcherEl}>
+      <span
+        class="stack-switcher-highlight"
+        classList={{ animated: animate() }}
+        aria-hidden="true"
+        style={{
+          width: `${highlight().width}px`,
+          transform: `translateX(${highlight().left}px)`,
+        }}
+      />
+
+      <For each={THIRD_BAR_CONTEXTS}>
+        {(item) => {
+          const Icon = item.icon;
+
+          return (
+            <button
+              type="button"
+              data-context={item.id}
+              title={item.title}
+              classList={{ active: state.thirdBarContext === item.id }}
+              onClick={() => {
+                if (isMobile()) {
+                  setMobileView("thirdbar");
+                }
+                if (state.thirdBarContext === item.id && !thirdBarCollapsed()) {
+                  setThirdBarCollapsed(true);
+                } else {
+                  setState("thirdBarContext", item.id);
+                  setThirdBarCollapsed(false);
+                }
+              }}
+            >
+              <Icon />
+            </button>
+          );
+        }}
+      </For>
+    </div>
+  );
+}
 
 function preloadChannelMessages(channelName) {
   const src = state.current.server?.src;
@@ -907,115 +991,7 @@ function App() {
                       >
                         <HiOutlineStar />
                       </button>
-                      <button
-                        className={
-                          state.thirdBarContext === "selfroles" ? "active" : ""
-                        }
-                        onClick={() => {
-                          if (isMobile()) {
-                            setMobileView("thirdbar");
-                          }
-                          if (
-                            state.thirdBarContext === "selfroles" &&
-                            !thirdBarCollapsed()
-                          ) {
-                            setThirdBarCollapsed(true);
-                          } else {
-                            setState("thirdBarContext", "selfroles");
-                            setThirdBarCollapsed(false);
-                          }
-                        }}
-                      >
-                        <HiOutlineUserCircle />
-                      </button>
-
-                      <button
-                        className={
-                          state.thirdBarContext === "inbox" ? "active" : ""
-                        }
-                        onClick={() => {
-                          if (isMobile()) {
-                            setMobileView("thirdbar");
-                          }
-                          if (
-                            state.thirdBarContext === "inbox" &&
-                            !thirdBarCollapsed()
-                          ) {
-                            setThirdBarCollapsed(true);
-                          } else {
-                            setState("thirdBarContext", "inbox");
-                            setThirdBarCollapsed(false);
-                          }
-                        }}
-                      >
-                        <HiOutlineInbox />
-                      </button>
-
-                      <button
-                        className={
-                          state.thirdBarContext === "pinned" ? "active" : ""
-                        }
-                        onClick={() => {
-                          if (isMobile()) {
-                            setMobileView("thirdbar");
-                          }
-                          if (
-                            state.thirdBarContext === "pinned" &&
-                            !thirdBarCollapsed()
-                          ) {
-                            setThirdBarCollapsed(true);
-                          } else {
-                            setState("thirdBarContext", "pinned");
-                            setThirdBarCollapsed(false);
-                          }
-                        }}
-                      >
-                        <HiOutlineMapPin />
-                      </button>
-
-                      <button
-                        className={
-                          state.thirdBarContext === "members" ? "active" : ""
-                        }
-                        onClick={() => {
-                          if (isMobile()) {
-                            setMobileView("thirdbar");
-                          }
-                          if (
-                            state.thirdBarContext === "members" &&
-                            !thirdBarCollapsed()
-                          ) {
-                            setThirdBarCollapsed(true);
-                          } else {
-                            setState("thirdBarContext", "members");
-                            setThirdBarCollapsed(false);
-                          }
-                        }}
-                      >
-                        <HiOutlineUsers />
-                      </button>
-
-                      <button
-                        className={
-                          state.thirdBarContext === "search" ? "active" : ""
-                        }
-                        onClick={() => {
-                          if (isMobile()) {
-                            setMobileView("thirdbar");
-                          }
-                          if (
-                            state.thirdBarContext === "search" &&
-                            !thirdBarCollapsed()
-                          ) {
-                            setThirdBarCollapsed(true);
-                          } else {
-                            setState("thirdBarContext", "search");
-                            setThirdBarCollapsed(false);
-                          }
-                        }}
-                      >
-                        <HiOutlineMagnifyingGlass />
-                      </button>
+                      <ThirdBarSwitcher />
                     </div>
                     </Show>
                   </Show>

@@ -1,5 +1,5 @@
 :root {
-  --bg-one: #0E0E0Eab;
+    --bg-one: transparent;
   --bg-two: #0e0e0e0c;
   --bg-three: #24242Bab;
   --bg-four: #3a3a3aab;
@@ -10,6 +10,11 @@
   background-size: cover;
 }
 
-.server_bar, .emoji_picker, .dialog, spotlight_panel {
-  backdrop-filter: blur(1em);
+.server_bar, .emoji_picker, .dialog, spotlight_panel, .message_text, .member_item, .channel_item, .page_view, .topbar {
+  backdrop-filter: blur(1em) brightness(80%);
+}
+
+.message_text {
+    padding: 1em;
+    border-radius: 1em;
 }

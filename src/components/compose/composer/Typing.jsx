@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
+import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { Show } from "solid-js";
 import { tempState, state } from "../../../App";
 import {
@@ -8,9 +8,12 @@ import {
   fetchUserCosmetics,
 } from "../../../core/cosmetics";
 
-export default function Typing() {
+export default function Typing(props) {
   const [typingUsers, setTypingUsers] = createSignal([]);
   const timers = new Map();
+  const conn = () => props.conn ?? tempState?.conn;
+  const channel = () => props.channel ?? state.current.channel;
+  let lastEvent = null;
 
   const removeUser = user => {
     clearTimeout(timers.get(user));
@@ -18,15 +21,29 @@ export default function Typing() {
     setTypingUsers(users => users.filter(u => u !== user));
   };
 
-  createEffect(() => {
-    const event = tempState?.conn.lastEvent();
+  const clearAll = () => {
+    for (const timer of timers.values()) clearTimeout(timer);
+    timers.clear();
+    setTypingUsers([]);
+  };
 
-    if (!event || event.channel !== state.current.channel) return;
+  // switching this pane to another channel shouldn't carry over its typers
+  createEffect(on(channel, () => clearAll(), { defer: true }));
+
+  createEffect(() => {
+    const event = conn()?.lastEvent();
+
+    if (!event || event === lastEvent) return;
+    lastEvent = event;
+
+    if (event.channel !== channel()) return;
 
     if (event.cmd === "typing") {
       const val = event.val ?? event;
       const user = val.user?.username ?? val.user;
       const duration = val.duration ?? 3000;
+
+      if (event._ts != null && Date.now() - event._ts > duration) return;
 
       if (user && !hasUserCosmetics(user)) {
         fetchUserCosmetics(user);
@@ -54,7 +71,7 @@ export default function Typing() {
   });
 
   const text = createMemo(() => {
-    const me = tempState?.conn.me()?.username;
+    const me = conn()?.me?.()?.username;
     const users = typingUsers().filter(user => user !== me);
 
     if (users.length === 0) return "";

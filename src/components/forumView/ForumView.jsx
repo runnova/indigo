@@ -61,6 +61,7 @@ export function ForumView(props) {
         channel={props.channel}
         thread={state.current.thread}
         groupId={props.groupId}
+        conn={props.conn}
         onSend={(content, attachments) => {
           props.conn.send({
             cmd: "message_new",

@@ -7,6 +7,7 @@ import { getEmbedProvider } from "./embeds/registry.jsx";
 import { PollEmbed } from "./embeds/PollEmbed.jsx";
 import hljs from "highlight.js";
 import { OriginChatsEmbed } from "./embeds/OriginChatsEmbed.jsx";
+import "./embeds/ServerInviteEmbed.jsx";
 
 import osl from "../../lib/osl.js";
 hljs.registerLanguage("osl", osl);

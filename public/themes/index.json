@@ -1,15 +1,5 @@
 [
   {
-    "id": "pride",
-    "name": "Pride",
-    "author": "indigo",
-    "version": "2.0.0",
-    "description": "Rainbow light, gradient edges and ambient glow across a purple-tinted night palette — celebratory chrome, readable messages.",
-    "file": "pride.css",
-    "preview": "#ff5ca8",
-    "type": "theme"
-  },
-  {
     "id": "official",
     "name": "Clean Dark",
     "author": "darkdot",
@@ -17,6 +7,7 @@
     "description": "A dark theme inspired by Official Client.",
     "file": "official.css",
     "preview": "#bd93f9",
+    "category": "dark",
     "type": "theme"
   },
   {
@@ -27,6 +18,7 @@
     "description": "A minimal dark theme inspired by early Official Client.",
     "file": "legacy.css",
     "preview": "#29FF86",
+    "category": "dark",
     "type": "theme"
   },
   {
@@ -37,6 +29,7 @@
     "description": "A dark theme with a bluish tint inspired by Graphite client.",
     "file": "graphite.css",
     "preview": "#1E2E60",
+    "category": "dark",
     "type": "theme"
   },
   {
@@ -47,6 +40,7 @@
     "description": "Dark theme based on material design",
     "file": "material.css",
     "preview": "#244A76",
+    "category": "dark",
     "type": "theme"
   },
   {
@@ -57,6 +51,7 @@
     "description": "Theme based on win10 Metro design",
     "file": "metro.css",
     "preview": "#005A9D",
+    "category": "dark",
     "type": "theme"
   },
   {
@@ -67,6 +62,7 @@
     "description": "A clean light theme.",
     "file": "light.css",
     "preview": "#ffffff",
+    "category": "light",
     "type": "theme"
   },
   {
@@ -77,6 +73,7 @@
     "description": "A semi realistic light theme inspired by KDE oxygen",
     "file": "oxygen.css",
     "preview": "#f0f0f0",
+    "category": "light",
     "type": "theme"
   },
   {
@@ -87,6 +84,7 @@
     "description": "a very basic looking dark theme.",
     "file": "basic.css",
     "preview": "#1E1E1E",
+    "category": "dark",
     "type": "theme"
   },
   {
@@ -97,6 +95,7 @@
     "description": "dark oled monochrome theme",
     "file": "oled.css",
     "preview": "#000000",
+    "category": "dark",
     "type": "theme"
   },
   {
@@ -107,6 +106,7 @@
     "description": "Glowy.",
     "file": "aqua.css",
     "preview": "#BA06F8",
+    "category": "colour",
     "type": "theme"
   },
   {
@@ -119,12 +119,12 @@
     "type": "mod"
   },
   {
-    "id": "centeredserverbar",
-    "name": "Centered Server Bar",
+    "id": "docked",
+    "name": "Dock the bars",
     "author": "darkdot",
     "version": "1.0.0",
-    "description": "Apply and get a nice centered server bar",
-    "file": "centeredserverbar.css",
+    "description": "Dock the messages and user bars",
+    "file": "docked.css",
     "type": "mod"
   },
   {
@@ -165,7 +165,7 @@
   },
   {
     "id": "nopfp",
-    "name": "Don't show Avatars",
+    "name": "Hide Avatars",
     "author": "darkdot",
     "version": "1.0.0",
     "description": "Hide all the user avatars",
@@ -180,6 +180,7 @@
     "description": "Reddish dark theme",
     "file": "dracula.css",
     "preview": "#bd0101",
+    "category": "dark",
     "type": "theme"
   },
   {
@@ -199,16 +200,8 @@
     "description": "Use wallpaper theme. Neon theme",
     "file": "neongirl.css",
     "preview": "#ff74dc",
+    "category": "colour",
     "type": "theme"
-  },
-  {
-    "id": "lines",
-    "name": "Line indicators",
-    "author": "darkdot",
-    "version": "1.0.0",
-    "description": "Add line selection indicators",
-    "file": "lines.css",
-    "type": "mod"
   },
   {
     "id": "circlepfp",
@@ -218,5 +211,16 @@
     "description": "circle shaped pfps",
     "file": "circlepfps.css",
     "type": "mod"
+  },
+  {
+    "id": "pride",
+    "name": "Pride",
+    "author": "darkdot",
+    "version": "2.0.0",
+    "description": "Rainbow light, gradient edges and ambient glow across a purple-tinted night palette — celebratory chrome, readable messages.",
+    "file": "pride.css",
+    "preview": "#ff5ca8",
+    "category": "colour",
+    "type": "theme"
   }
 ]

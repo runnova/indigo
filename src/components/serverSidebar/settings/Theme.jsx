@@ -1,196 +1,350 @@
-import { For, createSignal, onMount } from "solid-js";
+import {
+  For,
+  Show,
+  createSignal,
+  onCleanup,
+  onMount,
+} from "solid-js";
 import "./theme.css";
-import { HiOutlineMagnifyingGlass } from "solid-icons/hi";
+import {
+  HiOutlineArrowLeft,
+  HiOutlineArrowRight,
+  HiOutlineMagnifyingGlass,
+} from "solid-icons/hi";
 
 import { addTheme, removeTheme, listThemes, resetThemes } from "../../../themeManager";
 
-const afterLastDot = (str) => str.split(".").pop().toUpperCase();
+const STRIP_ROWS = 2;
+const STRIP_MIN_CARD = 190; // px, keep in sync with .theme-strip in theme.css
+const STRIP_GAP = 8; // px, keep in sync with .theme-strip gap
 
-const extensionColors = {
-  JS: "#fff07c",
-  CSS: "#8dafff",
+const FILTERS = [
+  { id: "all", label: "All" },
+  { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
+  { id: "colour", label: "Colour" },
+];
+
+const isTheme = (theme) => (theme.type ?? "style") === "theme";
+
+const themePath = (theme) => {
+  const folder = isTheme(theme) ? "themes" : "mods";
+  return `${import.meta.env.BASE_URL}themes/${folder}/${theme.file}`;
 };
 
-const extensionColor = (file) => extensionColors[afterLastDot(file)] ?? "#888";
+function parseHex(hex) {
+  if (typeof hex !== "string") return null;
+
+  const value = hex.trim().replace("#", "");
+  const expanded =
+    value.length === 3
+      ? value
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : value;
+
+  if (!/^[0-9a-f]{6}$/i.test(expanded)) return null;
+
+  return {
+    r: parseInt(expanded.slice(0, 2), 16),
+    g: parseInt(expanded.slice(2, 4), 16),
+    b: parseInt(expanded.slice(4, 6), 16),
+  };
+}
+
+// fallback for themes in the index without a category
+function guessCategory(theme) {
+  const rgb = parseHex(theme.preview);
+  if (!rgb) return "dark";
+
+  const max = Math.max(rgb.r, rgb.g, rgb.b);
+  const min = Math.min(rgb.r, rgb.g, rgb.b);
+  const lightness = (max + min) / 510;
+  const spread = 1 - Math.abs(2 * lightness - 1);
+  const saturation = spread === 0 ? 0 : (max - min) / 255 / spread;
+
+  if (saturation > 0.45) return "colour";
+  if (lightness > 0.65) return "light";
+  return "dark";
+}
+
+const themeCategory = (theme) => theme.category ?? guessCategory(theme);
+
+function ThemeCard(props) {
+  const theme = () => props.theme;
+
+  return (
+    <div class="theme-card y" classList={{ compact: props.compact }}>
+      <div
+        class="theme-color"
+        style={{
+          "background-color": theme().preview ?? "var(--bg-three)",
+        }}
+      />
+
+      <div class="data y fill">
+        <div class="head x">
+          <div class="meta y fill">
+            <h3>{theme().name}</h3>
+
+            <Show when={theme().author}>
+              <p class="author">by {theme().author}</p>
+            </Show>
+          </div>
+
+          <input
+            type="button"
+            class="getbtn"
+            value={props.enabled ? "Disable" : "Apply"}
+            onClick={(e) => {
+              e.stopPropagation();
+              props.onToggle();
+            }}
+          />
+        </div>
+
+        <Show when={!props.compact && theme().description}>
+          <p class="desc">{theme().description}</p>
+        </Show>
+      </div>
+    </div>
+  );
+}
+
+function ThemeStrip(props) {
+  let stripEl;
+  const [cols, setCols] = createSignal(1);
+
+  const visibleItems = () =>
+    props.items.slice(0, Math.max(0, cols() * STRIP_ROWS - 1));
+
+  onMount(() => {
+    const measure = () => {
+      const width = stripEl?.clientWidth ?? 0;
+
+      setCols(
+        Math.max(
+          1,
+          Math.floor((width + STRIP_GAP) / (STRIP_MIN_CARD + STRIP_GAP)),
+        ),
+      );
+    };
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(stripEl);
+    measure();
+
+    onCleanup(() => observer.disconnect());
+  });
+
+  return (
+    <div class="theme-strip" ref={stripEl} style={{ "--cols": cols() }}>
+      <For each={visibleItems()}>
+        {(theme) => (
+          <ThemeCard
+            theme={theme}
+            compact
+            enabled={props.isEnabled(theme)}
+            onToggle={() => props.onToggle(theme)}
+          />
+        )}
+      </For>
+
+      <button
+        type="button"
+        class="theme-card theme-viewall y"
+        onClick={props.onViewAll}
+      >
+        <div class="viewall-icon x">
+          <HiOutlineArrowRight />
+        </div>
+
+        <span class="viewall-label">View all ({props.items.length})</span>
+      </button>
+    </div>
+  );
+}
+
+function ThemeBrowser(props) {
+  const [search, setSearch] = createSignal("");
+  const [filter, setFilter] = createSignal("all");
+
+  const isThemes = () => props.section === "themes";
+
+  const list = () => (isThemes() ? props.themes : props.mods);
+
+  const matching = () => {
+    const query = search().trim().toLowerCase();
+
+    return list().filter((theme) => {
+      if (isThemes() && filter() !== "all" && themeCategory(theme) !== filter()) {
+        return false;
+      }
+
+      if (!query) return true;
+
+      return [theme.name, theme.author, theme.description].some((field) =>
+        field?.toLowerCase().includes(query),
+      );
+    });
+  };
+
+  const countFor = (id) =>
+    id === "all"
+      ? props.themes.length
+      : props.themes.filter((theme) => themeCategory(theme) === id).length;
+
+  return (
+    <div class="theme-browser">
+      <div class="theme-browser-head x">
+        <button
+          type="button"
+          class="theme-back x"
+          aria-label="Back"
+          onClick={props.onBack}
+        >
+          <HiOutlineArrowLeft />
+        </button>
+
+        <h2 class="settings_title theme-browser-title">
+          {isThemes() ? "All themes" : "All mods"}
+        </h2>
+
+        <label class="theme-search x">
+          <input
+            type="text"
+            placeholder={`Search ${props.section}...`}
+            value={search()}
+            onInput={(e) => setSearch(e.currentTarget.value)}
+          />
+          <HiOutlineMagnifyingGlass />
+        </label>
+      </div>
+
+      <Show when={isThemes()}>
+        <div class="theme-pills x">
+          <For each={FILTERS}>
+            {(f) => (
+              <button
+                type="button"
+                class="theme-pill"
+                classList={{ active: filter() === f.id }}
+                onClick={() => setFilter(f.id)}
+              >
+                {f.label}
+                <span class="theme-pill-count">{countFor(f.id)}</span>
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+
+      <Show
+        when={matching().length > 0}
+        fallback={<p class="theme-empty">Nothing matches that search.</p>}
+      >
+        <div class="theme-grid">
+          <For each={matching()}>
+            {(theme) => (
+              <ThemeCard
+                theme={theme}
+                enabled={props.isEnabled(theme)}
+                onToggle={() => props.onToggle(theme)}
+              />
+            )}
+          </For>
+        </div>
+      </Show>
+    </div>
+  );
+}
 
 export default function ThemeSettings() {
   const [themes, setThemes] = createSignal([]);
   const [enabledThemes, setEnabledThemes] = createSignal([]);
+  const [openSection, setOpenSection] = createSignal(null);
 
-  const [section, setSection] = createSignal("themes");
-  const [search, setSearch] = createSignal("");
+  const themeList = () => themes().filter(isTheme);
+  const modList = () => themes().filter((theme) => !isTheme(theme));
 
-  const filteredThemes = () =>
-    themes().filter((theme) => {
-      const type = theme.type ?? "style";
-      const matchesSection =
-        section() === "themes" ? type === "theme" : type !== "theme";
+  const refreshEnabled = () => setEnabledThemes(listThemes());
 
-      const query = search().trim().toLowerCase();
-      const matchesSearch =
-        !query ||
-        theme.name?.toLowerCase().includes(query) ||
-        theme.author?.toLowerCase().includes(query);
+  const isEnabled = (theme) => enabledThemes().includes(themePath(theme));
 
-      return matchesSection && matchesSearch;
-    });
+  const toggleTheme = (theme) => {
+    const path = themePath(theme);
 
-  async function refreshEnabled() {
-    setEnabledThemes(await listThemes());
-  }
+    if (isEnabled(theme)) {
+      removeTheme(path);
+    } else {
+      addTheme(path);
+    }
 
-  const themePath = (theme) => {
-    const type = theme.type ?? "style";
-    const folder = type === "theme" ? "themes" : "mods";
-    return `${import.meta.env.BASE_URL}themes/${folder}/${theme.file}`;
+    refreshEnabled();
+  };
+
+  const removeAllThemes = () => {
+    resetThemes();
+    refreshEnabled();
   };
 
   onMount(async () => {
     const res = await fetch(`${import.meta.env.BASE_URL}themes/index.json`);
     setThemes(await res.json());
 
-    await refreshEnabled();
+    refreshEnabled();
   });
 
-  const isEnabled = (theme) => enabledThemes().includes(themePath(theme));
-
-  const toggleTheme = async (theme) => {
-    const path = themePath(theme);
-
-    if (isEnabled(theme)) {
-      await removeTheme(path);
-    } else {
-      await addTheme(path);
-    }
-
-    await refreshEnabled();
-  };
-
-  const removeAllThemes = async () => {
-    await resetThemes();
-    await refreshEnabled();
-  };
-
-  const themeCount = () =>
-    themes().filter((theme) => (theme.type ?? "style") === "theme").length;
-
-  const modCount = () =>
-    themes().filter((theme) => (theme.type ?? "style") !== "theme").length;
   return (
-    <>
-      <h2 class="settings_title">Themes</h2>
+    <Show
+      when={openSection()}
+      fallback={
+        <>
+          <h2 class="settings_title">Themes</h2>
 
-      <p class="settings_subt">Apply multiple themes to mix them.</p>
+          <p class="settings_subt">Apply multiple themes to mix them.</p>
 
-      <div class="theme-actions">
-        <button onClick={removeAllThemes}>Remove All Themes</button>
-      </div>
-      <div class="theme-sections" style="justify-content: space-between;">
-        <div>
-          <button
-            classList={{ active: section() === "themes" }}
-            onClick={() => setSection("themes")}
-          >
-            Themes <span class="unreaddot">{themeCount()}</span>
-          </button>
+          <div class="theme-actions">
+            <button onClick={removeAllThemes}>Remove All Themes</button>
+          </div>
 
-          <button
-            classList={{ active: section() === "mods" }}
-            onClick={() => setSection("mods")}
-          >
-            Mods <span class="unreaddot">{modCount()}</span>
-          </button>
-        </div>
+          <h3 class="theme-section-head x">
+            Themes
+            <span class="theme-section-count">{themeList().length}</span>
+          </h3>
 
-        <div class="searchbox">
-          <input
-            type="text"
-            class="theme-search"
-            placeholder={`Search ${section()}...`}
-            value={search()}
-            onInput={(e) => setSearch(e.currentTarget.value)}
+          <ThemeStrip
+            items={themeList()}
+            isEnabled={isEnabled}
+            onToggle={toggleTheme}
+            onViewAll={() => setOpenSection("themes")}
           />
-          <HiOutlineMagnifyingGlass></HiOutlineMagnifyingGlass>
-        </div>
-      </div>
 
-      {section() === "mods" ? (
-        <div class="mod-list">
-          <For each={filteredThemes()}>
-            {(theme) => (
-              <div class="mod-item x">
-                <div class="mod-meta">
-                  <h3>{theme.name}</h3>
+          <h3 class="theme-section-head x">
+            Mods
+            <span class="theme-section-count">{modList().length}</span>
+          </h3>
 
-                  {theme.author && (
-                    <p class="author">
-                      by {theme.author} &bull;{" "}
-                      <span
-                        style={{
-                          color: extensionColor(theme.file),
-                        }}
-                      >
-                        {afterLastDot(theme.file)}
-                      </span>
-                    </p>
-                  )}
-
-                  {theme.description && <p>{theme.description}</p>}
-                </div>
-
-                <div class="mod-action x">
-                  <input
-                    type="button"
-                    class="getbtn"
-                    value={isEnabled(theme) ? "Disable" : "Apply"}
-                    onClick={() => toggleTheme(theme)}
-                  />
-                </div>
-              </div>
-            )}
-          </For>
-        </div>
-      ) : (
-        <div class="theme-grid">
-          <For each={filteredThemes()}>
-            {(theme) => (
-              <button class="theme-card y">
-                <div
-                  class="theme-color"
-                  style={{
-                    "background-color": theme.preview,
-                  }}
-                />
-
-                <div class="data">
-                  <div class="cols x">
-                    <div class="col y">
-                      <h3>{theme.name}</h3>
-
-                      {theme.author && <p class="author">by {theme.author}</p>}
-                    </div>
-
-                    <div class="col x buyCont">
-                      <input
-                        type="button"
-                        class="getbtn"
-                        value={isEnabled(theme) ? "Disable" : "Apply"}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleTheme(theme);
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {theme.description && <p>{theme.description}</p>}
-                </div>
-              </button>
-            )}
-          </For>
-        </div>
+          <ThemeStrip
+            items={modList()}
+            isEnabled={isEnabled}
+            onToggle={toggleTheme}
+            onViewAll={() => setOpenSection("mods")}
+          />
+        </>
+      }
+    >
+      {(section) => (
+        <ThemeBrowser
+          section={section()}
+          themes={themeList()}
+          mods={modList()}
+          isEnabled={isEnabled}
+          onToggle={toggleTheme}
+          onBack={() => setOpenSection(null)}
+        />
       )}
-
-    </>
+    </Show>
   );
 }

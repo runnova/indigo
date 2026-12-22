@@ -183,6 +183,8 @@ export default function MessageComposer(props) {
 
   function sendTyping() {
     if (!sendTypinghuh) return;
+    const conn = props.conn ?? tempState?.conn;
+    if (!conn) return;
     const duration = 6000;
     const now = Date.now();
 
@@ -190,13 +192,13 @@ export default function MessageComposer(props) {
 
     lastTypingSent = now;
 
-    tempState?.conn?.send({
+    conn.send({
       cmd: "typing",
       channel: props.channel,
       duration,
       global: true,
       thread_id: null,
-      user: tempState?.conn.me().username,
+      user: conn.me?.()?.username,
     });
   }
 
@@ -278,7 +280,7 @@ export default function MessageComposer(props) {
 
   return (
     <div class="text_box_wrapper y">
-      <Typing></Typing>
+      <Typing channel={props.channel} conn={props.conn}></Typing>
       <Show when={state.replying}>
         <div class="reply_bar x">
           <span>Replying to @{state.replying.user}</span>

@@ -250,6 +250,7 @@ function PaneContent(props) {
               channel={props.tab.channel}
               thread={thread()}
               groupId={props.groupId}
+              conn={pconn}
             />
           </>
         )}
