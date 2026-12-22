@@ -23,13 +23,13 @@ function fileNameFor(list, id) {
   return null;
 }
 
-export function customEmojiUrl(host, id) {
+export function customEmojiUrl(host, id, fileName) {
   if (host === ROTUR_API_HOST) {
     return `https://${ROTUR_API_HOST}/v2/emojis/${id}`;
   }
 
-  const fileName = fileNameFor(serverEmojis[host], id) ?? id;
-  return `https://${host}/emojis/${fileName}`;
+  const resolved = fileName || fileNameFor(serverEmojis[host], id) || id;
+  return `https://${host}/emojis/${resolved}`;
 }
 
 export function customStickerUrl(host, id) {

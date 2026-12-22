@@ -271,7 +271,6 @@ export function createChannelMessages({
           return;
         }
 
-        // Live events may have arrived while the read was in flight.
         const live = messages();
         if (live.length) {
           const map = new Map(stored.messages.map((m) => [m.id, m]));

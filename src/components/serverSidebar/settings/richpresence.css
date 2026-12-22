@@ -1,0 +1,182 @@
+.rp_status_list {
+  --rp-pad: 1em;
+  --rp-top: 1.5em;
+  --rp-dot: 0.85em;
+  --rp-line: 0.22em;
+  --rp-fill-color: var(--fg-dim);
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  padding: var(--rp-top) var(--rp-pad);
+  border-radius: var(--br-mid);
+  background-color: var(--bg-two);
+}
+
+.rp_status_list[data-fill="success"] {
+  --rp-fill-color: #5ee67f;
+}
+
+.rp_status_list[data-fill="warning"] {
+  --rp-fill-color: #f0c36a;
+}
+
+.rp_status_list[data-fill="danger"] {
+  --rp-fill-color: #ff7b7b;
+}
+
+.rp_track {
+  position: absolute;
+  top: 42px;
+  left: calc(var(--rp-pad) + (100% - 2 * var(--rp-pad)) / 6);
+  right: calc(var(--rp-pad) + (100% - 2 * var(--rp-pad)) / 6);
+  height: var(--rp-line);
+  border-radius: 999px;
+  overflow: hidden;
+  background-color: color-mix(in srgb, var(--fg-dim) 25%, transparent);
+}
+
+.rp_track_fill {
+  width: var(--rp-progress, 0%);
+  height: 100%;
+  border-radius: inherit;
+  background-color: var(--rp-fill-color);
+  transition:
+    width 0.45s ease,
+    background-color 0.3s ease;
+}
+
+.rp_status_row {
+  z-index: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1em;
+  padding: 1em;
+  text-align: center;
+}
+
+.rp_status_dot {
+  box-sizing: border-box;
+  width: var(--rp-dot);
+  height: var(--rp-dot);
+  border-radius: 50%;
+  border: 0.15em solid color-mix(in srgb, var(--fg-dim) 60%, transparent);
+  background-color: var(--bg-two);
+  outline: 0 solid transparent;
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease,
+    outline-color 0.3s ease;
+}
+
+.rp_status_row[data-state="done"] .rp_status_dot {
+  background-color: #5ee67f;
+  border-color: #5ee67f;
+  outline: 0.2em solid rgba(94, 230, 127, 0.22);
+}
+
+.rp_status_row[data-state="active"] .rp_status_dot {
+  background-color: #f0c36a;
+  border-color: #f0c36a;
+  outline: 0.2em solid rgba(240, 195, 106, 0.22);
+  animation: rp_dot_pulse 1.6s ease-in-out infinite;
+}
+
+.rp_status_row[data-state="error"] .rp_status_dot {
+  background-color: #ff7b7b;
+  border-color: #ff7b7b;
+  outline: 0.2em solid rgba(255, 123, 123, 0.22);
+}
+
+@keyframes rp_dot_pulse {
+  0%,
+  100% {
+    outline-color: rgba(240, 195, 106, 0.38);
+  }
+  50% {
+    outline-color: rgba(240, 195, 106, 0.06);
+  }
+}
+
+.rp_status_label {
+  color: var(--fg-dim);
+  font-size: 0.8em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.rp_status_value {
+  white-space: nowrap;
+  font-size:1.3em;
+}
+
+.rp_status_success {
+  color: #5ee67f;
+}
+
+.rp_status_warning {
+  color: #f0c36a;
+}
+
+.rp_status_danger {
+  color: #ff7b7b;
+}
+
+.rp_status_neutral {
+  color: var(--fg-dim);
+}
+
+.rp_log_empty {
+  padding: 0.5em;
+  opacity: 0.5;
+}
+
+.rp_log {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+  max-height: 18em;
+  overflow-y: auto;
+  padding: 0.5em;
+  border-radius: var(--br-mid);
+  background-color: var(--bg-two);
+  font-family: monospace;
+  font-size: 0.85em;
+}
+
+.rp_log_entry {
+  display: flex;
+  gap: 0.5em;
+  align-items: baseline;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.rp_log_time {
+  color: var(--fg-dim);
+  flex-shrink: 0;
+}
+
+.rp_log_kind {
+  flex-shrink: 0;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.rp_log_kind_in {
+  color: var(--fg-one);
+}
+
+.rp_log_kind_out {
+  color: #5ee67f;
+}
+
+.rp_log_kind_event {
+  color: var(--fg-dim);
+}
+
+.rp_log_text {
+  white-space: pre-wrap;
+}

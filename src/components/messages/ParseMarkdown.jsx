@@ -16,6 +16,7 @@ import { state, tempState } from "../../App";
 import { parseMarkdown as tokenizeMarkdown } from "./markdown_tokenizer.js";
 import { switchToChannel, openMessageLink } from "../../state.js";
 import { customEmojiUrl, customStickerUrl } from "../../core/emojiUrls.js";
+import { openEmojiContextMenu } from "../../core/emojiContextMenu.js";
 import { HiOutlineHashtag } from "solid-icons/hi";
 
 const markdownCache = new Map();
@@ -563,13 +564,29 @@ function renderToken(token, depth = 0) {
           alt=""
           data-tooltip={`${emojiOwnerLabel(token.host)} Emoji: Emoji from ${token.host}`}
           data-tooltip-icon={src}
+          on:contextmenu={(e) =>
+            openEmojiContextMenu(e, {
+              custom: true,
+              host: token.host,
+              id: token.id,
+            })
+          }
         />
       );
     }
 
     case "nativeEmoji": {
       if (!state.settings.twemoji) {
-        return token.char;
+        return (
+          <span
+            key={key}
+            on:contextmenu={(e) =>
+              openEmojiContextMenu(e, { type: "native", char: token.char })
+            }
+          >
+            {token.char}
+          </span>
+        );
       }
       return (
         <img
@@ -582,6 +599,9 @@ function renderToken(token, depth = 0) {
           onError={(e) => {
             e.currentTarget.replaceWith(document.createTextNode(token.char));
           }}
+          on:contextmenu={(e) =>
+            openEmojiContextMenu(e, { type: "native", char: token.char })
+          }
           data-tooltip="System Emoji: This is a default emoji"
           data-tooltip-icon={twemojiUrl(token.char)}
         />
@@ -894,6 +914,9 @@ export function parseMarkdown(input) {
               alt=""
               data-tooltip={`${emojiOwnerLabel(host)} Emoji: Emoji from ${host}`}
               data-tooltip-icon={src}
+              on:contextmenu={(e) =>
+                openEmojiContextMenu(e, { custom: true, host, id })
+              }
             />
           );
         }
@@ -910,6 +933,9 @@ export function parseMarkdown(input) {
               alt={token}
               draggable={false}
               loading="lazy"
+              on:contextmenu={(e) =>
+                openEmojiContextMenu(e, { type: "native", char: token })
+              }
               data-tooltip="System Emoji: This is a default emoji"
               data-tooltip-icon={twemojiUrl(token)}
             />
@@ -917,7 +943,13 @@ export function parseMarkdown(input) {
         }
 
         return (
-          <span key={getKey()} class="big_emoji">
+          <span
+            key={getKey()}
+            class="big_emoji"
+            on:contextmenu={(e) =>
+              openEmojiContextMenu(e, { type: "native", char: token })
+            }
+          >
             {token}
           </span>
         );

@@ -277,7 +277,7 @@ export default function MemberProfile(props) {
                           ? props.roles
                           : props.roles.slice(0, 5)
                         ).map((role) => (
-                          <div class="role_chip">
+                          <div class="role_chip" data-context="role" data-role={role}>
                             <span
                               class="role_dot"
                               style={{

@@ -156,8 +156,7 @@ export function openTab(data, { groupId, replaceActive = false } = {}) {
   );
 }
 
-// Opens a tab in a new pane split off the given group (beside it), or focuses
-// the tab if that exact tab is already open somewhere.
+// Opens a tab in a new adjacent pane or focuses if its already open.
 export function openTabBeside(
   data,
   { groupId, side = "right", ratio = 0.5 } = {},

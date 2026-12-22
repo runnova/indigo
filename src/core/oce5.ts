@@ -400,7 +400,6 @@ export async function open(
   return { body, nonce, frankingKey, bodyBytes };
 }
 
-/** What a reported message said, if its header commits to it. */
 export async function verifyFranking(
   content: string,
   frankingKey: Uint8Array,

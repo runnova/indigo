@@ -113,7 +113,6 @@ export function saveAccount({ username, pfp, data }) {
     accounts.push(entry);
   }
 
-  // Ensure no duplicate entries with the same username or token remain
   const deduped = accounts.filter(
     (a, idx) =>
       idx === existingIdx ||

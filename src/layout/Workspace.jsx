@@ -362,8 +362,7 @@ export function Workspace() {
       state.current.thread?.id ?? ""
     }`;
 
-  // Compares tabs by channel only, so a voice channel and its chat pane count
-  // as the same channel.
+  // Compares channel only, so voice channel and its chat counts as one.
   const tabChannelKey = (t) => `${t.src}|${t.channel}|${t.threadId ?? ""}`;
 
   let syncing = false;

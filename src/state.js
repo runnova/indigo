@@ -13,6 +13,8 @@ export const [emojiPicker, setEmojiPicker] = createStore({
   y: 0,
   owner: null,
   onSelect: null,
+  width: null,
+  height: null,
 });
 
 export const defaultState = {
@@ -25,6 +27,7 @@ export const defaultState = {
     channel_type: "",
   },
   serverChannels: {},
+  savedEmojis: [],
   replying: null,
   editing: null,
   blocked: [],
@@ -56,6 +59,7 @@ export const defaultState = {
     twemoji: true,
     customProfileThemes: true,
     clientName: "Indigo",
+    richPresence: false,
     showSendButton: true,
     pingSound: "triangle",
     quickReactions: "👍, ❤️, 😂, 🎉, 👎",
@@ -227,6 +231,9 @@ export const [state, setState] = createStore({
   },
   pinnedChannels: savedState.pinnedChannels ?? {},
     channelNicknames: savedState.channelNicknames ?? {},
+  savedEmojis: Array.isArray(savedState.savedEmojis)
+    ? savedState.savedEmojis
+    : [],
   replying: null,
   editing: null,
   blocked: [],

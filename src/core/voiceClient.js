@@ -22,18 +22,13 @@ function writeSetting(key, value) {
   }
 }
 
-// The connection the voice signaling goes over (an active connection, or a
-// pane connection for a server tab that isn't the focused one).
 let activeConn = null;
 let myUsername = null;
 
-// Set while we tear a broken join down locally, so we don't tell the server
-// to leave a channel it never put us in.
 let suppressLeaveSignal = false;
 
 let joinTimer = null;
 
-// Whatever connection's lastEvent we're currently feeding into the client.
 let boundConn = null;
 let disposeBound = null;
 
@@ -73,9 +68,6 @@ export const client = new VoiceClient({
     },
   },
   storage,
-  // No peerBroker / iceServers override on purpose: the SDK's defaults (public
-  // PeerJS broker + public STUN) are what work out of the box. Self-hosting
-  // can be layered in here later.
   logger: (level, ...args) => {
     if (level === "debug") return;
     console.warn("[voice]", ...args);
@@ -84,17 +76,11 @@ export const client = new VoiceClient({
 
 export const [voice, setVoice] = createStore(client.getState());
 
-// UI-only state the SDK doesn't surface in its snapshot.
 export const [voiceMeta, setVoiceMeta] = createStore({
-  // idle | joining | joined
   status: "idle",
   error: null,
-  // Stream keys are "<peerId>:screen" / "<peerId>:camera" (or "local:screen").
-  // Only one focused at a time.
   focusedStream: null,
   watchingEnabled: true,
-  // The server the current voice session belongs to (the SDK snapshot has no
-  // serverId, so the UI needs this to know which tab is in a call).
   serverSrc: null,
   myPeerId: null,
   devices: { audioinput: [], videoinput: [] },
@@ -169,7 +155,6 @@ function handleVoiceFrame(frame) {
 
   switch (frame.cmd) {
     case "voice_join": {
-      // Response to our own voice_join: { val: { peer_id, participants } }
       const val = frame.val;
       if (!val || typeof val !== "object") return;
       if (voiceMeta.status !== "joining") return;
@@ -352,8 +337,6 @@ export function setDefaultCamId(deviceId) {
   client.setDefaultCamId(deviceId || null);
 }
 
-// One watched stream at a time. `key` is "<peerId>:<screen|camera>" or
-// "local:<screen|camera>"; null/undefined stops watching.
 export function focusStream(key) {
   if (!key) {
     stopWatching();
@@ -364,7 +347,6 @@ export function focusStream(key) {
 export function stopWatching() {
   setVoiceMeta({ focusedStream: null, watchingEnabled: false });
 }
-// Keeps the focused stream pointing at something that still exists.
 export function syncFocusedStream(keys) {
   const cur = voiceMeta.focusedStream;
   if (voiceMeta.watchingEnabled) {
@@ -406,8 +388,7 @@ export function retryPeer(peerId) {
 }
 export function resumeAudio() {
   try {
-    // The SDK keeps its AudioContext private; nudging it awake is the only
-    // way to recover from a browser that suspended it before the join click.
+    // The SDK keeps its AudioContext private; poking it is the only way to recover from a browser that suspended it before the join click.
     client._audioOut?._ctx?.resume?.();
     client._audioCtx?.resume?.();
   } catch {

@@ -44,8 +44,6 @@ import {
 import "./voicechannel.css";
 import { Participant } from "./Participant.jsx";
 
-// Copied from the originChats client (stream-video.tsx): muted autoplaying
-// video that starts playback again when tracks arrive later.
 function StreamVideo(props) {
   let videoEl;
 
@@ -65,8 +63,6 @@ function StreamVideo(props) {
     ),
   );
 
-  // Audio comes from the SDK's own audio graph (with per-user volume), so the
-  // video element only ever shows the picture.
   return (
     <video ref={(el) => (videoEl = el)} autoplay playsinline muted />
   );
@@ -149,9 +145,6 @@ export function VoiceChannelView(props) {
   const focused = () =>
     streams().find((s) => s.key === voiceMeta.focusedStream) ?? null;
 
-  // One stream per user, keyed by peer_id (or "local" for yourself) so the
-  // stream lives on the sharer's participant card. Like the originChats
-  // client's pickVideo, camera wins over screen when both are on.
   const streamMap = createMemo(() => {
     const map = {};
     if (voice.isCameraOn && voice.localCameraStream) {

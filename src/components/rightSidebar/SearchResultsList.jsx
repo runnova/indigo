@@ -3,6 +3,7 @@ import { Message } from "../messages/message";
 import { formatTime } from "../../core/formatTimestamp.js";
 import { HiOutlineMagnifyingGlass, HiOutlineXMark } from "solid-icons/hi";
 import { setState, setThirdBarCollapsed } from "../../state";
+import Pagination from "../Pagination.jsx";
 
 const FILTER_KEYS = [
   { key: "from", hint: "user" },
@@ -85,24 +86,6 @@ export default function SearchResultsList(props) {
   let inputRef;
 
   const totalPages = createMemo(() => Math.max(1, Math.ceil(total() / limit())));
-
-  const paginationItems = createMemo(() => {
-    const tp = totalPages();
-    const cur = page();
-    if (tp <= 1) return [];
-
-    const items = [];
-    items.push(1);
-    if (cur > 3) items.push("...");
-    const start = Math.max(2, cur - 1);
-    const end = Math.min(tp - 1, cur + 1);
-    for (let p = start; p <= end; p++) {
-      items.push(p);
-    }
-    if (cur < tp - 2) items.push("...");
-    if (tp > 1) items.push(tp);
-    return items;
-  });
 
   const suggestions = createMemo(() => {
     if (!focused()) return [];
@@ -343,48 +326,7 @@ export default function SearchResultsList(props) {
         </For>
       </div>
 
-      <Show when={totalPages() > 1}>
-        <div class="search_pagination">
-          <a
-            href="#"
-            class={`search_page_link${page() <= 1 ? " disabled" : ""}`}
-            onClick={(e) => {
-              e.preventDefault();
-              if (page() > 1) setPage(page() - 1);
-            }}
-          >
-            &lt;&lt;
-          </a>
-          <For each={paginationItems()}>
-            {(item) =>
-              item === "..." ? (
-                <span class="search_page_ellipsis">...</span>
-              ) : (
-                <a
-                  href="#"
-                  class={`search_page_link${page() === item ? " active" : ""}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    if (page() !== item) setPage(item);
-                  }}
-                >
-                  {item}
-                </a>
-              )
-            }
-          </For>
-          <a
-            href="#"
-            class={`search_page_link${page() >= totalPages() ? " disabled" : ""}`}
-            onClick={(e) => {
-              e.preventDefault();
-              if (page() < totalPages()) setPage(page() + 1);
-            }}
-          >
-            &gt;&gt;
-          </a>
-        </div>
-      </Show>
+      <Pagination page={page()} totalPages={totalPages()} onChange={setPage} />
     </>
   );
 }

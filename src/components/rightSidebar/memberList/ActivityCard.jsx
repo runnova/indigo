@@ -1,4 +1,4 @@
-import { createSignal, onMount, onCleanup, Show } from "solid-js";
+import { createSignal, onMount, onCleanup, For, Show } from "solid-js";
 import { formatTime } from "./MemberPopoutContent";
 
 const FLUFIMUSIC_CLIENT = "https://music.flufi.uk";
@@ -7,6 +7,23 @@ export function ActivityCard(props) {
   const activity = () => props.activity;
   const media = () => activity()?.media;
   const flufimusic = () => activity()?.flufimusic;
+  const buttons = () => {
+    const list = activity()?.buttons;
+    if (!Array.isArray(list)) return [];
+
+    return list.flatMap((entry) => {
+      const label = typeof entry === "string" ? entry : entry?.label;
+      if (!label) return [];
+      const url = typeof entry === "string" ? undefined : entry?.url;
+
+      return [
+        {
+          label: String(label),
+          url: /^https?:\/\//i.test(url ?? "") ? url : undefined,
+        },
+      ];
+    });
+  };
 
   const [now, setNow] = createSignal(Date.now());
   let interval;
@@ -120,6 +137,29 @@ export function ActivityCard(props) {
             </div>
           </div>
         </Show>
+
+		<Show when={buttons().length}>
+			<div class="activity_buttons">
+				<For each={buttons()}>
+					{(button) =>
+						button.url ? (
+							<a
+								class="activity_button"
+								href={button.url}
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								{button.label}
+							</a>
+						) : (
+							<span class="activity_button activity_button_plain">
+								{button.label}
+							</span>
+						)
+					}
+				</For>
+			</div>
+		</Show>
 
 		<Show when={flufimusic()}>
 			<div class="flufimusic">

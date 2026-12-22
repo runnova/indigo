@@ -32,8 +32,6 @@ function findTab(d, kind) {
 
 export const isVoiceChatOpen = (d) => !!findTab(d, "chat");
 
-// Opens the channel's text chat in a pane split beside the voice call. If the
-// voice channel isn't open yet it is opened first.
 export function openVoiceChat(d) {
   if (!d?.src || !d?.channel) return;
 

@@ -63,6 +63,7 @@ import useAppInitialization from "./core/useAppInitialization.js";
 import { setItem } from "./core/storage/kv.js";
 import { pruneServerCaches } from "./core/storage/serverCache.js";
 import { pruneStoredChannels } from "./core/storage/channelStore.js";
+import { applyRichPresence } from "./core/richPresence.js";
 
 import { Rotur } from "rotur-sdk";
 import "./styles/fun.css";
@@ -336,6 +337,7 @@ function App() {
       validators: state.validators,
       channelNicknames: state.channelNicknames,
       pinnedChannels: state.pinnedChannels,
+      savedEmojis: state.savedEmojis,
     };
   }
   createEffect(() => {
@@ -396,6 +398,10 @@ function App() {
         setState("current", "thread", null);
       }, 500);
     }
+  });
+
+  createEffect(() => {
+    applyRichPresence(!!state.settings.richPresence);
   });
 
   createEffect(() => {

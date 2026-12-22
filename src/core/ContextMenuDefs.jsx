@@ -23,6 +23,7 @@ import {
   HiOutlineInformationCircle,
   HiOutlineLink,
   HiOutlineFlag,
+  HiOutlineTag,
 } from "solid-icons/hi";
 import { isUserBlocked, blockUser, unblockUser } from "./blocked.js";
 import SystemContextMenu from "../components/Systemcontextmenu.js";
@@ -383,6 +384,24 @@ SystemContextMenu.init([
           } else {
             await blockUser(username);
           }
+        },
+      },
+    ],
+  },
+  {
+    "data-context": "role",
+    actions: [
+      {
+        label: "View Role as JSON",
+        icon: HiOutlineTag,
+        fn: (el) => {
+          const roleName = el?.dataset?.role;
+          const role = tempState.conn?.roles()?.[roleName];
+          openTreeDialog(
+            "Role Information",
+            <HiOutlineTag />,
+            role ?? { name: roleName },
+          );
         },
       },
     ],

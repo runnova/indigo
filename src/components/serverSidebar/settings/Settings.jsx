@@ -26,6 +26,7 @@ import { BlocklistsSettings } from "./BlocklistsSettings.jsx";
 import VersionUpdate from "./VersionUpdate.jsx";
 import { clearCacheAndReload } from "../../../core/swClient.js";
 import { YouSettings } from "./YouSettings.jsx";
+import { RichPresenceSettings } from "./RichPresenceSettings.jsx";
 import { removeItem } from "../../../core/storage/kv.js";
 import { notify } from "../../utility/notifications/Notifications";
 import { migrateLegacyStorage } from "../../../core/storage/migrateLegacy.js";
@@ -33,6 +34,12 @@ import SystemContextMenu, { menuState } from "../../Systemcontextmenu.js";
 
 function AppIcon(props) {
   return <img src={appIcon} alt="" {...props} />;
+}
+
+function RichPresenceIcon(props) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" height="20px" width="20px" fill="#e3e3e3"><path d="M3.9,14.58q-0.7,0-1.16-0.56T2.42,12.82l1.2-6.24q0.14-0.72 0.71-1.2T5.67,4.92h8.67q0.76,0 1.33,0.47t0.71,1.22l1.2,6.24q0.13,0.65-0.33,1.19t-1.17,0.55q-0.25,0-0.49-0.06t-0.41-0.23l-2.11-1.71H6.93L4.82,14.29Q4.65,14.47 4.4,14.53T3.9,14.58Zm0.27-1.17L6.55,11.5h6.91l2.38,1.92q0.02,0.02 0.23,0.1q0.21,0 0.34-0.16T16.5,13L15.31,6.81q-0.06-0.35-0.35-0.58T14.33,6H5.67Q5.32,6 5.04,6.23T4.69,6.81L3.5,13q-0.04,0.21 0.08,0.36T3.9,13.52q0.08,0 0.28-0.1Zm10.05-3.2q0.2-0.2 0.2-0.47t-0.2-0.47t-0.47-0.2t-0.47,0.2t-0.2,0.47t0.2,0.47t0.47,0.2t0.47-0.2Zm-1.5-2q0.2-0.2 0.2-0.47t-0.2-0.47t-0.47-0.2t-0.47,0.2t-0.2,0.47t0.2,0.47t0.47,0.2t0.47-0.2ZM7.13,10.37H7.87V9.12H9.12V8.38H7.87V7.13H7.13V8.38H5.88V9.12H7.13v1.25ZM10.02,10Z"/></svg>
+  );
 }
 
 function SettingInput(props) {
@@ -225,6 +232,12 @@ const tabs = [
     title: "Blocklists",
     icon: HiOutlineShieldExclamation,
     component: BlocklistsSettings,
+  },
+  {
+    id: "richpresence",
+    title: "Rich Presence",
+    icon: RichPresenceIcon,
+    component: RichPresenceSettings,
   },
   {
     id: "you",

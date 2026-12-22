@@ -13,32 +13,48 @@
   text-decoration-color: var(--hl-two);
 }
 
-.gif_grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+.gif_masonry {
+  display: flex;
+  align-items: flex-start;
   gap: 8px;
-  overflow: auto;
+  overflow-y: auto;
+}
+
+.gif_masonry_column {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.gif_pane {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+}
+
+.gif_pane .gif_masonry {
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 .gif_button {
+  display: block;
+  width: 100%;
   padding: 0;
   border: none;
   background: transparent;
   cursor: pointer;
-  aspect-ratio: 1;
 }
 
 .gif_button img {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: auto;
   display: block;
   border-radius: 8px;
-}
-
-.load_more {
-  background-color: var(--bg-three);
-  border-radius: var(--br-mid);
 }
 
 .gif_toolbar {
@@ -220,7 +236,7 @@
   border-radius: .3em;
   background: transparent;
   color: inherit;
-  font-size: calc(var(--emoji-tile, 36px) * 0.67);
+  font-size: calc(var(--emoji-tile, 36px) * 0.72);
   line-height: 1;
   cursor: pointer;
 }
@@ -230,9 +246,50 @@
 }
 
 .emoji_tile img {
-  width: 80%;
-  height: 80%;
+  width: 84%;
+  height: 84%;
   object-fit: contain;
   pointer-events: none;
   border-radius: 0;
+}
+
+.emoji_resize_handle {
+  position: absolute;
+  z-index: 6;
+  opacity: 0;
+  transition: opacity .15s ease, background-color .15s ease;
+  touch-action: none;
+}
+
+.emoji_popup > .emoji_picker:hover .emoji_resize_handle {
+  opacity: .55;
+}
+
+.emoji_resize_top {
+  top: -3px;
+  left: 10px;
+  right: 10px;
+  height: 7px;
+  cursor: ns-resize;
+  border-radius: 999px;
+}
+
+.emoji_resize_left {
+  left: -3px;
+  top: 10px;
+  bottom: 10px;
+  width: 7px;
+  cursor: ew-resize;
+  border-radius: 999px;
+}
+
+.emoji_resize_handle:hover {
+  opacity: 1;
+  background-color: var(--hl-two);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .emoji_resize_handle {
+    display: none;
+  }
 }

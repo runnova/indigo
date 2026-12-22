@@ -8,10 +8,15 @@ import {
   onCleanup,
 } from "solid-js";
 import "./../emojiPicker.css";
-import { HiOutlineMagnifyingGlass, HiOutlineSparkles } from "solid-icons/hi";
+import {
+  HiOutlineBookmark,
+  HiOutlineMagnifyingGlass,
+  HiOutlineSparkles,
+  HiOutlineTrash,
+} from "solid-icons/hi";
 
 import emojis from "emoji-picker-element-data/en/emojibase/data.json";
-import { tempState, state, setState } from "../../../App.jsx";
+import { tempState, state, setState, emojiPicker, setEmojiPicker } from "../../../App.jsx";
 import { twemojiUrl } from "../../messages/twemoji.js";
 
 import {
@@ -19,6 +24,15 @@ import {
   serverStickers,
 } from "../../../core/server_connection.jsx";
 import { customEmojiUrl } from "../../../core/emojiUrls.js";
+import {
+  clearSavedEmojis,
+  saveServerEmojis,
+  savedEmojiKey,
+} from "../../../core/savedEmojis.js";
+import { openEmojiContextMenu } from "../../../core/emojiContextMenu.js";
+import SystemContextMenu from "../../../components/Systemcontextmenu.js";
+import Pagination from "../../Pagination.jsx";
+import GifGrid, { GIF_GAP, GIF_MIN_COL } from "./GifGrid.jsx";
 
 let searchInput;
 
@@ -50,10 +64,8 @@ const GROUP_NAMES = {
   9: "Flags",
 };
 
-const MAX_COLS = 8;
+const TARGET_TILE = 40;
 const GAP = 4;
-const MIN_TILE = 20;
-const MAX_TILE = 36;
 const HEADER_H = 26;
 const SECTION_PAD = 10;
 const OVERSCAN = 140;
@@ -64,9 +76,10 @@ function EmojiTile(props) {
   return (
     <button
       type="button"
-      class={`emoji_tile ${emoji().custom ? "custom_emoji" : "unicode_emoji"}`}
+      class={`emoji_tile ${emoji().custom ? "custom_emoji" : "unicode_emoji"}${emoji().saved ? " saved_emoji" : ""}`}
       title={emoji().custom ? emoji().name : emoji().annotation}
       onClick={() => props.onSelect(emoji())}
+      on:contextmenu={(e) => props.onContextMenu?.(e, emoji())}
     >
       <Show
         when={emoji().custom}
@@ -84,7 +97,10 @@ function EmojiTile(props) {
           )
         }
       >
-        <img src={customEmojiUrl(emoji().src, emoji().id)} alt={emoji().name} />
+        <img
+          src={customEmojiUrl(emoji().src, emoji().id, emoji().fileName)}
+          alt={emoji().name}
+        />
       </Show>
     </button>
   );
@@ -114,16 +130,13 @@ function EmojiBrowser(props) {
   });
 
   const cols = createMemo(() =>
-    Math.min(
-      MAX_COLS,
-      Math.max(1, Math.floor((view().w + GAP) / (MIN_TILE + GAP))),
-    ),
+    Math.max(1, Math.floor((view().w + GAP) / (TARGET_TILE + GAP))),
   );
 
   const tile = createMemo(() => {
     const c = cols();
     const t = Math.floor((view().w - GAP * (c - 1)) / c);
-    return Math.max(MIN_TILE, Math.min(MAX_TILE, t));
+    return Math.max(24, Math.min(64, t));
   });
 
   const rowH = () => tile() + GAP;
@@ -175,6 +188,7 @@ function EmojiBrowser(props) {
                 classList={{ active: activeKey() === s.key }}
                 title={s.title}
                 onClick={() => jumpTo(s)}
+                on:contextmenu={(e) => props.onCategoryContextMenu?.(e, s)}
               >
                 <Show
                   when={s.icon}
@@ -205,6 +219,7 @@ function EmojiBrowser(props) {
                 <div
                   class="emoji_section_header"
                   style={{ height: `${HEADER_H}px` }}
+                  on:contextmenu={(e) => props.onCategoryContextMenu?.(e, s)}
                 >
                   <Show
                     when={s.icon}
@@ -226,12 +241,16 @@ function EmojiBrowser(props) {
                           top: `${row.y}px`,
                           height: `${tile()}px`,
                           gap: `${GAP}px`,
-                          "--emoji-tile": `${tile()}px`,
+                          "--emoji-tile": `${tile() - 2}px`,
                         }}
                       >
                         <For each={row.items}>
                           {(emoji) => (
-                            <EmojiTile emoji={emoji} onSelect={props.onSelect} />
+                            <EmojiTile
+                              emoji={emoji}
+                              onSelect={props.onSelect}
+                              onContextMenu={props.onEmojiContextMenu}
+                            />
                           )}
                         </For>
                       </div>
@@ -248,14 +267,109 @@ function EmojiBrowser(props) {
 }
 
 export default function EmojiPicker(props) {
+  let pickerEl;
+  let resizeCleanup = null;
+  const [pickerSize, setPickerSize] = createSignal({ w: 375, h: 360 });
   const [query, setQuery] = createSignal("");
   const [tab, setTab] = createSignal("emoji");
   const [gifs, setGifs] = createSignal([]);
   const [gifLoading, setGifLoading] = createSignal(false);
+  const [gifPage, setGifPage] = createSignal(1);
+  const [gifTotal, setGifTotal] = createSignal(0);
   const [sort, setSort] = createSignal("newest");
-  const [offset, setOffset] = createSignal(0);
   const [tags, setTags] = createSignal([]);
   const [selectedTag, setSelectedTag] = createSignal("");
+
+  const pickerStyle = () => {
+    const style = {};
+    if (emojiPicker.width) {
+      style.width = `${emojiPicker.width}px`;
+      style["max-width"] = "none";
+    }
+    if (emojiPicker.height) {
+      style.height = `${emojiPicker.height}px`;
+      style["max-height"] = "none";
+    }
+    return style;
+  };
+
+  const startResize = (e, edge) => {
+    if (e.pointerType === "touch") return;
+    if (e.button != null && e.button !== 0) return;
+
+    const rect = pickerEl.getBoundingClientRect();
+    const wrapper = pickerEl.closest(".text_box_wrapper");
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startW = rect.width;
+    const startH = rect.height;
+    const minW = 260;
+    const minH = 300;
+    const maxW = Math.max(
+      minW,
+      (wrapper ? wrapper.getBoundingClientRect().width : rect.right) - 16,
+    );
+    const maxH = Math.max(minH, rect.bottom - 16);
+
+    const onMove = (ev) => {
+      if (edge === "top") {
+        const next = Math.min(
+          maxH,
+          Math.max(minH, startH - (ev.clientY - startY)),
+        );
+        setEmojiPicker("height", Math.round(next));
+      } else {
+        const next = Math.min(
+          maxW,
+          Math.max(minW, startW - (ev.clientX - startX)),
+        );
+        setEmojiPicker("width", Math.round(next));
+      }
+    };
+
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", cleanup);
+      window.removeEventListener("pointercancel", cleanup);
+      if (resizeCleanup === cleanup) resizeCleanup = null;
+    };
+
+    resizeCleanup?.();
+    resizeCleanup = cleanup;
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", cleanup);
+    window.addEventListener("pointercancel", cleanup);
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+  };
+
+  const measurePicker = () => {
+    if (!pickerEl) return;
+    const rect = pickerEl.getBoundingClientRect();
+    setPickerSize({ w: rect.width, h: rect.height });
+  };
+
+  onCleanup(() => resizeCleanup?.());
+
+  const gifLimit = createMemo(() => {
+    const { w, h } = pickerSize();
+    const innerW = Math.max(140, w - 24);
+    const innerH = Math.max(120, h - 150);
+    const cols = Math.max(
+      1,
+      Math.floor((innerW + GIF_GAP) / (GIF_MIN_COL + GIF_GAP)),
+    );
+    const tileW = (innerW - GIF_GAP * (cols - 1)) / cols;
+    const rows = Math.max(2, Math.ceil(innerH / (tileW * 0.8 + GIF_GAP)));
+    return Math.max(8, Math.min(60, cols * rows));
+  });
+
+  const gifTotalPages = createMemo(() =>
+    Math.max(1, Math.ceil(gifTotal() / gifLimit())),
+  );
 
   createEffect(async () => {
     if (tab() !== "gif") return;
@@ -271,19 +385,42 @@ export default function EmojiPicker(props) {
   });
   onMount(() => {
     searchInput?.focus();
+    measurePicker();
+    const ro = new ResizeObserver(measurePicker);
+    if (pickerEl) ro.observe(pickerEl);
+    onCleanup(() => ro.disconnect());
   });
 
+  createEffect(() => {
+    query();
+    sort();
+    selectedTag();
+    gifLimit();
+
+    setGifPage(1);
+  });
+
+  let gifRequestSeq = 0;
+
   createEffect(async () => {
-    if (tab() !== "gif") return;
+    if (tab() !== "gif") {
+      setGifLoading(false);
+      return;
+    }
+
+    const seq = ++gifRequestSeq;
+    const controller = new AbortController();
+    onCleanup(() => controller.abort());
 
     setGifLoading(true);
 
     const q = query().trim();
+    const pageNum = gifPage();
 
     const url = new URL("https://gifs.originchats.com/api/gifs");
 
-    url.searchParams.set("limit", "10");
-    url.searchParams.set("offset", offset().toString());
+    url.searchParams.set("limit", String(gifLimit()));
+    url.searchParams.set("offset", String((pageNum - 1) * gifLimit()));
     const tag = selectedTag();
 
     if (tag) {
@@ -296,23 +433,19 @@ export default function EmojiPicker(props) {
 
     url.searchParams.set("sort", sort());
 
-    const res = await fetch(url);
-    const data = await res.json();
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      const data = await res.json();
 
-    if (offset() === 0) {
+      if (seq !== gifRequestSeq) return;
+
       setGifs(data.gifs ?? []);
-    } else {
-      setGifs((prev) => [...prev, ...(data.gifs ?? [])]);
+      if (typeof data.total === "number") setGifTotal(data.total);
+    } catch (err) {
+      if (err?.name !== "AbortError") console.error(err);
     }
 
-    setGifLoading(false);
-  });
-  createEffect(() => {
-    query();
-    sort();
-    selectedTag();
-
-    setOffset(0);
+    if (seq === gifRequestSeq) setGifLoading(false);
   });
 
   const emojiServers = createMemo(() => {
@@ -346,6 +479,30 @@ export default function EmojiPicker(props) {
       ...emoji,
     }));
   };
+
+  const savedEmojiItems = createMemo(() =>
+    (state.savedEmojis ?? []).map((entry) => {
+      if (entry.type === "native") {
+        return {
+          custom: false,
+          emoji: entry.char,
+          annotation: entry.char,
+          saved: true,
+          key: savedEmojiKey(entry),
+        };
+      }
+
+      return {
+        custom: true,
+        src: entry.host,
+        id: entry.id,
+        name: entry.name,
+        fileName: entry.fileName,
+        saved: true,
+        key: savedEmojiKey(entry),
+      };
+    }),
+  );
 
   const [stickerServer, setStickerServer] = createSignal(null);
 
@@ -411,13 +568,19 @@ export default function EmojiPicker(props) {
       return searchable.includes(q);
     });
 
+    const savedMatches = savedEmojiItems().filter((emoji) =>
+      emoji.custom
+        ? (emoji.name ?? "").toLowerCase().includes(q)
+        : (emoji.emoji ?? "").toLowerCase().includes(q),
+    );
+
     const customMatches = emojiServers().flatMap((server) =>
       customEmojisFor(server.src).filter((e) =>
         (e.name ?? "").toLowerCase().includes(q),
       ),
     );
 
-    return [...customMatches, ...unicodeMatches];
+    return [...savedMatches, ...customMatches, ...unicodeMatches];
   });
 
   const sections = createMemo(() => {
@@ -426,6 +589,16 @@ export default function EmojiPicker(props) {
     }
 
     const out = [];
+
+    const saved = savedEmojiItems();
+    if (saved.length) {
+      out.push({
+        key: "saved",
+        title: "Saved Emojis",
+        badge: "",
+        items: saved,
+      });
+    }
 
     for (const server of emojiServers()) {
       const items = customEmojisFor(server.src);
@@ -453,8 +626,74 @@ export default function EmojiPicker(props) {
     return out;
   });
 
+  const saveAllFromServer = (src) => {
+    const added = saveServerEmojis(src);
+    tempState.notify?.({
+      text: added
+        ? `Saved ${added} emoji${added === 1 ? "" : "s"} from ${src}`
+        : "All emojis from that server are already saved.",
+    });
+  };
+
+  const openSaveServerMenu = (e, src) => {
+    if (!src) return;
+    e.preventDefault();
+    e.stopPropagation();
+    SystemContextMenu.instance.openAt(
+      [
+        {
+          label: "Save all server emojis",
+          icon: HiOutlineBookmark,
+          fn: () => saveAllFromServer(src),
+        },
+      ],
+      e.clientX,
+      e.clientY,
+      e.currentTarget,
+    );
+  };
+
+  const handleEmojiContextMenu = (e, emoji) => {
+    openEmojiContextMenu(e, emoji);
+  };
+
+  const handleCategoryContextMenu = (e, section) => {
+    const key = section?.key ?? "";
+
+    if (key === "saved") {
+      e.preventDefault();
+      e.stopPropagation();
+      SystemContextMenu.instance.openAt(
+        [
+          {
+            label: "Clear all saved emojis",
+            icon: HiOutlineTrash,
+            color: "#ff99a3",
+            fn: () => clearSavedEmojis(),
+          },
+        ],
+        e.clientX,
+        e.clientY,
+        e.currentTarget,
+      );
+      return;
+    }
+
+    if (key.startsWith("custom:")) {
+      openSaveServerMenu(e, key.slice("custom:".length));
+    }
+  };
+
   return (
-    <div class="emoji_picker">
+    <div class="emoji_picker" ref={pickerEl} style={pickerStyle()}>
+      <div
+        class="emoji_resize_handle emoji_resize_top"
+        on:pointerdown={(e) => startResize(e, "top")}
+      />
+      <div
+        class="emoji_resize_handle emoji_resize_left"
+        on:pointerdown={(e) => startResize(e, "left")}
+      />
       <div class="picker_tabs">
         <button
           classList={{ active: tab() === "emoji" }}
@@ -533,6 +772,9 @@ export default function EmojiPicker(props) {
                             }}
                             title={server.name}
                             onClick={() => setStickerServer(server.src)}
+                            on:contextmenu={(e) =>
+                              openSaveServerMenu(e, server.src)
+                            }
                           >
                             <Show
                               when={server.icon}
@@ -612,39 +854,18 @@ export default function EmojiPicker(props) {
                 </select>
               </div>
 
-              <div class="gif_grid">
-                <Show
-                  when={!gifLoading()}
-                  fallback={<div class="loader_spinner"></div>}
-                >
-                  <For each={gifs()}>
-                    {(gif) => (
-                      <button
-                        type="button"
-                        class="gif_button"
-                        onClick={() =>
-                          props.onSelect(
-                            "https://gifs.originchats.com" + gif.url,
-                          )
-                        }
-                      >
-                        <img
-                          src={"https://gifs.originchats.com" + gif.url}
-                          alt={gif.title}
-                          loading="lazy"
-                        />
-                      </button>
-                    )}
-                  </For>
+              <div class="gif_pane y">
+                <GifGrid
+                  gifs={gifs()}
+                  loading={gifLoading()}
+                  onSelect={props.onSelect}
+                />
 
-                  <button
-                    type="button"
-                    class="gif_button load_more"
-                    onClick={() => setOffset((prev) => prev + 10)}
-                  >
-                    Load More
-                  </button>
-                </Show>
+                <Pagination
+                  page={gifPage()}
+                  totalPages={gifTotalPages()}
+                  onChange={setGifPage}
+                />
               </div>
             </Show>
           </>
@@ -658,6 +879,8 @@ export default function EmojiPicker(props) {
               emoji.custom ? `<emoji:${emoji.src}/${emoji.id}>` : emoji.emoji,
             )
           }
+          onEmojiContextMenu={handleEmojiContextMenu}
+          onCategoryContextMenu={handleCategoryContextMenu}
         />
       </Show>
     </div>
