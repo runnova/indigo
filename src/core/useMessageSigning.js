@@ -12,15 +12,16 @@ let serverAnchor = null;
 let monotonicAnchor = null;
 let lastRtt = null;
 
-function normalizeSigningUrl(url) {
-  if (!url) return null;
+// Indigo used to sign and seal under this rewritten form of signing_url. The protocol wants it
+// exactly as the server sent it, so this is only for reading what older versions sent.
+function legacySigningUrl(url) {
   url = url.replace(/^ws(s?):\/\//, "http$1://");
   if (!/^https?:\/\//.test(url)) url = "https://" + url;
   return url.replace(/\/$/, "");
 }
 
 export const getSigningUrl = () =>
-  normalizeSigningUrl(tempState?.conn?.serverInfo()?.signing_url);
+  tempState?.conn?.serverInfo()?.signing_url || null;
 
 export function initializeServerClock(serverTime) {
   serverAnchor = Number(serverTime);
@@ -257,18 +258,38 @@ async function waitForSigningUrl(serverSrc) {
   const deadline = Date.now() + SIGNING_URL_WAIT_MS;
   while (Date.now() < deadline) {
     const info = getConnectionView(serverSrc)?.serverInfo();
-    if (info) return normalizeSigningUrl(info.signing_url);
+    if (info) return info.signing_url || null;
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
   return null;
 }
 
+/** The names a server's messages may be signed or sealed under, the current one first. */
+export async function signingUrlsFor(serverSrc) {
+  const url = await waitForSigningUrl(serverSrc);
+  return url ? [...new Set([url, legacySigningUrl(url)])] : [];
+}
+
+export const serverSignsMessages = (serverSrc) => {
+  const capabilities = getConnectionView(serverSrc)?.serverInfo()?.capabilities ?? [];
+  return ["message_signatures_v1", "message_signatures_v2"].some((c) => capabilities.includes(c));
+};
+
 async function verifyMessageUncached(message, serverSrc, channelName, threadId) {
   if (!message?.signature && !message?.certificate) return "unsigned";
 
-  const signingUrl = await waitForSigningUrl(serverSrc);
-  if (!signingUrl) return "unavailable";
+  const urls = await signingUrlsFor(serverSrc);
+  if (!urls.length) return "unavailable";
 
+  let status;
+  for (const url of urls) {
+    status = await verifyUnder(url, message, serverSrc, channelName, threadId);
+    if (status !== "invalid") break;
+  }
+  return status;
+}
+
+async function verifyUnder(signingUrl, message, serverSrc, channelName, threadId) {
   const signing = tempState.rotur.signing;
   const received = message.edited_at ?? message.timestamp;
 
@@ -330,7 +351,23 @@ async function verifyMessageUncached(message, serverSrc, channelName, threadId) 
 export function verifyMessage(message, serverSrc, channelName, threadId) {
   const channel = channelName ?? message?.channel ?? "";
   const thread = threadId ?? message?.thread_id ?? "";
-  const key = `${serverSrc}|${channel}|${thread}|${message?.id}|${message?.signature}`;
+  // Everything the answer depends on, so changed content never gets an earlier copy's answer.
+  const key = JSON.stringify([
+    serverSrc,
+    channel,
+    thread,
+    message?.id,
+    message?.user,
+    message?.author_id,
+    message?.key_id,
+    message?.certificate,
+    message?.signature,
+    message?.signed_at,
+    message?.edited_at ?? message?.timestamp,
+    message?.reply_to?.id,
+    message?.content,
+    message?.attachments,
+  ]);
   const cached = verifyCache.get(key);
   if (cached) return cached;
 

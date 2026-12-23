@@ -1081,6 +1081,8 @@ export function VirtualMessageList(props) {
                                 })
                               }
                               content={msg()?.content}
+                              sealed={msg()?.sealed}
+                              e2ee={msg()?.e2ee}
                               id={msg().id}
                               renderOverlay={renderOverlay}
                               reactions={msg().reactions}
