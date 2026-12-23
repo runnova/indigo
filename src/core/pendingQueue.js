@@ -26,16 +26,35 @@ export function enqueue(data) {
 }
 
 /** Leaves a message the files that fit in it, and queues the rest as one of their own after it. */
-function splitPending(id, kept, rest) {
-  const { serverSrc, channel, threadId, user } = pending.find((m) => m.id === id);
-  const next = newItem({ serverSrc, channel, threadId, user, content: "", attachments: rest, replyTo: null });
+function splitPending({ id, serverSrc, channel, threadId, user }, kept, rest) {
+  const next = newItem({
+    serverSrc,
+    channel,
+    threadId,
+    user,
+    content: "",
+    attachments: rest,
+    replyTo: null,
+    after: id,
+  });
   updatePending(id, { attachments: kept });
-  setPending((list) => list.flatMap((m) => (m.id === id ? [m, next] : [m])));
+  setPending((list) =>
+    list.some((m) => m.id === id) ? list.flatMap((m) => (m.id === id ? [m, next] : [m])) : [...list, next],
+  );
 }
 
 export function removePending(id) {
   setPending((list) => list.filter((m) => m.id !== id));
 }
+
+/** Gives up on a message, with the files split from it that haven't gone out. */
+export function dismissPending(id) {
+  setPending((list) => list.filter((m) => m.id !== id && !(m.after === id && m.status === "queued")));
+}
+
+/** Files split from a message wait for it to go out, so they never land before it. */
+const isWaiting = (item) =>
+  pending.some((m) => m.id === item.after && (m.status === "queued" || m.status === "failed"));
 
 export function updatePending(id, patch) {
   setPending((m) => m.id === id, patch);
@@ -48,7 +67,8 @@ export function resolvePending(message, channel) {
       p.status !== "queued" &&
       p.channel === channel &&
       p.user === message.user &&
-      (p.sentContent ?? p.content) === (message.sealed ?? message.content),
+      p.sentContent != null &&
+      p.sentContent === (message.sealed ?? message.content),
   );
   if (match) removePending(match.id);
 }
@@ -73,9 +93,10 @@ export async function flushQueue(canSend) {
   flushing = true;
   try {
     for (;;) {
-      const next = pending.find((m) => m.status === "queued" && canSend(m));
+      const next = pending.find((m) => m.status === "queued" && canSend(m) && !isWaiting(m));
       if (!next) break;
 
+      const item = { ...next };
       setPending((m) => m.id === next.id, "status", "sending");
       try {
         await sendMessage(
@@ -87,7 +108,8 @@ export async function flushQueue(canSend) {
             channel: next.channel,
             threadId: next.threadId,
             replyTo: next.replyTo,
-            onSplit: (kept, rest) => splitPending(next.id, kept, rest),
+            continued: !!next.after,
+            onSplit: (kept, rest) => splitPending(item, kept, rest),
           },
         );
         armTimeout(next.id);

@@ -427,11 +427,15 @@ function filesThatFit(text, sentAt, files, readers) {
   return count;
 }
 
+/** Shortening it is the way out, so this never leads to an offer to send it unencrypted. */
+const tooLong = (message) => Object.assign(new Error(message), { tooLong: true });
+
 /**
  * Seals a message for everyone in its conversation. With `canSplit`, files that don't fit are left
- * out: `count` is how many it carries, from the first.
+ * out: `count` is how many it carries, from the first. `continued` is for the files left out of
+ * another, which has to carry at least one, or they'd never all be sent.
  */
-export async function sealOutgoing(text, where, files = [], canSplit = false) {
+export async function sealOutgoing(text, where, files = [], { canSplit = false, continued = false } = {}) {
   const me = await getMe();
   const readers = [me.publicKey, ...(await acceptOwnKeys(me))];
   const changed = [];
@@ -464,15 +468,18 @@ export async function sealOutgoing(text, where, files = [], canSplit = false) {
   const sentAt = Date.now();
   let count = files.length;
   if (canSplit) {
-    const readerIds = await Promise.all(readers.map((key) => oce5.keyId(key)));
-    count = filesThatFit(text, sentAt, files, new Set(readerIds).size);
-    if (count === 0 && files.length && !text) throw new Error(`${files[0].name} is too long a file name`);
+    const readerCount = new Set(await Promise.all(readers.map((key) => oce5.keyId(key)))).size;
+    count = filesThatFit(text, sentAt, files, readerCount);
+    const next = files[count];
+    if (next && ((continued && count === 0) || !filesThatFit("", sentAt, [next], readerCount))) {
+      throw tooLong(`the details of ${next.name} are too long to encrypt`);
+    }
   }
 
   const body = { text, sentAt, files: files.slice(0, count) };
   const context = { sender: me.userId, ...where };
   const content = await oce5.seal(body, me.privateKey, me.publicKey, readers, context);
-  if ([...content].length > MAX_SEALED_LENGTH) throw new Error("too long to encrypt, shorten or split it");
+  if ([...content].length > MAX_SEALED_LENGTH) throw tooLong("too long to encrypt, shorten or split it");
   return { content, count };
 }
 

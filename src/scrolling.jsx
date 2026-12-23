@@ -27,7 +27,7 @@ import { fetchCosmeticsForUsers } from "./core/cosmetics.js";
 import {
   pendingMessages,
   resolvePending,
-  removePending,
+  dismissPending,
   retryPending,
 } from "./core/pendingQueue.js";
 
@@ -1181,7 +1181,7 @@ export function VirtualMessageList(props) {
                         <button onClick={() => retryPending(item.id)}>
                           Retry
                         </button>
-                        <button onClick={() => removePending(item.id)}>
+                        <button onClick={() => dismissPending(item.id)}>
                           Dismiss
                         </button>
                       </div>

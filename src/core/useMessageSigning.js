@@ -72,7 +72,7 @@ function checkStillOn(src) {
  * out unencrypted: an edit's files are the server's to name. Files that don't fit in one sealed
  * message are given to `onSplit`, to go in another.
  */
-async function protect(payload, src, { thread, replyTo, mustSeal = false, isNew = false, onSplit }) {
+async function protect(payload, src, { thread, replyTo, mustSeal = false, isNew = false, onSplit, continued = false }) {
   const attachments = payload.attachments ?? [];
   const asPlain = async () => {
     checkStillOn(src);
@@ -87,25 +87,20 @@ async function protect(payload, src, { thread, replyTo, mustSeal = false, isNew 
   checkStillOn(src);
   if (!mustSeal && !isEncryptedServer(src)) return asPlain();
 
+  let sealed;
   try {
     const files = attachments.map((a) => a._file);
     if (files.some((f) => !f)) throw new Error("a file was uploaded without encryption");
-    const { content, count } = await sealOutgoing(
+    sealed = await sealOutgoing(
       payload.content,
       { server: getSigningUrl() ?? src, channel: payload.channel, thread, replyTo },
       files,
-      !!onSplit,
+      { canSplit: !!onSplit, continued },
     );
-    if (count < attachments.length) onSplit(attachments.slice(0, count), attachments.slice(count));
-    return {
-      ...payload,
-      content,
-      attachments: attachments.slice(0, count).map(({ _file, ...a }) => a),
-    };
   } catch (error) {
     if (error.cancelled) return null;
     checkStillOn(src);
-    if (mustSeal) {
+    if (mustSeal || error.tooLong) {
       window.alert(`This message couldn't be encrypted: ${error.message}`);
       return null;
     }
@@ -114,6 +109,14 @@ async function protect(payload, src, { thread, replyTo, mustSeal = false, isNew 
     );
     return proceed ? asPlain() : null;
   }
+
+  const { content, count } = sealed;
+  if (count < attachments.length) onSplit(attachments.slice(0, count), attachments.slice(count));
+  return {
+    ...payload,
+    content,
+    attachments: attachments.slice(0, count).map(({ _file, ...a }) => a),
+  };
 }
 
 const normalizeContent = (m) => (typeof m.content === "string" ? m.content : "");
@@ -238,11 +241,11 @@ export async function sendMessage(content, attachments = [], onPayload, options 
   }
 
   let rest = [];
-  onPayload?.(basePayload);
   const outgoing = await protect(basePayload, src, {
     thread: threadId,
     replyTo,
     isNew: true,
+    continued: options.continued,
     onSplit: options.onSplit ?? ((_, left) => (rest = left)),
   });
   if (!outgoing) throw new Error("Cancelled");
@@ -252,7 +255,7 @@ export async function sendMessage(content, attachments = [], onPayload, options 
   if (options.replyTo === undefined && state.replying) setState("replying", null);
 
   if (rest.length) {
-    await sendMessage("", rest, onPayload, { ...options, src, channel, threadId: threadId ?? null, replyTo: null });
+    await sendMessage("", rest, onPayload, { ...options, src, channel, threadId: threadId ?? null, replyTo: null, continued: true });
   }
 }
 
