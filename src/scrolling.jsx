@@ -268,6 +268,7 @@ export function VirtualMessageList(props) {
   const visiblePending = createMemo(() =>
     pendingMessages.filter(
       (m) =>
+        m.serverSrc === props.serverSrc &&
         m.channel === props.channel &&
         (m.threadId ?? null) === (props.threadId ?? null),
     ),

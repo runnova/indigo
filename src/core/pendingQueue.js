@@ -66,13 +66,16 @@ export async function flushQueue(canSend) {
   flushing = true;
   try {
     for (;;) {
-      const next = pending.find((m) => m.status === "queued");
-      if (!next || !canSend(next)) break;
+      const next = pending.find((m) => m.status === "queued" && canSend(m));
+      if (!next) break;
 
       setPending((m) => m.id === next.id, "status", "sending");
       try {
-        await sendMessage(next.content, next.attachments, (payload) =>
-          updatePending(next.id, { sentContent: payload.content }),
+        await sendMessage(
+          next.content,
+          next.attachments,
+          (payload) => updatePending(next.id, { sentContent: payload.content }),
+          { src: next.serverSrc, channel: next.channel, threadId: next.threadId },
         );
         armTimeout(next.id);
       } catch (err) {

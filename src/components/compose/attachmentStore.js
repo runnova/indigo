@@ -60,8 +60,9 @@ export async function uploadFile(file, src, channel, onProgress) {
         return;
       }
       try {
-        const { attachment } = JSON.parse(xhr.responseText);
-        if (!attachment?.url) throw new Error("no attachment");
+        // _file is this client's own note of how a file was encrypted, never the server's to say
+        const { _file, ...attachment } = JSON.parse(xhr.responseText).attachment ?? {};
+        if (!attachment.url) throw new Error("no attachment");
         resolve(attachment);
       } catch {
         reject(new Error("Upload failed (bad response)"));

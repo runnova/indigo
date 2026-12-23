@@ -105,6 +105,7 @@ export default function MessageComposer(props) {
   };
   const canSend = (item) =>
     tempState?.conn?.status?.() === "ready" &&
+    item.serverSrc === state.current.server?.src &&
     item.channel === state.current.channel;
 
   const flush = () => flushQueue(canSend);
@@ -153,6 +154,7 @@ export default function MessageComposer(props) {
     if (!content && files.length === 0) return;
 
     enqueue({
+      serverSrc: state.current.server?.src,
       channel: props.channel,
       threadId: props.thread?.id ?? null,
       user: tempState?.conn?.me?.()?.username,

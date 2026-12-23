@@ -1073,6 +1073,7 @@ function handlePacketInner(connection, packet) {
       connection.state.serverInfo = {
         ...info,
         limits: val.limits ?? {},
+        attachments: val.attachments ?? null,
         auth_mode: val.auth_mode ?? "rotur",
         validator_key: val.validator_key ?? null,
         capabilities: val.capabilities ?? [],

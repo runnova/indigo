@@ -205,6 +205,7 @@ export async function encryptFile(file, upload, max = Infinity) {
   const bytes = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aes, padded));
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   const record = await upload(new File([bytes], "file", { type: "application/octet-stream" }));
+  if (sealedUploads.has(record.url)) throw new Error("The server gave two files the same address");
   const bitmap = file.type.startsWith("image/") ? await createImageBitmap(file).catch(() => null) : null;
   const _file = {
     url: record.url,
@@ -229,7 +230,7 @@ export const withPlainUploads = (attachments, upload) =>
     attachments.map(({ _file, ...attachment }) => {
       if (!_file) return attachment;
       const sealed = sealedUploads.get(_file.url);
-      if (!sealed) throw new Error(`${_file.name} has to be attached again`);
+      if (!sealed || oce5.b64encode(sealed.key) !== oce5.b64encode(_file.key)) throw new Error(`${_file.name} has to be attached again`);
       return upload(sealed.file);
     }),
   );
