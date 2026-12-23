@@ -40,10 +40,9 @@ const hostOf = (url) => {
   }
 };
 
-const serverUrl = () =>
-  tempState?.conn?.serverInfo()?.signing_url ??
-  tempState?.conn?.serverInfo()?.src ??
-  "";
+// The address you connected to, never the signing_url: a server could change that to look like one
+// that doesn't encrypt.
+const serverUrl = () => tempState?.conn?.serverInfo()?.src ?? "";
 
 export const isEncryptedServer = (src) => {
   const target = src || serverUrl();
@@ -443,7 +442,7 @@ async function inspect(message, sender, nonce, body) {
     write(SEEN_KEY, seen);
   }
 
-  const raw = Number(message.timestamp);
+  const raw = Number(message.edited_at ?? message.timestamp);
   const serverMs = raw < 1e12 ? raw * 1000 : raw;
   if (Number.isFinite(serverMs) && Math.abs(body.sentAt - serverMs) > MAX_SKEW_MS) {
     warnings.push("Its sent time is far from the server's time");
@@ -452,7 +451,18 @@ async function inspect(message, sender, nonce, body) {
   return warnings;
 }
 
-export async function openIncoming(message, where, signed) {
+const HIDDEN = {
+  unsigned: "it isn't signed, so it may not be from who the server says",
+  invalid: "its signature doesn't match, so it may not be from who the server says",
+  unavailable: "its signature couldn't be checked just now",
+};
+
+/**
+ * Opens a sealed message. `servers` are the names it may have been sealed under, and `signed` is
+ * what checking its signature gave: "verified", "unsigned", "invalid", "unavailable", or
+ * "not-needed" where the server doesn't take signatures.
+ */
+export async function openIncoming(message, { servers, ...where }, signed) {
   const sealed = message.content;
 
   try {
@@ -462,37 +472,50 @@ export async function openIncoming(message, where, signed) {
       throw new Error("Sent with someone else's key");
     }
 
-    const context = { sender: sender.userId, ...where };
     let opened;
-    for (const k of me.keys) {
-      try {
-        opened = await oce5.open(sealed, k.privateKey, k.publicKey, sender.publicKey, context);
-        break;
-      } catch (error) {
-        if (error.message !== "not sealed for this key") throw error;
+    let failure = new Error("not sealed for this key");
+    for (const server of servers) {
+      const context = { sender: sender.userId, server, ...where };
+      for (const k of me.keys) {
+        if (opened) break;
+        try {
+          opened = await oce5.open(sealed, k.privateKey, k.publicKey, sender.publicKey, context);
+        } catch (error) {
+          if (error.message !== "not sealed for this key") failure = error;
+        }
       }
     }
-    if (!opened) throw new Error("not sealed for this key");
+    if (!opened) throw failure;
     const { body, nonce } = opened;
-    const warnings = await inspect(message, sender, nonce, body);
     const theirs = sender.username.toLowerCase() === message.user.toLowerCase();
-    const byUrl = new Map(body.files.map((f) => [f.url, f]));
-    const attachments = (message.attachments ?? [])
-      .filter((a) => byUrl.has(a.url))
-      .map((a) => ({ ...a, _file: byUrl.get(a.url) }));
-    if (signed && theirs) {
-     return { ...message, sealed, attachments, content: body.text, e2ee: { state: "ok", warnings } };
+    if (theirs && (signed === "verified" || signed === "not-needed")) {
+      // Only a trusted message may add to the known keys and the replay log.
+      const warnings = await inspect(message, sender, nonce, body);
+      const byUrl = new Map(body.files.map((f) => [f.url, f]));
+      const attachments = (message.attachments ?? [])
+        .filter((a) => byUrl.has(a.url))
+        .map((a) => ({ ...a, _file: byUrl.get(a.url) }));
+      return { ...message, sealed, signed, attachments, embeds: [], content: body.text, e2ee: { state: "ok", warnings } };
     }
+    const reason = theirs
+      ? HIDDEN[signed] ?? HIDDEN.invalid
+      : `its key is ${sender.username}'s, not ${message.user}'s as the server shows`;
     return {
       ...message,
       sealed,
-      content: "🔒 Hidden: this message isn't validly signed",
-      e2ee: { state: "untrusted", reveal: body.text, warnings },
+      signed,
+      attachments: [],
+      embeds: [],
+      content: `🔒 Hidden: ${reason}`,
+      e2ee: { state: "untrusted", reveal: body.text, warnings: [] },
     };
   } catch (error) {
     return {
       ...message,
       sealed,
+      signed,
+      attachments: [],
+      embeds: [],
       content: `🔒 Can't decrypt this message: ${error.message}`,
       e2ee: { state: "failed", warnings: [] },
     };

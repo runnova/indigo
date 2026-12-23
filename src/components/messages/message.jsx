@@ -445,6 +445,11 @@ export function Message(props) {
 
   createEffect(() => {
     if (!props.editing) return;
+    if (props.e2ee && props.e2ee.state !== "ok") {
+      setState("editing", null);
+      tempState.notify?.({ icon: "error", text: "This message can't be edited while it's hidden" });
+      return;
+    }
     setEditValue(props.content);
     queueMicrotask(() => {
       if (!editTextarea) return;
@@ -465,7 +470,7 @@ export function Message(props) {
   });
 
   const submitEdit = async () => {
-    await sendMessageEdit(props.id, { content: editValue() }, props);
+    if ((await sendMessageEdit(props.id, { content: editValue() }, props)) === false) return;
     setState("editing", null);
   };
 

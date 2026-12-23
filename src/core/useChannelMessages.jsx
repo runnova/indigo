@@ -2,7 +2,7 @@ import { createSignal, createEffect, on, onCleanup, batch } from "solid-js";
 import { produce } from "solid-js/store";
 import { unreads, setUnreads, state, tempState } from "../App";
 import { playPingSound } from "./pingSound.js";
-import { verifyMessage } from "./useMessageSigning.js";
+import { verifyMessage, signingUrlsFor, serverSignsMessages } from "./useMessageSigning.js";
 import { executeHook } from "./addons/AddonsSystem.jsx";
 import { isEncryptedServer, isSealedMessage, openIncoming } from "./e2ee.js";
 import {
@@ -23,6 +23,8 @@ import {
 const LOAD_OLDER_COOLDOWN_MS = 500;
 const LOAD_NEWER_COOLDOWN_MS = 500;
 const LOAD_REQUEST_TIMEOUT_MS = 10000;
+const SIGNATURE_TIMEOUT_MS = 5000;
+const SIGNATURE_RETRIES_MS = [5000, 20000, 60000];
 
 const MAX_MESSAGES = 200;
 const TRIM_TO = 150;
@@ -608,6 +610,7 @@ export function createChannelMessages({
     const incoming = event.message ?? event.val ?? event.data ?? {};
     const id = event.id ?? incoming.id;
     if (id == null) return;
+    const hasContent = typeof incoming.content === "string";
 
     setMessages((prev) =>
       prev.map((message) => {
@@ -626,8 +629,10 @@ export function createChannelMessages({
           signature: incoming.signature ?? null,
           signed_at: incoming.signed_at ?? null,
           content: incoming.content ?? message.content,
-          sealed: incoming.sealed ?? message.sealed,
-          e2ee: incoming.e2ee ?? message.e2ee,
+          // new text comes with its own answers, even when that's none
+          sealed: hasContent ? incoming.sealed : message.sealed,
+          e2ee: hasContent ? incoming.e2ee : message.e2ee,
+          signed: hasContent ? incoming.signed : message.signed,
         };
       }),
     );
@@ -695,20 +700,69 @@ export function createChannelMessages({
     setCached(currentKey(), msgs, hasOlderMessages());
   });
 
-  const whereNow = () => ({
-    server: tempState?.conn?.serverInfo()?.signing_url || serverSrc(),
-    channel: channel(),
-    thread: threadId?.() || undefined,
-  });
+  // These say what this client found out, so a server must not be able to send them.
+  function withoutClientFields({ signed, sealed, e2ee, ...message }) {
+    if (!Array.isArray(message.attachments)) return message;
+    return {
+      ...message,
+      attachments: message.attachments.filter(Boolean).map(({ _file, ...file }) => file),
+    };
+  }
 
-  async function openOne(message) {
+  async function checkSignature(message, src, where) {
+    let timer;
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(() => resolve("unavailable"), SIGNATURE_TIMEOUT_MS);
+    });
+    const status = await Promise.race([
+      verifyMessage(message, src, where.channel, where.thread).catch(() => "unavailable"),
+      timeout,
+    ]);
+    clearTimeout(timer);
+    return status === "unsigned" && !serverSignsMessages(src) ? "not-needed" : status;
+  }
+
+  const retryTimers = new Set();
+  onCleanup(() => retryTimers.forEach(clearTimeout));
+
+  /** Opens a message again whose signature couldn't be checked, without holding up the others. */
+  function retryLater(message, src, where, attempt) {
+    const delay = SIGNATURE_RETRIES_MS[attempt];
+    if (delay === undefined) return;
+
+    const timer = setTimeout(async () => {
+      retryTimers.delete(timer);
+      const isHere = () =>
+        serverSrc() === src && channel() === where.channel && (threadId?.() || undefined) === where.thread;
+      const isSame = (m) => m.id === message.id && m.sealed === message.content && m.signed === "unavailable";
+
+      if (!isHere() || !messages().some(isSame)) return;
+      const { content, attachments, sealed, signed, e2ee } = await openOne(message, attempt + 1);
+      if (signed === "unavailable" || !isHere() || !messages().some(isSame)) return;
+
+      setMessages((prev) =>
+        prev.map((m) => (isSame(m) ? { ...m, content, attachments, sealed, signed, e2ee } : m)),
+      );
+      setLastUpdate({ type: "update", id: message.id });
+    }, delay);
+    retryTimers.add(timer);
+  }
+
+  async function openOne(received, attempt = 0) {
+    const message = withoutClientFields(received);
     if (!isSealedMessage(message)) return message;
 
-    // WARNING!!! temporarily marks all sealed messages as verified.
-    // const signed = (await verifyMessage(message, serverSrc())) === "verified";
-    const signed = "verified";
+    const src = serverSrc();
+    const where = { channel: channel(), thread: threadId?.() || undefined };
 
-    return openIncoming(message, { ...whereNow(), replyTo: message.reply_to?.id }, signed);
+    // The signature covers the message as it was sent, so check it before opening replaces that.
+    const [signed, urls] = await Promise.all([
+      checkSignature(message, src, where),
+      signingUrlsFor(src),
+    ]);
+    if (signed === "unavailable") retryLater(message, src, where, attempt);
+    const servers = urls.length ? urls : [src];
+    return openIncoming(message, { ...where, servers, replyTo: message.reply_to?.id }, signed);
   }
 
   const messageKey = (event) => (event.message ? "message" : event.val ? "val" : "data");
@@ -717,7 +771,7 @@ export function createChannelMessages({
     if (!event || event.channel !== channel() || !isEncryptedServer(serverSrc())) return event;
 
     if (event.cmd === "messages_get" || event.cmd === "messages_around") {
-      const opened = await Promise.all(getMessageList(event).map(openOne));
+      const opened = await Promise.all(getMessageList(event).map((message) => openOne(message)));
 
       if (Array.isArray(event.val)) return { ...event, val: opened };
       if (Array.isArray(event.messages)) return { ...event, messages: opened };
@@ -737,11 +791,39 @@ export function createChannelMessages({
     if (event.cmd === "message_edit") {
       const key = messageKey(event);
       const incoming = event[key];
-      const existing = messages().find((message) => message.id === (event.id ?? event.val));
-      if (!existing || !incoming || !isSealedMessage(incoming)) return event;
+      if (!incoming || typeof incoming !== "object") return event;
+      const id = event.id ?? incoming.id;
+      const existing = messages().find((message) => message.id === id);
+      if (!existing || typeof incoming.content !== "string") {
+        // Nothing vouches for files or embeds added to a sealed message without new text.
+        return existing?.sealed ? null : { ...event, [key]: withoutClientFields(incoming) };
+      }
 
-      const opened = await openOne({ ...existing, ...incoming, id: event.id ?? event.val, sealed: undefined });
-      return { ...event, [key]: { ...incoming, content: opened.content, sealed: opened.sealed, e2ee: opened.e2ee } };
+      // The edit is the whole message as it now is. The server leaves out an empty file list.
+      const opened = await openOne({
+        ...existing,
+        ...incoming,
+        // It stays its author's message, in its place: an edit can't move it to someone else.
+        id: existing.id,
+        user: existing.user,
+        author_id: existing.author_id ?? incoming.author_id,
+        timestamp: existing.timestamp,
+        reply_to: existing.reply_to,
+        attachments: incoming.attachments ?? [],
+      });
+      return {
+        ...event,
+        [key]: {
+          ...withoutClientFields(incoming),
+          author_id: opened.author_id,
+          content: opened.content,
+          attachments: opened.attachments,
+          ...(opened.sealed && { embeds: [] }),
+          sealed: opened.sealed,
+          signed: opened.signed,
+          e2ee: opened.e2ee,
+        },
+      };
     }
 
     return event;
