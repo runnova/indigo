@@ -58,8 +58,9 @@ export function sendPing() {
   return sentAt;
 }
 
-async function protect(payload, { thread, replyTo }) {
-  if (!isEncryptedServer()) return payload;
+/** Seals what goes to an encrypted server. `mustSeal` is for edits of messages already sealed. */
+async function protect(payload, { thread, replyTo, mustSeal = false }) {
+  if (!mustSeal && !isEncryptedServer()) return payload;
 
   const attachments = payload.attachments ?? [];
   try {
@@ -67,13 +68,13 @@ async function protect(payload, { thread, replyTo }) {
     if (files.some((f) => !f)) throw new Error("a file was uploaded without encryption");
     const content = await sealOutgoing(
       payload.content,
-      { server: getSigningUrl(), channel: payload.channel, thread, replyTo },
+      { server: getSigningUrl() ?? tempState.conn.serverInfo()?.src, channel: payload.channel, thread, replyTo },
       files,
     );
     return { ...payload, content, attachments: attachments.map(({ _file, ...a }) => a) };
   } catch (error) {
     if (error.cancelled) return null;
-    if (attachments.some((a) => a._file)) {
+    if (mustSeal || attachments.some((a) => a._file)) {
       window.alert(`This message couldn't be encrypted: ${error.message}`);
       return null;
     }
@@ -172,6 +173,8 @@ async function dispatch(payload, kind, signFn) {
       payload = await signFn(getServerTime(), getSigningUrl());
     } catch (error) {
       console.error(`Failed to sign ${kind}:`, error);
+      // An encrypted message without a signature is hidden from whoever gets it.
+      if (kind === "message" && isEncryptedServer()) throw error;
     }
   }
   tempState.conn.send(payload);
@@ -201,6 +204,7 @@ export async function sendMessage(content, attachments = [], onPayload, options 
   onPayload?.(basePayload);
   const outgoing = await protect(basePayload, { thread: threadId, replyTo });
   if (!outgoing) return;
+  onPayload?.(outgoing);
 
   await dispatch(outgoing, "message", (t, url) => signMessageNew(outgoing, t, url));
   if (!options.replyTo && state.replying) setState("replying", null);
@@ -227,7 +231,11 @@ export function sendSlashCall(command, args, channel = state.current.channel) {
   );
 }
 
+/** Sends an edit. False when it wasn't sent. */
 export async function sendMessageEdit(id, edit, current) {
+  // What's shown for one that didn't open, or isn't trusted, is a notice and not its text.
+  if (current.sealed && current.e2ee?.state !== "ok") return false;
+
   const basePayload = await executeHook("message:edit:before-send", {
     cmd: "message_edit",
     id,
@@ -240,16 +248,23 @@ export async function sendMessageEdit(id, edit, current) {
     ? await protect(basePayload, {
         thread: state.current.thread?.id,
         replyTo: current.reply?.id,
+        mustSeal: true,
       })
     : basePayload;
-  if (!outgoing) return;
+  if (!outgoing) return false;
 
-  await dispatch(outgoing, "message", (t, url) =>
-    signMessageEdit(outgoing, t, url, {
-      threadId: state.current.thread?.id,
-      replyToId: current.reply?.id,
-    }),
-  );
+  try {
+    await dispatch(outgoing, "message", (t, url) =>
+      signMessageEdit(outgoing, t, url, {
+        threadId: state.current.thread?.id,
+        replyToId: current.reply?.id,
+      }),
+    );
+  } catch (error) {
+    tempState.notify?.({ icon: "error", text: `Couldn't sign this edit: ${error.message}` });
+    return false;
+  }
+  return true;
 }
 
 async function waitForSigningUrl(serverSrc) {
@@ -312,7 +327,7 @@ async function verifyUnder(signingUrl, message, serverSrc, channelName, threadId
           signingUrl,
           serverSrc,
         ),
-        received * 1000,
+        { signedAt: received * 1000 },
       )
       .catch(() => undefined);
 
@@ -364,7 +379,9 @@ export function verifyMessage(message, serverSrc, channelName, threadId) {
     message?.signature,
     message?.signed_at,
     message?.edited_at ?? message?.timestamp,
-    message?.reply_to?.id,
+    message?.reply_to?.id ?? message?.reply?.id,
+    getChannelSigningId(channel, serverSrc),
+    getConnectionView(serverSrc)?.serverInfo()?.signing_url,
     message?.content,
     message?.attachments,
   ]);

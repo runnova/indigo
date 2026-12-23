@@ -23,7 +23,8 @@ import {
 const LOAD_OLDER_COOLDOWN_MS = 500;
 const LOAD_NEWER_COOLDOWN_MS = 500;
 const LOAD_REQUEST_TIMEOUT_MS = 10000;
-const SIGNATURE_TIMEOUT_MS = 10000;
+const SIGNATURE_TIMEOUT_MS = 5000;
+const SIGNATURE_RETRIES_MS = [5000, 20000, 60000];
 
 const MAX_MESSAGES = 200;
 const TRIM_TO = 150;
@@ -721,7 +722,33 @@ export function createChannelMessages({
     return status === "unsigned" && !serverSignsMessages(src) ? "not-needed" : status;
   }
 
-  async function openOne(received) {
+  const retryTimers = new Set();
+  onCleanup(() => retryTimers.forEach(clearTimeout));
+
+  /** Opens a message again whose signature couldn't be checked, without holding up the others. */
+  function retryLater(message, src, where, attempt) {
+    const delay = SIGNATURE_RETRIES_MS[attempt];
+    if (delay === undefined) return;
+
+    const timer = setTimeout(async () => {
+      retryTimers.delete(timer);
+      const isHere = () =>
+        serverSrc() === src && channel() === where.channel && (threadId?.() || undefined) === where.thread;
+      const isSame = (m) => m.id === message.id && m.sealed === message.content && m.signed === "unavailable";
+
+      if (!isHere() || !messages().some(isSame)) return;
+      const { content, attachments, sealed, signed, e2ee } = await openOne(message, attempt + 1);
+      if (signed === "unavailable" || !isHere() || !messages().some(isSame)) return;
+
+      setMessages((prev) =>
+        prev.map((m) => (isSame(m) ? { ...m, content, attachments, sealed, signed, e2ee } : m)),
+      );
+      setLastUpdate({ type: "update", id: message.id });
+    }, delay);
+    retryTimers.add(timer);
+  }
+
+  async function openOne(received, attempt = 0) {
     const message = withoutClientFields(received);
     if (!isSealedMessage(message)) return message;
 
@@ -733,6 +760,7 @@ export function createChannelMessages({
       checkSignature(message, src, where),
       signingUrlsFor(src),
     ]);
+    if (signed === "unavailable") retryLater(message, src, where, attempt);
     const servers = urls.length ? urls : [src];
     return openIncoming(message, { ...where, servers, replyTo: message.reply_to?.id }, signed);
   }
@@ -763,23 +791,31 @@ export function createChannelMessages({
     if (event.cmd === "message_edit") {
       const key = messageKey(event);
       const incoming = event[key];
-      const existing = messages().find((message) => message.id === (event.id ?? event.val));
       if (!incoming || typeof incoming !== "object") return event;
+      const id = event.id ?? incoming.id;
+      const existing = messages().find((message) => message.id === id);
       if (!existing || typeof incoming.content !== "string") {
-        return { ...event, [key]: withoutClientFields(incoming) };
+        // Nothing vouches for files or embeds added to a sealed message without new text.
+        return existing?.sealed ? null : { ...event, [key]: withoutClientFields(incoming) };
       }
 
       // The edit is the whole message as it now is. The server leaves out an empty file list.
       const opened = await openOne({
         ...existing,
         ...incoming,
+        // It stays its author's message, in its place: an edit can't move it to someone else.
         id: existing.id,
+        user: existing.user,
+        author_id: existing.author_id ?? incoming.author_id,
+        timestamp: existing.timestamp,
+        reply_to: existing.reply_to,
         attachments: incoming.attachments ?? [],
       });
       return {
         ...event,
         [key]: {
           ...withoutClientFields(incoming),
+          author_id: opened.author_id,
           content: opened.content,
           attachments: opened.attachments,
           ...(opened.sealed && { embeds: [] }),

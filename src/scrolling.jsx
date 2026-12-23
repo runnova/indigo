@@ -20,6 +20,7 @@ import { createChannelMessages } from "./core/useChannelMessages.jsx";
 import { formatTime } from "./core/formatTimestamp.js";
 import { tempState, state, setState, setEmojiPicker, unreads } from "./App.jsx";
 import { verifyMessage } from "./core/useMessageSigning.js";
+import { isEncryptedServer } from "./core/e2ee.js";
 import { createUnreadTracking } from "./core/UseUnreadTracking.jsx";
 import { fetchCosmeticsForUsers } from "./core/cosmetics.js";
 
@@ -102,6 +103,8 @@ export function VirtualMessageList(props) {
     return Math.max(6, sectionsForViewport * 3);
   }
 
+  // Only messages from an encrypted server are checked for made-up e2ee, sealed and signed fields.
+  const encrypted = () => isEncryptedServer(props.serverSrc);
   const isActive = () => (props.active ? props.active() : true);
 
   const [fetchedReplies, setFetchedReplies] = createSignal(new Map());
@@ -1081,8 +1084,8 @@ export function VirtualMessageList(props) {
                                 })
                               }
                               content={msg()?.content}
-                              sealed={msg()?.sealed}
-                              e2ee={msg()?.e2ee}
+                              sealed={encrypted() ? msg()?.sealed : undefined}
+                              e2ee={encrypted() ? msg()?.e2ee : undefined}
                               id={msg().id}
                               renderOverlay={renderOverlay}
                               reactions={msg().reactions}
@@ -1108,7 +1111,7 @@ export function VirtualMessageList(props) {
                               signed={
                                 msg().__fake
                                   ? "unsigned"
-                                  : msg().signed ?? verifyMessage(msg(), props.serverSrc, props.channel, props.threadId)
+                                  : (encrypted() ? msg().signed : undefined) ?? verifyMessage(msg(), props.serverSrc, props.channel, props.threadId)
                               }
                               onDismiss={() => {
                                 const id = msg().id;

@@ -40,7 +40,7 @@ export function resolvePending(message, channel) {
       p.status !== "queued" &&
       p.channel === channel &&
       p.user === message.user &&
-      (p.sentContent ?? p.content) === message.content,
+      (p.sentContent ?? p.content) === (message.sealed ?? message.content),
   );
   if (match) removePending(match.id);
 }

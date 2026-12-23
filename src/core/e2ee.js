@@ -40,10 +40,9 @@ const hostOf = (url) => {
   }
 };
 
-const serverUrl = () =>
-  tempState?.conn?.serverInfo()?.signing_url ??
-  tempState?.conn?.serverInfo()?.src ??
-  "";
+// The address you connected to, never the signing_url: a server could change that to look like one
+// that doesn't encrypt.
+const serverUrl = () => tempState?.conn?.serverInfo()?.src ?? "";
 
 export const isEncryptedServer = (src) => {
   const target = src || serverUrl();
