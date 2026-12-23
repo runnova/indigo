@@ -1,5 +1,6 @@
 import { createStore } from "solid-js/store";
 import { sendMessage } from "./useMessageSigning";
+import { getConnectionView } from "./server_connection.jsx";
 
 const [pending, setPending] = createStore([]);
 export const pendingMessages = pending;
@@ -7,7 +8,6 @@ export const pendingMessages = pending;
 const ACK_TIMEOUT_MS = 20000;
 let counter = 0;
 let flushing = false;
-let lastCanSend = null;
 
 const newItem = (data) => ({
   id: `pending-${++counter}`,
@@ -60,11 +60,16 @@ export function updatePending(id, patch) {
   setPending((m) => m.id === id, patch);
 }
 
-export function resolvePending(message, channel) {
+/** A message goes out once the connection it was written for is ready, in whichever pane it was written. */
+const connectionReady = (item) =>
+  !!item.serverSrc && getConnectionView(item.serverSrc)?.status?.() === "ready";
+
+export function resolvePending(message, channel, serverSrc) {
   if (!message) return;
   const match = pending.find(
     (p) =>
       p.status !== "queued" &&
+      (serverSrc === undefined || p.serverSrc === serverSrc) &&
       p.channel === channel &&
       p.user === message.user &&
       p.sentContent != null &&
@@ -74,8 +79,8 @@ export function resolvePending(message, channel) {
 }
 
 export function retryPending(id) {
-  setPending((m) => m.id === id, "status", "queued");
-  if (lastCanSend) flushQueue(lastCanSend);
+  updatePending(id, { status: "queued", error: null });
+  flushQueue();
 }
 
 function armTimeout(id) {
@@ -87,17 +92,18 @@ function armTimeout(id) {
   }, ACK_TIMEOUT_MS);
 }
 
-export async function flushQueue(canSend) {
-  lastCanSend = canSend;
+export async function flushQueue() {
   if (flushing) return;
   flushing = true;
   try {
     for (;;) {
-      const next = pending.find((m) => m.status === "queued" && canSend(m) && !isWaiting(m));
+      const next = pending.find(
+        (m) => m.status === "queued" && connectionReady(m) && !isWaiting(m),
+      );
       if (!next) break;
 
       const item = { ...next };
-      setPending((m) => m.id === next.id, "status", "sending");
+      updatePending(next.id, { status: "sending", error: null });
       try {
         await sendMessage(
           next.content,
@@ -114,8 +120,13 @@ export async function flushQueue(canSend) {
         );
         armTimeout(next.id);
       } catch (err) {
-        console.error("send failed", err);
-        setPending((m) => m.id === next.id, "status", "failed");
+        // A message someone chose not to send says why instead of looking like a failure.
+        if (err?.cancelled) {
+          updatePending(next.id, { status: "failed", error: err.message || "Not sent" });
+        } else {
+          console.error("send failed", err);
+          updatePending(next.id, { status: "failed", error: err?.message || null });
+        }
       }
     }
   } finally {

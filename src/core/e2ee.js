@@ -192,6 +192,20 @@ window.e2eeBackup = backUp;
 // uploaded readable if you choose to send the message unencrypted.
 const sealedUploads = new Map();
 const MAX_SEALED_UPLOADS = 50;
+const MAX_SEALED_BYTES = 128 * 1024 * 1024;
+let sealedBytes = 0;
+
+/** Keeps the files sent this session in reach, newest last, within a count and a size. */
+function rememberSealed(url, record) {
+  sealedUploads.set(url, record);
+  sealedBytes += record.file.size;
+  for (const [key, old] of sealedUploads) {
+    if (key === url) break;
+    if (sealedUploads.size <= MAX_SEALED_UPLOADS && sealedBytes <= MAX_SEALED_BYTES) break;
+    sealedUploads.delete(key);
+    sealedBytes -= old.file.size;
+  }
+}
 
 /** Encrypts a file and uploads that. The server is only told "file", and its padded size. */
 export async function encryptFile(file, upload, max = Infinity) {
@@ -219,8 +233,7 @@ export async function encryptFile(file, upload, max = Infinity) {
     height: bitmap?.height ?? 0,
   };
   bitmap?.close();
-  sealedUploads.set(record.url, { file, key });
-  if (sealedUploads.size > MAX_SEALED_UPLOADS) sealedUploads.delete(sealedUploads.keys().next().value);
+  rememberSealed(record.url, { file, key });
   return { ...record, _file };
 }
 
@@ -383,9 +396,9 @@ function remember(userId, ids) {
   write(TRUST_KEY, trust);
 }
 
-function channelParticipants(channelName) {
-  const myName = tempState?.conn?.me?.()?.username?.toLowerCase();
-  const channels = tempState?.conn?.channels?.() ?? [];
+function channelParticipants(channelName, conn = tempState?.conn) {
+  const myName = conn?.me?.()?.username?.toLowerCase();
+  const channels = conn?.channels?.() ?? [];
   const channel = channels.find((c) => c.name === channelName);
 
   if (channel?.display_name) {
@@ -393,7 +406,7 @@ function channelParticipants(channelName) {
     if (name.toLowerCase() !== myName) return [name];
   }
 
-  return (tempState?.conn?.members?.() ?? [])
+  return (conn?.members?.() ?? [])
     .map((member) => member.username)
     .filter((name) => name && name.toLowerCase() !== myName);
 }
@@ -435,13 +448,13 @@ const tooLong = (message) => Object.assign(new Error(message), { tooLong: true }
  * out: `count` is how many it carries, from the first. `continued` is for the files left out of
  * another, which has to carry at least one, or they'd never all be sent.
  */
-export async function sealOutgoing(text, where, files = [], { canSplit = false, continued = false } = {}) {
+export async function sealOutgoing(text, where, files = [], { canSplit = false, continued = false, conn = tempState?.conn } = {}) {
   const me = await getMe();
   const readers = [me.publicKey, ...(await acceptOwnKeys(me))];
   const changed = [];
   const accepted = [];
 
-  for (const name of channelParticipants(where?.channel)) {
+  for (const name of channelParticipants(where?.channel, conn)) {
     const { userId, keys } = await keysOf(name);
     if (keys.length === 0) throw new Error(`${name} hasn't turned on encryption`);
 

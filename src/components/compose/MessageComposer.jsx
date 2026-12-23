@@ -60,11 +60,19 @@ export default function MessageComposer(props) {
   const [giftOpen, setGiftOpen] = createSignal(false);
   const [hasText, setHasText] = createSignal(false);
 
+  // the pane this composer belongs to, which may not be the focused one
+  const conn = () => props.conn ?? tempState?.conn;
+  const src = () => conn()?.src ?? state.current.server?.src;
+  const target = () => `${src()}|${props.channel}|${props.thread?.id ?? ""}`;
+  // files picked here, not in another pane's composer
+  const ownAttachments = () =>
+    attachments.filter((attachment) => attachment.target === target());
+
   const isPickerOwner = () =>
     emojiPicker.open && emojiPicker.owner === (props.groupId ?? null);
 
   const previewGallery = () =>
-    attachments
+    ownAttachments()
       .filter((attachment) => attachment.preview)
       .map((attachment) => ({
         url: attachment.preview,
@@ -100,19 +108,15 @@ export default function MessageComposer(props) {
   const handleSlashSend = async () => {
     const result = sendSlash(textarea);
     if (result?.command && result?.args) {
-      await sendSlashCall(result.command, result.args, props.channel);
+      await sendSlashCall(result.command, result.args, props.channel, src(), props.thread?.id ?? "");
     }
   };
-  const canSend = (item) =>
-    tempState?.conn?.status?.() === "ready" &&
-    item.serverSrc === state.current.server?.src &&
-    item.channel === state.current.channel;
 
-  const flush = () => flushQueue(canSend);
+  const flush = () => flushQueue();
 
   createEffect(() => {
-    tempState?.conn?.status?.();
-    state.current.channel;
+    conn()?.status?.();
+    props.channel;
     flush();
   });
 
@@ -121,14 +125,12 @@ export default function MessageComposer(props) {
 
     const isPending = (a) => !a.uploaded && !a.error;
 
-    if (attachments.some(isPending)) {
-      const target = () =>
-        `${state.current.server?.src}|${props.channel}|${props.thread?.id ?? ""}`;
+    if (ownAttachments().some(isPending)) {
       const startedIn = target();
-      const waitingOn = attachments.filter(isPending).map((a) => a.id);
+      const waitingOn = ownAttachments().filter(isPending).map((a) => a.id);
 
       waitingForUploads = true;
-      while (attachments.some(isPending)) {
+      while (ownAttachments().some(isPending)) {
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
       waitingForUploads = false;
@@ -136,7 +138,7 @@ export default function MessageComposer(props) {
       // don't send into a channel the user has since moved to
       if (!textarea || target() !== startedIn) return;
 
-      const failed = attachments.find((a) => a.error && waitingOn.includes(a.id));
+      const failed = ownAttachments().find((a) => a.error && waitingOn.includes(a.id));
       if (failed) {
         tempState.notify?.({
           icon: "error",
@@ -147,26 +149,26 @@ export default function MessageComposer(props) {
     }
 
     const content = buildContent(textarea.value.trim());
-    const files = attachments
+    const files = ownAttachments()
       .filter((a) => a.uploaded)
       .map((a) => a.serverAttachment);
 
     if (!content && files.length === 0) return;
 
     enqueue({
-      serverSrc: state.current.server?.src,
+      serverSrc: src(),
       channel: props.channel,
       threadId: props.thread?.id ?? null,
-      user: tempState?.conn?.me?.()?.username,
+      user: conn()?.me?.()?.username,
       content,
       attachments: files,
     });
     flush();
 
-    clearAttachments();
+    clearAttachments(target());
     textarea.value = "";
     setHasText(false);
-    setChannelDraft(state.current.server?.src, props.channel, "");
+    setChannelDraft(src(), props.channel, "");
     autoResize();
   };
 
@@ -190,8 +192,8 @@ export default function MessageComposer(props) {
 
   function sendTyping() {
     if (!sendTypinghuh) return;
-    const conn = props.conn ?? tempState?.conn;
-    if (!conn) return;
+    const c = conn();
+    if (!c) return;
     const duration = 6000;
     const now = Date.now();
 
@@ -199,13 +201,13 @@ export default function MessageComposer(props) {
 
     lastTypingSent = now;
 
-    conn.send({
+    c.send({
       cmd: "typing",
       channel: props.channel,
       duration,
       global: true,
       thread_id: null,
-      user: conn.me?.()?.username,
+      user: c.me?.()?.username,
     });
   }
 
@@ -243,7 +245,7 @@ export default function MessageComposer(props) {
 
   createEffect(
     on(
-      () => [state.current.server?.src, props.channel],
+      () => [src(), props.channel],
       ([serverSrc, channel]) => {
         if (!textarea) return;
         const draft = getChannelDraft(serverSrc, channel);
@@ -262,7 +264,7 @@ export default function MessageComposer(props) {
 
   async function handleFiles(e) {
     for (const file of e.target.files) {
-      await addAttachment(file);
+      await addAttachment(file, src(), props.channel, props.thread?.id);
     }
 
     e.target.value = "";
@@ -297,9 +299,9 @@ export default function MessageComposer(props) {
           </button>
         </div>
       </Show>
-      <Show when={attachments.length > 0}>
+      <Show when={ownAttachments().length > 0}>
         <div className="x attachment_queue">
-          <For each={attachments}>
+          <For each={ownAttachments()}>
             {(attachment) => (
               <div class="attachment_single">
                 <div class="attachment_header">
@@ -490,7 +492,7 @@ export default function MessageComposer(props) {
                 if (item.kind === "file" && item.type.startsWith("image/")) {
                   const file = item.getAsFile();
                   if (file) {
-                    await addAttachment(file);
+                    await addAttachment(file, src(), props.channel, props.thread?.id);
                   }
                 }
               }
@@ -504,7 +506,7 @@ export default function MessageComposer(props) {
                 if (item.kind === "file" && item.type.startsWith("image/")) {
                   const file = item.getAsFile();
                   if (file) {
-                    await addAttachment(file);
+                    await addAttachment(file, src(), props.channel, props.thread?.id);
                   }
                 }
               }
@@ -513,7 +515,7 @@ export default function MessageComposer(props) {
             }}
             onInput={(e) => {
               setHasText(e.currentTarget.value.trim().length > 0);
-              setChannelDraft(state.current.server?.src, props.channel, e.target.value);
+              setChannelDraft(src(), props.channel, e.target.value);
               parseSlash(e.target.value);
 
               if (!slashState.active) {
@@ -733,7 +735,7 @@ export default function MessageComposer(props) {
             <Show when={isPickerOwner()}>
               <div class="emoji_popup">
                 <EmojiPicker
-                  src={state.current.server?.src}
+                  src={src()}
                   onSelect={(emoji) => {
                     if (emojiPicker.onSelect) {
                       emojiPicker.onSelect(emoji);
@@ -755,8 +757,8 @@ export default function MessageComposer(props) {
             <button
               class="icon_button send_message_button"
               onClick={handleSend}
-              disabled={!hasText() && attachments.length === 0}
-              style={{ opacity: hasText() || attachments.length > 0 ? 1 : 0.5 }}
+              disabled={!hasText() && ownAttachments().length === 0}
+              style={{ opacity: hasText() || ownAttachments().length > 0 ? 1 : 0.5 }}
             >
               <HiOutlinePaperAirplane />
             </button>

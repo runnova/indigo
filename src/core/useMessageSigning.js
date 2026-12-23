@@ -50,7 +50,15 @@ export function getServerTime() {
 
 export const getLastRtt = () => lastRtt;
 
-const hasCapability = (name) => !!tempState?.conn?.serverInfo()?.capabilities?.includes(name);
+/** The connection for a server, which needn't be the one in front. */
+const viewFor = (src) =>
+  (src ? getConnectionView(src) : null) ?? (src === currentSrc() ? tempState?.conn : null);
+
+const hasCapability = (name, src = currentSrc()) =>
+  !!viewFor(src)?.serverInfo()?.capabilities?.includes(name);
+
+const signingUrlFor = (src) =>
+  src ? getConnectionView(src)?.serverInfo()?.signing_url || null : getSigningUrl();
 
 export function sendPing() {
   if (!hasCapability("ping") && tempState?.conn?.status?.() !== "ready") return;
@@ -61,9 +69,16 @@ export function sendPing() {
 
 const currentSrc = () => tempState?.conn?.serverInfo()?.src;
 
-/** Sealing, prompts and signing all take time, and what's sent goes to whichever server is open. */
+/**
+ * Sealing, prompts and signing all take time: the connection it started on has to still be there.
+ * It needn't be the one in front, since a split pane can send to a server you aren't looking at.
+ */
 function checkStillOn(src) {
-  if (currentSrc() !== src) throw new Error("You moved to another server before it was sent");
+  if (!src) return;
+  const view = viewFor(src);
+  if (!view || view.status?.() !== "ready") {
+    throw new Error("That server was disconnected before it was sent");
+  }
 }
 
 /**
@@ -93,21 +108,22 @@ async function protect(payload, src, { thread, replyTo, mustSeal = false, isNew 
     if (files.some((f) => !f)) throw new Error("a file was uploaded without encryption");
     sealed = await sealOutgoing(
       payload.content,
-      { server: getSigningUrl() ?? src, channel: payload.channel, thread, replyTo },
+      { server: signingUrlFor(src) ?? src, channel: payload.channel, thread, replyTo },
       files,
-      { canSplit: !!onSplit, continued },
+      { canSplit: !!onSplit, continued, conn: viewFor(src) },
     );
   } catch (error) {
-    if (error.cancelled) return null;
+    if (error.cancelled) throw error;
     checkStillOn(src);
     if (mustSeal || error.tooLong) {
       window.alert(`This message couldn't be encrypted: ${error.message}`);
-      return null;
+      throw Object.assign(new Error("Couldn't be encrypted, so it wasn't sent"), { cancelled: true });
     }
     const proceed = await window.confirm(
       `This message couldn't be encrypted: ${error.message}\n\nSend it unencrypted?`,
     );
-    return proceed ? asPlain() : null;
+    if (!proceed) throw Object.assign(new Error("Cancelled"), { cancelled: true });
+    return asPlain();
   }
 
   const { content, count } = sealed;
@@ -145,7 +161,7 @@ function buildMessageData(channelName, threadId, message, signingUrl, serverSrc)
 
 const sign = (build) => tempState.rotur.signing.sign(build);
 
-export async function signMessageNew(payload, signedAt, signingUrl) {
+export async function signMessageNew(payload, signedAt, signingUrl, serverSrc) {
   const id = payload.id ?? crypto.randomUUID();
   const proof = await sign((authorId) =>
     buildMessageData(
@@ -160,6 +176,7 @@ export async function signMessageNew(payload, signedAt, signingUrl) {
         reply_to: payload.reply_to ? { id: payload.reply_to } : null,
       },
       signingUrl,
+      serverSrc,
     ),
   );
   return { ...payload, signed_id: id, timestamp: signedAt, ...proof };
@@ -179,12 +196,13 @@ export async function signMessageEdit(payload, signedAt, signingUrl, context = {
         reply_to: context.replyToId ? { id: context.replyToId } : null,
       },
       signingUrl,
+      context.serverSrc,
     ),
   );
   return { ...payload, timestamp: signedAt, ...proof };
 }
 
-export async function signSlashCall(payload, timestamp, signingUrl) {
+export async function signSlashCall(payload, timestamp, signingUrl, serverSrc) {
   const nonce = crypto.randomUUID();
   const proof = await sign((authorId) => [
     "originchats.slash.v2",
@@ -194,7 +212,7 @@ export async function signSlashCall(payload, timestamp, signingUrl) {
     timestamp,
     signingUrl,
     nonce,
-    getChannelSigningId(payload.channel),
+    getChannelSigningId(payload.channel, serverSrc),
     payload.threadId ?? "",
     payload.commander ?? "",
   ]);
@@ -203,17 +221,17 @@ export async function signSlashCall(payload, timestamp, signingUrl) {
 
 async function dispatch(payload, kind, signFn, src = currentSrc()) {
   checkStillOn(src);
-  if (hasCapability(`${kind}_signatures_v2`) || hasCapability(`${kind}_signatures_v1`)) {
+  if (hasCapability(`${kind}_signatures_v2`, src) || hasCapability(`${kind}_signatures_v1`, src)) {
     try {
-      payload = await signFn(getServerTime(), getSigningUrl());
+      payload = await signFn(getServerTime(), signingUrlFor(src));
     } catch (error) {
       console.error(`Failed to sign ${kind}:`, error);
       // An encrypted message without a signature is hidden from whoever gets it.
-      if (kind === "message" && isEncryptedServer()) throw error;
+      if (kind === "message" && isEncryptedServer(src)) throw error;
     }
   }
   checkStillOn(src);
-  tempState.conn.send(payload);
+  (viewFor(src) ?? tempState.conn).send(payload);
 }
 
 export async function sendMessage(content, attachments = [], onPayload, options = {}) {
@@ -248,10 +266,10 @@ export async function sendMessage(content, attachments = [], onPayload, options 
     continued: options.continued,
     onSplit: options.onSplit ?? ((_, left) => (rest = left)),
   });
-  if (!outgoing) throw new Error("Cancelled");
+  if (!outgoing) throw Object.assign(new Error("Cancelled"), { cancelled: true });
   onPayload?.(outgoing);
 
-  await dispatch(outgoing, "message", (t, url) => signMessageNew(outgoing, t, url), src);
+  await dispatch(outgoing, "message", (t, url) => signMessageNew(outgoing, t, url, src), src);
   if (options.replyTo === undefined && state.replying) setState("replying", null);
 
   if (rest.length) {
@@ -259,7 +277,13 @@ export async function sendMessage(content, attachments = [], onPayload, options 
   }
 }
 
-export function sendSlashCall(command, args, channel = state.current.channel) {
+export function sendSlashCall(
+  command,
+  args,
+  channel = state.current.channel,
+  src = currentSrc(),
+  threadId = state.current.thread?.id ?? "",
+) {
   const basePayload = {
     cmd: "slash_call",
     command: command.name,
@@ -267,16 +291,21 @@ export function sendSlashCall(command, args, channel = state.current.channel) {
     args,
     ...(command.registeredBy && { username: command.registeredBy }),
   };
-  return dispatch(basePayload, "slash", (t, url) =>
-    signSlashCall(
-      {
-        ...basePayload,
-        threadId: state.current.thread?.id ?? "",
-        commander: command.registeredBy ?? "",
-      },
-      t,
-      url,
-    ),
+  return dispatch(
+    basePayload,
+    "slash",
+    (t, url) =>
+      signSlashCall(
+        {
+          ...basePayload,
+          threadId: threadId ?? "",
+          commander: command.registeredBy ?? "",
+        },
+        t,
+        url,
+        src,
+      ),
+    src,
   );
 }
 
@@ -285,7 +314,7 @@ export async function sendMessageEdit(id, edit, current) {
   // What's shown for one that didn't open, or isn't trusted, is a notice and not its text.
   if (current.sealed && current.e2ee?.state !== "ok") return false;
 
-  const src = currentSrc();
+  const src = current.serverSrc ?? currentSrc();
   const threadId = current.threadId || undefined;
   const basePayload = await executeHook("message:edit:before-send", {
     cmd: "message_edit",
@@ -308,10 +337,12 @@ export async function sendMessageEdit(id, edit, current) {
       signMessageEdit(outgoing, t, url, {
         threadId,
         replyToId: current.reply?.id,
+        serverSrc: src,
       }),
       src,
     );
   } catch (error) {
+    if (error.cancelled) return false;
     tempState.notify?.({ icon: "error", text: `Couldn't send this edit: ${error.message}` });
     return false;
   }

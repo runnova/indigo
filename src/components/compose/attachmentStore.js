@@ -24,9 +24,11 @@ export function removeAttachment(id) {
   setAttachments(prev => prev.filter(a => a.id !== id));
 }
 
-export function clearAttachments() {
-  attachments.forEach(revokePreview);
-  setAttachments([]);
+export function clearAttachments(target) {
+  attachments.forEach(a => {
+    if (target === undefined || a.target === target) revokePreview(a);
+  });
+  setAttachments(prev => prev.filter(a => target !== undefined && a.target !== target));
 }
 
 /** Uploads a file to a server as it is, and gives back the server's record of it. */
@@ -74,16 +76,16 @@ export async function uploadFile(file, src, channel, onProgress) {
   });
 }
 
-async function uploadAttachment(id, file, serverSrc) {
+async function uploadAttachment(id, file, serverSrc, channel) {
   const src = serverSrc ?? state.current?.server?.src;
-  const channel = state.current.channel;
+  const ch = channel ?? state.current.channel;
 
   try {
     if (!src) throw new Error("No active server to upload to");
     const connection = connections.get(src);
     if (!connection) throw new Error("Not connected to server");
 
-    const upload = (f) => uploadFile(f, src, channel, (progress) => updateAttachment(id, { progress }));
+    const upload = (f) => uploadFile(f, src, ch, (progress) => updateAttachment(id, { progress }));
     const serverAttachment = isEncryptedServer(src)
       ? await encryptFile(file, upload, connection.state.serverInfo?.attachments?.max_size)
       : await upload(file);
@@ -94,8 +96,10 @@ async function uploadAttachment(id, file, serverSrc) {
   }
 }
 
-export function queueAttachment(file, serverSrc) {
+export function queueAttachment(file, serverSrc, channel, threadId) {
   const id = crypto.randomUUID();
+  const src = serverSrc ?? state.current?.server?.src;
+  const ch = channel ?? state.current.channel;
 
   setAttachments(a => [
     ...a,
@@ -109,11 +113,13 @@ export function queueAttachment(file, serverSrc) {
         : null,
       progress: 0,
       uploaded: false,
-      error: null
+      error: null,
+      // the message it was picked for, so another pane's composer leaves it alone
+      target: `${src}|${ch}|${threadId ?? ""}`,
     }
   ]);
 
-  uploadAttachment(id, file, serverSrc);
+  uploadAttachment(id, file, src, ch);
 
   return id;
 }
@@ -124,13 +130,13 @@ export async function fileFromDataURI(dataURI, filename = `image-${Date.now()}.p
   return new File([blob], filename, { type: blob.type });
 }
 
-export async function addAttachment(fileOrDataURI, serverSrc) {
+export async function addAttachment(fileOrDataURI, serverSrc, channel, threadId) {
   const file =
     typeof fileOrDataURI === "string"
       ? await fileFromDataURI(fileOrDataURI)
       : fileOrDataURI;
 
-  return queueAttachment(file, serverSrc);
+  return queueAttachment(file, serverSrc, channel, threadId);
 }
 
 export function installGlobalPasteListener() {

@@ -837,7 +837,7 @@ export function VirtualMessageList(props) {
       }
 
       if (update.type === "append") {
-        resolvePending(update.message, props.channel);
+        resolvePending(update.message, props.channel, props.serverSrc);
         setUnreadDividerId(null);
 
         if (scrollLocked()) {
@@ -885,7 +885,7 @@ export function VirtualMessageList(props) {
         return;
       }
 
-      if (update.message) resolvePending(update.message, props.channel);
+      if (update.message) resolvePending(update.message, props.channel, props.serverSrc);
 
       rebuildSectionsFromMessages(false);
 
@@ -1092,6 +1092,7 @@ export function VirtualMessageList(props) {
                               reactions={msg().reactions}
                               conn={props.conn}
                               channel={props.channel}
+                              serverSrc={props.serverSrc}
                               threadId={props.threadId}
                               webhook={msg().webhook}
                               alias={msg().alias}
@@ -1177,7 +1178,7 @@ export function VirtualMessageList(props) {
                     />
                     <Show when={item.status === "failed"}>
                       <div class="vml-pending-actions">
-                        <span>Failed to send</span>
+                        <span>{item.error ?? "Failed to send"}</span>
                         <button onClick={() => retryPending(item.id)}>
                           Retry
                         </button>
