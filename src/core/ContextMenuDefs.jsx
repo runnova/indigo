@@ -45,7 +45,7 @@ import {
   moveServer,
   moveGroup,
 } from "../components/serverSidebar/groups.js";
-import { translateTextToEnglish } from "./services/translate.js";
+import { translateText, translateLanguageName } from "./services/translate.js";
 import { openTreeDialog } from "../components/utility/treeDialog/TreeDialog.jsx";
 import { openVoiceChat } from "../components/voiceChannel/voiceChat.js";
 
@@ -602,16 +602,17 @@ SystemContextMenu.init([
         ],
       },
       {
-        label: "Translate",
+        label: () => `Translate to ${translateLanguageName(state.settings.translateLanguage)}`,
         icon: HiOutlineLanguage,
         fn: async (el) => {
+          const target = state.settings.translateLanguage || "en";
           const textElement = el.querySelector(".text");
           const originalText = textElement.innerText;
 
-          textElement.innerText = await translateTextToEnglish(originalText);
+          textElement.innerText = await translateText(originalText, target);
 
           const notice = document.createElement("small");
-          notice.innerText = "Translated to English";
+          notice.innerText = `Translated to ${translateLanguageName(target)}`;
           notice.style.opacity = ".5";
           notice.style.cursor = "pointer";
           notice.style.flexBasis = "100%";

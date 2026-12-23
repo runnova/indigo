@@ -134,8 +134,6 @@ function getRecentTalkers(key) {
 }
 
 export default function ChannelList(props) {
-  const cleanupFns = [];
-
   const [collapsedChannels, setCollapsedChannels] = createSignal(new Set());
 
   function isCollapsed(channelName) {
@@ -155,10 +153,6 @@ export default function ChannelList(props) {
       return next;
     });
   }
-
-  onCleanup(() => {
-    cleanupFns.forEach(fn => fn());
-  });
 
   createEffect(() => {
     const packet = conn.lastEvent();
@@ -188,7 +182,7 @@ export default function ChannelList(props) {
     const content = packet.message?.content;
     const contentMentioned =
       Boolean(me && typeof content === "string") &&
-      new RegExp(`(^|\\s)@${me.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")}(?=[^a-zA-Z0-9_]|$)`, "i").test(content);
+      new RegExp(`(^|\\s)@${me.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=[^a-zA-Z0-9_]|$)`, "i").test(content);
     const wasPinged = !!(me && (pingedUsers.includes(me) || contentMentioned));
 
     if (wasPinged) {
@@ -292,7 +286,7 @@ export default function ChannelList(props) {
             () => handleHoverPreload(ch.name),
             500
           );
-          cleanupFns.push(hover.cleanup);
+          onCleanup(hover.cleanup);
 
           const unreadEntry = () => {
             const serverSrc = props.serverSrc ?? state.current.server?.src;

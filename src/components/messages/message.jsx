@@ -436,12 +436,6 @@ export function Message(props) {
     return { color: member?.color };
   };
 
-  const dismissEphemeral = () => {
-    setState("messages", state.current.channel, (msgs) =>
-      msgs.filter((m) => m.id !== props.id),
-    );
-  };
-
   const autoResizeEdit = () => {
     if (!editTextarea) return;
     editTextarea.style.height = "auto";
@@ -675,7 +669,7 @@ export function Message(props) {
                       </button>
                     </Show>
                     <Show when={props.ephemeral}>
-                      <button class="fake-dismiss" onClick={dismissEphemeral}>
+                      <button class="fake-dismiss" onClick={props.onDismiss}>
                         Dismiss <HiOutlineXMark />
                       </button>
                     </Show>
@@ -753,7 +747,13 @@ export function Message(props) {
                       Cancel
                     </a>
                     , ENTER to {" "}
-                    <a href="#" onClick={() => submitEdit()}>
+                    <a
+                      href="#"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        submitEdit();
+                      }}
+                    >
                       Edit
                     </a>
                   </small>

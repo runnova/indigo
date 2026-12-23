@@ -235,6 +235,7 @@ export function VirtualMessageList(props) {
     loadOlder,
     loadNewer,
     jumpToMessage,
+    removeMessage,
     reload,
   } = createChannelMessages({
     channel: () => props.channel,
@@ -743,7 +744,8 @@ export function VirtualMessageList(props) {
   }
 
   createEffect(
-    on(fakeMessages, (msgs) => {
+    on(fakeMessages, (msgs, prev) => {
+      if (msgs.length <= (prev?.length ?? 0)) return;
       const last = msgs[msgs.length - 1];
       if (!last) return;
 
@@ -878,6 +880,8 @@ export function VirtualMessageList(props) {
         restoreAnchor(anchor);
         return;
       }
+
+      if (update.message) resolvePending(update.message, props.channel);
 
       rebuildSectionsFromMessages(false);
 
@@ -1106,6 +1110,7 @@ export function VirtualMessageList(props) {
                               }
                               onDismiss={() => {
                                 const id = msg().id;
+                                removeMessage(id);
                                 setFakeMessages((ms) =>
                                   ms.filter((m) => m.id !== id),
                                 );

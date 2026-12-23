@@ -10,12 +10,7 @@ import { parseMarkdown } from "../../../messages/ParseMarkdown";
 import openable from "../../../../lib/openable.json";
 
 export function createMember(props) {
-  const member = createMemo(
-    () =>
-      tempState?.conn?.members()?.find(
-        (u) => u.username === props.user.username
-      ) ?? props.user
-  );
+  const member = () => props.user;
 
   const userStatus = createMemo(
     () => presenceStore[member()?.username] ?? null

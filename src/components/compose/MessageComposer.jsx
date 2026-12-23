@@ -24,7 +24,7 @@ import {
 import Typing from "./composer/Typing";
 import {
   attachments,
-  setAttachments,
+  clearAttachments,
   addAttachment,
   removeAttachment,
 } from "./attachmentStore.js";
@@ -54,6 +54,7 @@ export default function MessageComposer(props) {
   let fileInput;
   let typingTimer;
   let lastTypingSent = 0;
+  let waitingForUploads = false;
   const sendTypinghuh = state.settings.sendTypingStatus;
 
   const [giftOpen, setGiftOpen] = createSignal(false);
@@ -115,32 +116,36 @@ export default function MessageComposer(props) {
   });
 
   const handleSend = async () => {
-    if (!textarea) return;
+    if (!textarea || waitingForUploads) return;
+
+    const isPending = (a) => !a.uploaded && !a.error;
+
+    if (attachments.some(isPending)) {
+      const target = () =>
+        `${state.current.server?.src}|${props.channel}|${props.thread?.id ?? ""}`;
+      const startedIn = target();
+      const waitingOn = attachments.filter(isPending).map((a) => a.id);
+
+      waitingForUploads = true;
+      while (attachments.some(isPending)) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      waitingForUploads = false;
+
+      // don't send into a channel the user has since moved to
+      if (!textarea || target() !== startedIn) return;
+
+      const failed = attachments.find((a) => a.error && waitingOn.includes(a.id));
+      if (failed) {
+        tempState.notify?.({
+          icon: "error",
+          text: `${failed.name}: ${failed.error}. Send again to skip it.`,
+        });
+        return;
+      }
+    }
 
     const content = buildContent(textarea.value.trim());
-    const currentAttachments = attachments;
-    const pendingAttachments = currentAttachments.filter((a) => !a.uploaded && !a.error);
-    const uploadedFiles = currentAttachments
-      .filter((a) => a.uploaded)
-      .map((a) => a.serverAttachment);
-
-    if (!content && uploadedFiles.length === 0) {
-      if (pendingAttachments.length === 0) return;
-      await Promise.all(
-        pendingAttachments.map(
-          (a) =>
-            new Promise((resolve) => {
-              const checkUpload = () => {
-                const updated = attachments.find((att) => att.id === a.id);
-                if (updated?.uploaded) resolve();
-                else if (updated?.error) resolve();
-                else setTimeout(checkUpload, 100);
-              };
-              checkUpload();
-            })
-        )
-      );
-    }
     const files = attachments
       .filter((a) => a.uploaded)
       .map((a) => a.serverAttachment);
@@ -156,7 +161,7 @@ export default function MessageComposer(props) {
     });
     flush();
 
-    setAttachments([]);
+    clearAttachments();
     textarea.value = "";
     setHasText(false);
     setChannelDraft(state.current.server?.src, props.channel, "");
@@ -205,6 +210,7 @@ export default function MessageComposer(props) {
   function autoResize() {
     if (!textarea) return;
 
+    setHasText(textarea.value.trim().length > 0);
     textarea.style.height = `${MIN_TEXTAREA_HEIGHT}px`;
 
     const newHeight = Math.min(

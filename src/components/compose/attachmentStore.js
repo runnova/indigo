@@ -14,11 +14,17 @@ export function updateAttachment(id, patch) {
   );
 }
 
+function revokePreview(attachment) {
+  if (attachment?.preview) URL.revokeObjectURL(attachment.preview);
+}
+
 export function removeAttachment(id) {
+  revokePreview(attachments.find(a => a.id === id));
   setAttachments(prev => prev.filter(a => a.id !== id));
 }
 
 export function clearAttachments() {
+  attachments.forEach(revokePreview);
   setAttachments([]);
 }
 
@@ -75,7 +81,13 @@ async function uploadAttachment(id, file, serverSrc) {
 
   xhr.onload = () => {
     if (xhr.status >= 200 && xhr.status < 300) {
-      const response = JSON.parse(xhr.responseText);
+      let response;
+      try {
+        response = JSON.parse(xhr.responseText);
+      } catch {
+        updateAttachment(id, { error: "Upload failed (bad response)" });
+        return;
+      }
 
       updateAttachment(id, {
         uploaded: true,

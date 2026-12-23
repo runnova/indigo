@@ -20,7 +20,7 @@ export function timeAgo(timestamp) {
   if (hours < 24) return `${hours}h ago`
 
   if (days === 1) return "yesterday"
-  if (days < 7) return `${days}d ago`
+  if (days < 30) return `${days}d ago`
 
   if (months === 1) return "last month"
   if (months < 12) return `${months}mo ago`

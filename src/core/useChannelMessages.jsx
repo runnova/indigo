@@ -540,7 +540,7 @@ export function createChannelMessages({
       const contentMentioned =
         typeof content === "string" &&
         new RegExp(
-          `(^|\\s)@${myName.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")}(?=[^a-zA-Z0-9_]|$)`,
+          `(^|\\s)@${myName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=[^a-zA-Z0-9_]|$)`,
           "i",
         ).test(content);
       if (pingedUsers.includes(myName) || contentMentioned) {
@@ -552,7 +552,8 @@ export function createChannelMessages({
       setLastUpdate({ type: "reset" });
     } else {
       setLastUpdate({
-        type: "append",
+        type: updateType,
+        id: incomingMessage.id,
         message: incomingMessage,
       });
     }
@@ -565,6 +566,10 @@ export function createChannelMessages({
         currentUser: myName ?? null,
       });
     }
+  }
+
+  function removeMessage(id) {
+    setMessages((prev) => prev.filter((message) => message.id !== id));
   }
 
   function handleMessageDelete(event) {
@@ -732,7 +737,7 @@ export function createChannelMessages({
     if (event.cmd === "message_edit") {
       const key = messageKey(event);
       const incoming = event[key];
-      const existing = messages().find((message) => message.id === event.id ?? event.val);
+      const existing = messages().find((message) => message.id === (event.id ?? event.val));
       if (!existing || !incoming || !isSealedMessage(incoming)) return event;
 
       const opened = await openOne({ ...existing, ...incoming, id: event.id ?? event.val, sealed: undefined });
@@ -763,6 +768,7 @@ export function createChannelMessages({
     loadOlder,
     loadNewer,
     jumpToMessage,
+    removeMessage,
     reload,
   };
 }

@@ -530,7 +530,7 @@ function App() {
     }
 
     conn.send({ cmd: "unreads_ack", channel });
-    setUnreads("servers", serverSrc, (s) => ({ ...s, [channel]: { count: 0, ping_count: 0 } }));
+    setUnreads("servers", serverSrc, channel, { count: 0, ping_count: 0 });
   });
   createEffect(() => {
     console.log(
@@ -594,9 +594,9 @@ function App() {
   createEffect(async () => {
     if (loaded.done && state.current.channel) {
       setFadeOut(true);
-      if (tempState.conn?.me())
+      if (tempState.conn?.me() && !tempState.conn.me().friends)
         tempState.conn.me().friends = (
-          await tempState?.rotur?.friends?.list()
+          await tempState?.rotur?.friends?.list()?.catch(() => null)
         )?.friends;
 
       setTimeout(() => {
