@@ -414,7 +414,24 @@ async function acceptOwnKeys(me) {
   return [...me.acceptedKeys, ...fresh];
 }
 
-export async function sealOutgoing(text, where, files = []) {
+const MAX_SEALED_LENGTH = 2000;
+
+/** How many of these files, from the first, fit in one sealed message with this text. */
+function filesThatFit(text, sentAt, files, readers) {
+  const fits = (count) => {
+    const body = oce5.encodeBody({ text, sentAt, files: files.slice(0, count) });
+    return oce5.sealedLength(readers, body.length) <= MAX_SEALED_LENGTH;
+  };
+  let count = files.length;
+  while (count > 0 && !fits(count)) count--;
+  return count;
+}
+
+/**
+ * Seals a message for everyone in its conversation. With `canSplit`, files that don't fit are left
+ * out: `count` is how many it carries, from the first.
+ */
+export async function sealOutgoing(text, where, files = [], canSplit = false) {
   const me = await getMe();
   const readers = [me.publicKey, ...(await acceptOwnKeys(me))];
   const changed = [];
@@ -444,11 +461,19 @@ export async function sealOutgoing(text, where, files = []) {
   }
   for (const [userId, ids] of accepted) remember(userId, ids);
 
- const body = { text, sentAt: Date.now(), files };
+  const sentAt = Date.now();
+  let count = files.length;
+  if (canSplit) {
+    const readerIds = await Promise.all(readers.map((key) => oce5.keyId(key)));
+    count = filesThatFit(text, sentAt, files, new Set(readerIds).size);
+    if (count === 0 && files.length && !text) throw new Error(`${files[0].name} is too long a file name`);
+  }
+
+  const body = { text, sentAt, files: files.slice(0, count) };
   const context = { sender: me.userId, ...where };
   const content = await oce5.seal(body, me.privateKey, me.publicKey, readers, context);
-  if ([...content].length > 2000) throw new Error("too long to encrypt, shorten or split it");
-  return content;
+  if ([...content].length > MAX_SEALED_LENGTH) throw new Error("too long to encrypt, shorten or split it");
+  return { content, count };
 }
 
 async function inspect(message, sender, nonce, body) {

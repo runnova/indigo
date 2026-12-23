@@ -69,9 +69,10 @@ function checkStillOn(src) {
 /**
  * Seals what goes to an encrypted server. `mustSeal` is for edits of messages already sealed. Only
  * a message you're sending (`isNew`) has its sealed files uploaded again as they are when it goes
- * out unencrypted: an edit's files are the server's to name.
+ * out unencrypted: an edit's files are the server's to name. Files that don't fit in one sealed
+ * message are given to `onSplit`, to go in another.
  */
-async function protect(payload, src, { thread, replyTo, mustSeal = false, isNew = false }) {
+async function protect(payload, src, { thread, replyTo, mustSeal = false, isNew = false, onSplit }) {
   const attachments = payload.attachments ?? [];
   const asPlain = async () => {
     checkStillOn(src);
@@ -89,12 +90,18 @@ async function protect(payload, src, { thread, replyTo, mustSeal = false, isNew 
   try {
     const files = attachments.map((a) => a._file);
     if (files.some((f) => !f)) throw new Error("a file was uploaded without encryption");
-    const content = await sealOutgoing(
+    const { content, count } = await sealOutgoing(
       payload.content,
       { server: getSigningUrl() ?? src, channel: payload.channel, thread, replyTo },
       files,
+      !!onSplit,
     );
-    return { ...payload, content, attachments: attachments.map(({ _file, ...a }) => a) };
+    if (count < attachments.length) onSplit(attachments.slice(0, count), attachments.slice(count));
+    return {
+      ...payload,
+      content,
+      attachments: attachments.slice(0, count).map(({ _file, ...a }) => a),
+    };
   } catch (error) {
     if (error.cancelled) return null;
     checkStillOn(src);
@@ -211,7 +218,8 @@ export async function sendMessage(content, attachments = [], onPayload, options 
   // null is the channel itself, whichever thread is open
   const threadId = options.threadId === undefined ? state.current.thread?.id : options.threadId;
   const src = options.src ?? currentSrc();
-  const replyTo = options.replyTo ?? state.replying?.id;
+  // null is no reply, whatever you're replying to
+  const replyTo = options.replyTo === undefined ? state.replying?.id : options.replyTo;
 
   let basePayload = {
     cmd: "message_new",
@@ -229,13 +237,23 @@ export async function sendMessage(content, attachments = [], onPayload, options 
     console.error("message:before-send hook failed:", error);
   }
 
+  let rest = [];
   onPayload?.(basePayload);
-  const outgoing = await protect(basePayload, src, { thread: threadId, replyTo, isNew: true });
+  const outgoing = await protect(basePayload, src, {
+    thread: threadId,
+    replyTo,
+    isNew: true,
+    onSplit: options.onSplit ?? ((_, left) => (rest = left)),
+  });
   if (!outgoing) throw new Error("Cancelled");
   onPayload?.(outgoing);
 
   await dispatch(outgoing, "message", (t, url) => signMessageNew(outgoing, t, url), src);
-  if (!options.replyTo && state.replying) setState("replying", null);
+  if (options.replyTo === undefined && state.replying) setState("replying", null);
+
+  if (rest.length) {
+    await sendMessage("", rest, onPayload, { ...options, src, channel, threadId: threadId ?? null, replyTo: null });
+  }
 }
 
 export function sendSlashCall(command, args, channel = state.current.channel) {

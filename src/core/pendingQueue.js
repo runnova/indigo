@@ -9,21 +9,28 @@ let counter = 0;
 let flushing = false;
 let lastCanSend = null;
 
+const newItem = (data) => ({
+  id: `pending-${++counter}`,
+  status: "queued",
+  timestamp: Math.floor(Date.now() / 1000),
+  reactions: [],
+  attachments: [],
+  embeds: [],
+  ...data,
+});
+
 export function enqueue(data) {
-  const id = `pending-${++counter}`;
-  setPending((list) => [
-    ...list,
-    {
-      id,
-      status: "queued",
-      timestamp: Math.floor(Date.now() / 1000),
-      reactions: [],
-      attachments: [],
-      embeds: [],
-      ...data,
-    },
-  ]);
-  return id;
+  const item = newItem(data);
+  setPending((list) => [...list, item]);
+  return item.id;
+}
+
+/** Leaves a message the files that fit in it, and queues the rest as one of their own after it. */
+function splitPending(id, kept, rest) {
+  const { serverSrc, channel, threadId, user } = pending.find((m) => m.id === id);
+  const next = newItem({ serverSrc, channel, threadId, user, content: "", attachments: rest, replyTo: null });
+  updatePending(id, { attachments: kept });
+  setPending((list) => list.flatMap((m) => (m.id === id ? [m, next] : [m])));
 }
 
 export function removePending(id) {
@@ -75,7 +82,13 @@ export async function flushQueue(canSend) {
           next.content,
           next.attachments,
           (payload) => updatePending(next.id, { sentContent: payload.content }),
-          { src: next.serverSrc, channel: next.channel, threadId: next.threadId },
+          {
+            src: next.serverSrc,
+            channel: next.channel,
+            threadId: next.threadId,
+            replyTo: next.replyTo,
+            onSplit: (kept, rest) => splitPending(next.id, kept, rest),
+          },
         );
         armTimeout(next.id);
       } catch (err) {
