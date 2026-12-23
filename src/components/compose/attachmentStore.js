@@ -1,6 +1,7 @@
 import { createStore } from "solid-js/store";
 import { state } from "../../App";
 import { connections, fetchRoturValidator } from "../../core/server_connection";
+import { encryptFile, isEncryptedServer } from "../../core/e2ee.js";
 
 export const [attachments, setAttachments] = createStore([]);
 
@@ -28,82 +29,69 @@ export function clearAttachments() {
   setAttachments([]);
 }
 
-async function uploadAttachment(id, file, serverSrc) {
-  const src = serverSrc ?? state.current?.server?.src;
+/** Uploads a file to a server as it is, and gives back the server's record of it. */
+export async function uploadFile(file, src, channel, onProgress) {
+  const validatorKey = connections.get(src)?.state.serverInfo?.validator_key;
+  if (!validatorKey) throw new Error("Server has no validator_key (handshake not complete?)");
 
-  if (!src) {
-    updateAttachment(id, { error: "No active server to upload to" });
-    return;
-  }
+  const validator = await fetchRoturValidator(validatorKey).catch((err) => {
+    throw new Error(`Validator fetch failed: ${err.message}`);
+  });
 
-  const connection = connections.get(src);
-
-  if (!connection) {
-    updateAttachment(id, { error: "Not connected to server" });
-    return;
-  }
-
-  const validatorKey = connection.state.serverInfo?.validator_key;
-
-  if (!validatorKey) {
-    updateAttachment(id, { error: "Server has no validator_key (handshake not complete?)" });
-    return;
-  }
-
-  let validator;
-
-  try {
-    validator = await fetchRoturValidator(validatorKey);
-  } catch (err) {
-    updateAttachment(id, { error: `Validator fetch failed: ${err.message}` });
-    return;
-  }
-
-  const xhr = new XMLHttpRequest();
   const form = new FormData();
-
   form.append("validator_key", validatorKey);
   form.append("validator", validator);
   form.append("file", file);
   form.append("name", file.name);
   form.append("mime_type", file.type);
-  form.append("channel", state.current.channel);
+  form.append("channel", channel);
 
-  xhr.open("POST", `https://${src}/attachments/upload`);
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `https://${src}/attachments/upload`);
 
-  xhr.upload.onprogress = e => {
-    if (!e.lengthComputable) return;
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress?.(Math.round((e.loaded / e.total) * 100));
+    };
 
-    updateAttachment(id, {
-      progress: Math.round((e.loaded / e.total) * 100)
-    });
-  };
-
-  xhr.onload = () => {
-    if (xhr.status >= 200 && xhr.status < 300) {
-      let response;
-      try {
-        response = JSON.parse(xhr.responseText);
-      } catch {
-        updateAttachment(id, { error: "Upload failed (bad response)" });
+    xhr.onload = () => {
+      if (xhr.status < 200 || xhr.status >= 300) {
+        reject(new Error(`Upload failed (${xhr.status})`));
         return;
       }
+      try {
+        // _file is this client's own note of how a file was encrypted, never the server's to say
+        const { _file, ...attachment } = JSON.parse(xhr.responseText).attachment ?? {};
+        if (!attachment.url) throw new Error("no attachment");
+        resolve(attachment);
+      } catch {
+        reject(new Error("Upload failed (bad response)"));
+      }
+    };
 
-      updateAttachment(id, {
-        uploaded: true,
-        progress: 100,
-        serverAttachment: response.attachment
-      });
-    } else {
-      updateAttachment(id, { error: `Upload failed (${xhr.status})` });
-    }
-  };
+    xhr.onerror = () => reject(new Error("Upload failed"));
+    xhr.send(form);
+  });
+}
 
-  xhr.onerror = () => {
-    updateAttachment(id, { error: "Upload failed" });
-  };
+async function uploadAttachment(id, file, serverSrc) {
+  const src = serverSrc ?? state.current?.server?.src;
+  const channel = state.current.channel;
 
-  xhr.send(form);
+  try {
+    if (!src) throw new Error("No active server to upload to");
+    const connection = connections.get(src);
+    if (!connection) throw new Error("Not connected to server");
+
+    const upload = (f) => uploadFile(f, src, channel, (progress) => updateAttachment(id, { progress }));
+    const serverAttachment = isEncryptedServer(src)
+      ? await encryptFile(file, upload, connection.state.serverInfo?.attachments?.max_size)
+      : await upload(file);
+
+    updateAttachment(id, { uploaded: true, progress: 100, serverAttachment });
+  } catch (err) {
+    updateAttachment(id, { error: err.message });
+  }
 }
 
 export function queueAttachment(file, serverSrc) {

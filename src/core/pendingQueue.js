@@ -7,27 +7,54 @@ export const pendingMessages = pending;
 const ACK_TIMEOUT_MS = 20000;
 let counter = 0;
 let flushing = false;
+let lastCanSend = null;
+
+const newItem = (data) => ({
+  id: `pending-${++counter}`,
+  status: "queued",
+  timestamp: Math.floor(Date.now() / 1000),
+  reactions: [],
+  attachments: [],
+  embeds: [],
+  ...data,
+});
 
 export function enqueue(data) {
-  const id = `pending-${++counter}`;
-  setPending((list) => [
-    ...list,
-    {
-      id,
-      status: "queued",
-      timestamp: Math.floor(Date.now() / 1000),
-      reactions: [],
-      attachments: [],
-      embeds: [],
-      ...data,
-    },
-  ]);
-  return id;
+  const item = newItem(data);
+  setPending((list) => [...list, item]);
+  return item.id;
+}
+
+/** Leaves a message the files that fit in it, and queues the rest as one of their own after it. */
+function splitPending({ id, serverSrc, channel, threadId, user }, kept, rest) {
+  const next = newItem({
+    serverSrc,
+    channel,
+    threadId,
+    user,
+    content: "",
+    attachments: rest,
+    replyTo: null,
+    after: id,
+  });
+  updatePending(id, { attachments: kept });
+  setPending((list) =>
+    list.some((m) => m.id === id) ? list.flatMap((m) => (m.id === id ? [m, next] : [m])) : [...list, next],
+  );
 }
 
 export function removePending(id) {
   setPending((list) => list.filter((m) => m.id !== id));
 }
+
+/** Gives up on a message, with the files split from it that haven't gone out. */
+export function dismissPending(id) {
+  setPending((list) => list.filter((m) => m.id !== id && !(m.after === id && m.status === "queued")));
+}
+
+/** Files split from a message wait for it to go out, so they never land before it. */
+const isWaiting = (item) =>
+  pending.some((m) => m.id === item.after && (m.status === "queued" || m.status === "failed"));
 
 export function updatePending(id, patch) {
   setPending((m) => m.id === id, patch);
@@ -40,13 +67,15 @@ export function resolvePending(message, channel) {
       p.status !== "queued" &&
       p.channel === channel &&
       p.user === message.user &&
-      (p.sentContent ?? p.content) === (message.sealed ?? message.content),
+      p.sentContent != null &&
+      p.sentContent === (message.sealed ?? message.content),
   );
   if (match) removePending(match.id);
 }
 
 export function retryPending(id) {
   setPending((m) => m.id === id, "status", "queued");
+  if (lastCanSend) flushQueue(lastCanSend);
 }
 
 function armTimeout(id) {
@@ -59,17 +88,29 @@ function armTimeout(id) {
 }
 
 export async function flushQueue(canSend) {
+  lastCanSend = canSend;
   if (flushing) return;
   flushing = true;
   try {
     for (;;) {
-      const next = pending.find((m) => m.status === "queued");
-      if (!next || !canSend(next)) break;
+      const next = pending.find((m) => m.status === "queued" && canSend(m) && !isWaiting(m));
+      if (!next) break;
 
+      const item = { ...next };
       setPending((m) => m.id === next.id, "status", "sending");
       try {
-        await sendMessage(next.content, next.attachments, (payload) =>
-          updatePending(next.id, { sentContent: payload.content }),
+        await sendMessage(
+          next.content,
+          next.attachments,
+          (payload) => updatePending(next.id, { sentContent: payload.content }),
+          {
+            src: next.serverSrc,
+            channel: next.channel,
+            threadId: next.threadId,
+            replyTo: next.replyTo,
+            continued: !!next.after,
+            onSplit: (kept, rest) => splitPending(item, kept, rest),
+          },
         );
         armTimeout(next.id);
       } catch (err) {

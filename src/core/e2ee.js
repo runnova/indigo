@@ -188,9 +188,15 @@ async function restore({ vault }) {
 
 window.e2eeBackup = backUp;
 
-export async function encryptFile(file, upload) {
+// Files encrypted and uploaded here, by where they went: shown without downloading them again, and
+// uploaded readable if you choose to send the message unencrypted.
+const sealedUploads = new Map();
+const MAX_SEALED_UPLOADS = 50;
+
+/** Encrypts a file and uploads that. The server is only told "file", and its padded size. */
+export async function encryptFile(file, upload, max = Infinity) {
+  if (file.size + 16 > max) throw new Error("File too large");
   const plain = new Uint8Array(await file.arrayBuffer());
-  const max = tempState?.conn?.serverInfo()?.attachments?.max_size ?? Infinity;
   const padded = new Uint8Array(Math.max(plain.length, Math.min(oce5.padme(plain.length, 256), max - 16)));
   padded.set(plain);
   const key = crypto.getRandomValues(new Uint8Array(32));
@@ -199,7 +205,8 @@ export async function encryptFile(file, upload) {
   const bytes = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aes, padded));
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   const record = await upload(new File([bytes], "file", { type: "application/octet-stream" }));
-  const bitmap = await createImageBitmap(file).catch(() => null);
+  if (sealedUploads.has(record.url)) throw new Error("The server gave two files the same address");
+  const bitmap = file.type.startsWith("image/") ? await createImageBitmap(file).catch(() => null) : null;
   const _file = {
     url: record.url,
     key,
@@ -212,12 +219,36 @@ export async function encryptFile(file, upload) {
     height: bitmap?.height ?? 0,
   };
   bitmap?.close();
+  sealedUploads.set(record.url, { file, key });
+  if (sealedUploads.size > MAX_SEALED_UPLOADS) sealedUploads.delete(sealedUploads.keys().next().value);
   return { ...record, _file };
 }
 
+/** A new message's attachments for sending unencrypted: sealed files are uploaded again as they are. */
+export const withPlainUploads = (attachments, upload) =>
+  Promise.all(
+    attachments.map(({ _file, ...attachment }) => {
+      if (!_file) return attachment;
+      const sealed = sealedUploads.get(_file.url);
+      if (!sealed || oce5.b64encode(sealed.key) !== oce5.b64encode(_file.key)) throw new Error(`${_file.name} has to be attached again`);
+      return upload(sealed.file);
+    }),
+  );
+
 const SAFE_TYPE = /^(image\/(png|jpeg|gif|webp|avif)|video\/(mp4|webm)|audio\/.+|text\/plain)$/;
 
+const safeType = (type) => {
+  const claimed = type.split(";")[0].trim().toLowerCase();
+  return SAFE_TYPE.test(claimed) ? claimed : "application/octet-stream";
+};
+
 export async function openFile(entry) {
+  const own = sealedUploads.get(entry.url);
+  if (own && oce5.b64encode(own.key) === oce5.b64encode(entry.key)) {
+    const type = safeType(entry.type);
+    return { url: URL.createObjectURL(new Blob([own.file], { type })), type };
+  }
+
   const limit = Math.min(oce5.padme(entry.size, 256) + 16, 2 ** 30);
   const res = await fetch(entry.url);
   if (!res.ok || Number(res.headers.get("content-length")) > limit) throw new Error("File unavailable");
@@ -239,8 +270,7 @@ export async function openFile(entry) {
   const aes = await crypto.subtle.importKey("raw", entry.key, "AES-GCM", false, ["decrypt"]);
   const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: entry.iv }, aes, bytes));
   if (entry.size > plain.length) throw new Error("File entry is wrong");
-  const claimed = entry.type.split(";")[0].trim().toLowerCase();
-  const type = SAFE_TYPE.test(claimed) ? claimed : "application/octet-stream";
+  const type = safeType(entry.type);
   return { url: URL.createObjectURL(new Blob([plain.slice(0, entry.size)], { type })), type };
 }
 
@@ -384,7 +414,28 @@ async function acceptOwnKeys(me) {
   return [...me.acceptedKeys, ...fresh];
 }
 
-export async function sealOutgoing(text, where, files = []) {
+const MAX_SEALED_LENGTH = 2000;
+
+/** How many of these files, from the first, fit in one sealed message with this text. */
+function filesThatFit(text, sentAt, files, readers) {
+  const fits = (count) => {
+    const body = oce5.encodeBody({ text, sentAt, files: files.slice(0, count) });
+    return oce5.sealedLength(readers, body.length) <= MAX_SEALED_LENGTH;
+  };
+  let count = files.length;
+  while (count > 0 && !fits(count)) count--;
+  return count;
+}
+
+/** Shortening it is the way out, so this never leads to an offer to send it unencrypted. */
+const tooLong = (message) => Object.assign(new Error(message), { tooLong: true });
+
+/**
+ * Seals a message for everyone in its conversation. With `canSplit`, files that don't fit are left
+ * out: `count` is how many it carries, from the first. `continued` is for the files left out of
+ * another, which has to carry at least one, or they'd never all be sent.
+ */
+export async function sealOutgoing(text, where, files = [], { canSplit = false, continued = false } = {}) {
   const me = await getMe();
   const readers = [me.publicKey, ...(await acceptOwnKeys(me))];
   const changed = [];
@@ -414,11 +465,22 @@ export async function sealOutgoing(text, where, files = []) {
   }
   for (const [userId, ids] of accepted) remember(userId, ids);
 
- const body = { text, sentAt: Date.now(), files };
+  const sentAt = Date.now();
+  let count = files.length;
+  if (canSplit) {
+    const readerCount = new Set(await Promise.all(readers.map((key) => oce5.keyId(key)))).size;
+    count = filesThatFit(text, sentAt, files, readerCount);
+    const next = files[count];
+    if (next && ((continued && count === 0) || !filesThatFit("", sentAt, [next], readerCount))) {
+      throw tooLong(`the details of ${next.name} are too long to encrypt`);
+    }
+  }
+
+  const body = { text, sentAt, files: files.slice(0, count) };
   const context = { sender: me.userId, ...where };
   const content = await oce5.seal(body, me.privateKey, me.publicKey, readers, context);
-  if ([...content].length > 2000) throw new Error("too long to encrypt, shorten or split it");
-  return content;
+  if ([...content].length > MAX_SEALED_LENGTH) throw tooLong("too long to encrypt, shorten or split it");
+  return { content, count };
 }
 
 async function inspect(message, sender, nonce, body) {

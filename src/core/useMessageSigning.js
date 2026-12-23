@@ -1,7 +1,8 @@
 import { tempState, state, setState } from "../App";
 import { executeHook } from "./addons/AddonsSystem.jsx";
 import { getConnectionView } from "./server_connection.jsx";
-import { isEncryptedServer, sealOutgoing } from "./e2ee.js";
+import { isEncryptedServer, sealOutgoing, withPlainUploads } from "./e2ee.js";
+import { uploadFile } from "../components/compose/attachmentStore.js";
 
 const SIGNING_URL_WAIT_MS = 8000;
 const SKEW_LIMIT_S = 300;
@@ -58,31 +59,64 @@ export function sendPing() {
   return sentAt;
 }
 
-/** Seals what goes to an encrypted server. `mustSeal` is for edits of messages already sealed. */
-async function protect(payload, { thread, replyTo, mustSeal = false }) {
-  if (!mustSeal && !isEncryptedServer()) return payload;
+const currentSrc = () => tempState?.conn?.serverInfo()?.src;
 
+/** Sealing, prompts and signing all take time, and what's sent goes to whichever server is open. */
+function checkStillOn(src) {
+  if (currentSrc() !== src) throw new Error("You moved to another server before it was sent");
+}
+
+/**
+ * Seals what goes to an encrypted server. `mustSeal` is for edits of messages already sealed. Only
+ * a message you're sending (`isNew`) has its sealed files uploaded again as they are when it goes
+ * out unencrypted: an edit's files are the server's to name. Files that don't fit in one sealed
+ * message are given to `onSplit`, to go in another.
+ */
+async function protect(payload, src, { thread, replyTo, mustSeal = false, isNew = false, onSplit, continued = false }) {
   const attachments = payload.attachments ?? [];
+  const asPlain = async () => {
+    checkStillOn(src);
+    return {
+      ...payload,
+      attachments: isNew
+        ? await withPlainUploads(attachments, (file) => uploadFile(file, src, payload.channel))
+        : attachments.map(({ _file, ...a }) => a),
+    };
+  };
+
+  checkStillOn(src);
+  if (!mustSeal && !isEncryptedServer(src)) return asPlain();
+
+  let sealed;
   try {
     const files = attachments.map((a) => a._file);
     if (files.some((f) => !f)) throw new Error("a file was uploaded without encryption");
-    const content = await sealOutgoing(
+    sealed = await sealOutgoing(
       payload.content,
-      { server: getSigningUrl() ?? tempState.conn.serverInfo()?.src, channel: payload.channel, thread, replyTo },
+      { server: getSigningUrl() ?? src, channel: payload.channel, thread, replyTo },
       files,
+      { canSplit: !!onSplit, continued },
     );
-    return { ...payload, content, attachments: attachments.map(({ _file, ...a }) => a) };
   } catch (error) {
     if (error.cancelled) return null;
-    if (mustSeal || attachments.some((a) => a._file)) {
+    checkStillOn(src);
+    if (mustSeal || error.tooLong) {
       window.alert(`This message couldn't be encrypted: ${error.message}`);
       return null;
     }
-    const proceed = window.confirm(
+    const proceed = await window.confirm(
       `This message couldn't be encrypted: ${error.message}\n\nSend it unencrypted?`,
     );
-    return proceed ? payload : null;
+    return proceed ? asPlain() : null;
   }
+
+  const { content, count } = sealed;
+  if (count < attachments.length) onSplit(attachments.slice(0, count), attachments.slice(count));
+  return {
+    ...payload,
+    content,
+    attachments: attachments.slice(0, count).map(({ _file, ...a }) => a),
+  };
 }
 
 const normalizeContent = (m) => (typeof m.content === "string" ? m.content : "");
@@ -167,7 +201,8 @@ export async function signSlashCall(payload, timestamp, signingUrl) {
   return { ...payload, timestamp, nonce, ...proof };
 }
 
-async function dispatch(payload, kind, signFn) {
+async function dispatch(payload, kind, signFn, src = currentSrc()) {
+  checkStillOn(src);
   if (hasCapability(`${kind}_signatures_v2`) || hasCapability(`${kind}_signatures_v1`)) {
     try {
       payload = await signFn(getServerTime(), getSigningUrl());
@@ -177,13 +212,17 @@ async function dispatch(payload, kind, signFn) {
       if (kind === "message" && isEncryptedServer()) throw error;
     }
   }
+  checkStillOn(src);
   tempState.conn.send(payload);
 }
 
 export async function sendMessage(content, attachments = [], onPayload, options = {}) {
   const channel = options.channel ?? state.current.channel;
-  const threadId = options.threadId ?? state.current.thread?.id;
-  const replyTo = options.replyTo ?? state.replying?.id;
+  // null is the channel itself, whichever thread is open
+  const threadId = options.threadId === undefined ? state.current.thread?.id : options.threadId;
+  const src = options.src ?? currentSrc();
+  // null is no reply, whatever you're replying to
+  const replyTo = options.replyTo === undefined ? state.replying?.id : options.replyTo;
 
   let basePayload = {
     cmd: "message_new",
@@ -201,13 +240,23 @@ export async function sendMessage(content, attachments = [], onPayload, options 
     console.error("message:before-send hook failed:", error);
   }
 
-  onPayload?.(basePayload);
-  const outgoing = await protect(basePayload, { thread: threadId, replyTo });
-  if (!outgoing) return;
+  let rest = [];
+  const outgoing = await protect(basePayload, src, {
+    thread: threadId,
+    replyTo,
+    isNew: true,
+    continued: options.continued,
+    onSplit: options.onSplit ?? ((_, left) => (rest = left)),
+  });
+  if (!outgoing) throw new Error("Cancelled");
   onPayload?.(outgoing);
 
-  await dispatch(outgoing, "message", (t, url) => signMessageNew(outgoing, t, url));
-  if (!options.replyTo && state.replying) setState("replying", null);
+  await dispatch(outgoing, "message", (t, url) => signMessageNew(outgoing, t, url), src);
+  if (options.replyTo === undefined && state.replying) setState("replying", null);
+
+  if (rest.length) {
+    await sendMessage("", rest, onPayload, { ...options, src, channel, threadId: threadId ?? null, replyTo: null, continued: true });
+  }
 }
 
 export function sendSlashCall(command, args, channel = state.current.channel) {
@@ -236,30 +285,34 @@ export async function sendMessageEdit(id, edit, current) {
   // What's shown for one that didn't open, or isn't trusted, is a notice and not its text.
   if (current.sealed && current.e2ee?.state !== "ok") return false;
 
+  const src = currentSrc();
+  const threadId = current.threadId || undefined;
   const basePayload = await executeHook("message:edit:before-send", {
     cmd: "message_edit",
     id,
-    channel: state.current.channel,
+    channel: current.channel ?? state.current.channel,
+    ...(threadId && { thread_id: threadId }),
     content: edit.content ?? current.content,
     attachments: edit.attachments ?? current.attachments ?? [],
   });
 
-  const outgoing = await protect(basePayload, {
-    thread: state.current.thread?.id,
-    replyTo: current.reply?.id,
-    mustSeal: !!current.sealed,
-  });
-  if (!outgoing) return false;
-
   try {
+    const outgoing = await protect(basePayload, src, {
+      thread: threadId,
+      replyTo: current.reply?.id,
+      mustSeal: !!current.sealed,
+    });
+    if (!outgoing) return false;
+
     await dispatch(outgoing, "message", (t, url) =>
       signMessageEdit(outgoing, t, url, {
-        threadId: state.current.thread?.id,
+        threadId,
         replyToId: current.reply?.id,
       }),
+      src,
     );
   } catch (error) {
-    tempState.notify?.({ icon: "error", text: `Couldn't sign this edit: ${error.message}` });
+    tempState.notify?.({ icon: "error", text: `Couldn't send this edit: ${error.message}` });
     return false;
   }
   return true;

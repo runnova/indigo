@@ -27,7 +27,7 @@ import { fetchCosmeticsForUsers } from "./core/cosmetics.js";
 import {
   pendingMessages,
   resolvePending,
-  removePending,
+  dismissPending,
   retryPending,
 } from "./core/pendingQueue.js";
 
@@ -268,6 +268,7 @@ export function VirtualMessageList(props) {
   const visiblePending = createMemo(() =>
     pendingMessages.filter(
       (m) =>
+        m.serverSrc === props.serverSrc &&
         m.channel === props.channel &&
         (m.threadId ?? null) === (props.threadId ?? null),
     ),
@@ -1180,7 +1181,7 @@ export function VirtualMessageList(props) {
                         <button onClick={() => retryPending(item.id)}>
                           Retry
                         </button>
-                        <button onClick={() => removePending(item.id)}>
+                        <button onClick={() => dismissPending(item.id)}>
                           Dismiss
                         </button>
                       </div>
