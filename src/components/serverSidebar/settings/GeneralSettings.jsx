@@ -1,4 +1,6 @@
+import { For } from "solid-js";
 import { SettingCheckbox, SettingInput, SettingSelect } from "./Settings";
+import { TRANSLATE_LANGUAGES } from "../../../core/services/translate.js";
 
 export function GeneralSettings() {
   return (
@@ -115,6 +117,18 @@ export function GeneralSettings() {
           </small>
         </div>
         <SettingCheckbox setting="messageLogger" />
+      </div>
+
+      <div class="settings_item x">
+        <div class="settings_section_label y">
+          <span>Translate language</span>
+          <small>Language the message context menu translates into.</small>
+        </div>
+        <SettingSelect setting="translateLanguage">
+          <For each={TRANSLATE_LANGUAGES}>
+            {(lang) => <option value={lang.code}>{lang.name}</option>}
+          </For>
+        </SettingSelect>
       </div>
 
       <h2 class="settings_title">Performance</h2>

@@ -51,6 +51,7 @@ export const defaultState = {
     blockedMessages: "collapsed",
     timestampFormat: "12h",
     messageLogger: false,
+    translateLanguage: "en",
     serverBarWidth: 66,
     firstBarWidth: 260,
     thirdBarWidth: 320,
