@@ -81,7 +81,13 @@ async function uploadAttachment(id, file, serverSrc) {
 
   xhr.onload = () => {
     if (xhr.status >= 200 && xhr.status < 300) {
-      const response = JSON.parse(xhr.responseText);
+      let response;
+      try {
+        response = JSON.parse(xhr.responseText);
+      } catch {
+        updateAttachment(id, { error: "Upload failed (bad response)" });
+        return;
+      }
 
       updateAttachment(id, {
         uploaded: true,

@@ -124,6 +124,7 @@ export default function MessageComposer(props) {
       const target = () =>
         `${state.current.server?.src}|${props.channel}|${props.thread?.id ?? ""}`;
       const startedIn = target();
+      const waitingOn = attachments.filter(isPending).map((a) => a.id);
 
       waitingForUploads = true;
       while (attachments.some(isPending)) {
@@ -133,6 +134,15 @@ export default function MessageComposer(props) {
 
       // don't send into a channel the user has since moved to
       if (!textarea || target() !== startedIn) return;
+
+      const failed = attachments.find((a) => a.error && waitingOn.includes(a.id));
+      if (failed) {
+        tempState.notify?.({
+          icon: "error",
+          text: `${failed.name}: ${failed.error}. Send again to skip it.`,
+        });
+        return;
+      }
     }
 
     const content = buildContent(textarea.value.trim());
