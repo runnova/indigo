@@ -244,13 +244,11 @@ export async function sendMessageEdit(id, edit, current) {
     attachments: edit.attachments ?? current.attachments ?? [],
   });
 
-  const outgoing = current.sealed
-    ? await protect(basePayload, {
-        thread: state.current.thread?.id,
-        replyTo: current.reply?.id,
-        mustSeal: true,
-      })
-    : basePayload;
+  const outgoing = await protect(basePayload, {
+    thread: state.current.thread?.id,
+    replyTo: current.reply?.id,
+    mustSeal: !!current.sealed,
+  });
   if (!outgoing) return false;
 
   try {

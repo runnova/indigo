@@ -771,7 +771,7 @@ export function createChannelMessages({
     if (!event || event.channel !== channel() || !isEncryptedServer(serverSrc())) return event;
 
     if (event.cmd === "messages_get" || event.cmd === "messages_around") {
-      const opened = await Promise.all(getMessageList(event).map(openOne));
+      const opened = await Promise.all(getMessageList(event).map((message) => openOne(message)));
 
       if (Array.isArray(event.val)) return { ...event, val: opened };
       if (Array.isArray(event.messages)) return { ...event, messages: opened };
