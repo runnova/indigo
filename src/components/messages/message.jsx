@@ -20,6 +20,7 @@ import {
   HiOutlineChevronUp,
   HiOutlineDocument,
   HiOutlineExclamationTriangle,
+  HiOutlineFaceSmile,
   HiOutlinePencil,
   HiOutlineXMark,
   HiOutlineLockClosed,
@@ -28,6 +29,7 @@ import { sendMessageEdit } from "../../core/useMessageSigning.js";
 import { customEmojiUrl } from "../../core/emojiUrls.js";
 import { isUserBlocked } from "../../core/blocked.js";
 import { timeAgo } from "../Utility.jsx";
+import { openVotersDialog } from "../utility/votersDialog/VotersDialog.jsx";
 import "./embeds/BeamEmbed.jsx";
 
 const SIZE_UNITS = ["B", "KB", "MB", "GB"];
@@ -251,6 +253,11 @@ function Reaction(props) {
       data-tooltip={props.users.join(", \n")}
       data-tooltip-icon={props.emoji}
       onClick={props.onToggle}
+      on:contextmenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        props.onVoters?.(props.emoji);
+      }}
     >
       {customEmoji ? (
         <img
@@ -490,6 +497,22 @@ export function Message(props) {
       ...(threadId ? { thread_id: threadId } : {}),
       id: props.id,
       emoji,
+    });
+  };
+
+  const showVoters = (initialEmoji) => {
+    openVotersDialog({
+      header: "Reactions",
+      headerIcon: <HiOutlineFaceSmile />,
+      initialKey: initialEmoji,
+      getItems: () =>
+        Object.entries(props.reactions ?? {}).map(([emoji, users]) => ({
+          key: emoji,
+          emoji,
+          count: Array.isArray(users) ? users.length : 0,
+          voters: Array.isArray(users) ? users : [],
+        })),
+      emptyText: "No reactions yet",
     });
   };
 
@@ -776,6 +799,7 @@ export function Message(props) {
                           emoji={emoji}
                           users={users}
                           onToggle={toggleReaction(emoji)}
+                          onVoters={showVoters}
                         />
                       )}
                     </For>

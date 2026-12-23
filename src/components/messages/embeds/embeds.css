@@ -290,8 +290,28 @@ strong i {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 0.5em;
     font-size: 0.8em;
     color: var(--fg-dim);
+}
+
+.poll_footer_votes {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+}
+
+.poll_show_voters {
+    padding: 0;
+    color: var(--hl-one);
+    font: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+.poll_show_voters:hover {
+    text-decoration: underline;
 }
 
 .poll_embed .inline_emoji {

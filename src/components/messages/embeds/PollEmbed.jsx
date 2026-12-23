@@ -3,6 +3,8 @@ import { tempState } from "../../../state";
 import { formatDateTime } from "../../../core/formatTimestamp.js";
 import { notify } from "../../utility/notifications/Notifications.jsx";
 import { parseMarkdown } from "../ParseMarkdown.jsx";
+import { openVotersDialog } from "../../utility/votersDialog/VotersDialog.jsx";
+import { HiOutlineChartBar } from "solid-icons/hi";
 import "./embeds.css";
 
 export function PollEmbed(props) {
@@ -11,14 +13,20 @@ export function PollEmbed(props) {
   const [pollData, setPollData] = createSignal(props.poll || {});
   const [voting, setVoting] = createSignal(false);
 
-  createEffect(() => {
+  const requestPoll = () => {
     const id = pollId();
     if (!id) return;
-    setPollData((prev) => (prev?.id === id ? prev : props.poll || {}));
     tempState?.conn?.send?.({
       cmd: "poll_get",
       poll_id: id,
     });
+  };
+
+  createEffect(() => {
+    const id = pollId();
+    if (!id) return;
+    setPollData((prev) => (prev?.id === id ? prev : props.poll || {}));
+    requestPoll();
   });
 
   createEffect(() => {
@@ -127,8 +135,35 @@ export function PollEmbed(props) {
     }
   }
 
+  function showVoters(initialOptionId) {
+    if (!pollId()) return;
+    requestPoll();
+    openVotersDialog({
+      header: pollData().question || "Poll",
+      headerIcon: <HiOutlineChartBar />,
+      initialKey: initialOptionId ?? options()[0]?.id,
+      getItems: () =>
+        options().map((opt) => ({
+          key: String(opt.id),
+          emoji: opt.emoji || null,
+          label: opt.text,
+          count: opt.votes ?? 0,
+          voters: Array.isArray(opt.voters) ? opt.voters : [],
+        })),
+      emptyText: "No votes yet",
+    });
+  }
+
   return (
-    <div class="poll_embed">
+    <div
+      class="poll_embed"
+      on:contextmenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const optionEl = e.target?.closest?.(".poll_option");
+        showVoters(optionEl?.dataset?.optionId ?? null);
+      }}
+    >
       <div class="poll_header">
         <div class="poll_question">{pollData().question || "Poll"}</div>
         <div class="poll_badges">
@@ -155,6 +190,7 @@ export function PollEmbed(props) {
               <button
                 type="button"
                 class={`poll_option${selected() ? " selected" : ""}${pollData().ended ? " ended" : ""}`}
+                data-option-id={opt.id}
                 disabled={Boolean(pollData().ended)}
                 onClick={() => handleVote(opt.id)}
               >
@@ -181,8 +217,19 @@ export function PollEmbed(props) {
       </div>
 
       <div class="poll_footer">
-        <span>
-          {totalVotes()} {totalVotes() === 1 ? "vote" : "votes"}
+        <span class="poll_footer_votes">
+          <span>
+            {totalVotes()} {totalVotes() === 1 ? "vote" : "votes"}
+          </span>
+          <Show when={totalVotes() > 0}>
+            <button
+              type="button"
+              class="poll_show_voters"
+              onClick={() => showVoters(null)}
+            >
+              Show voters
+            </button>
+          </Show>
         </span>
         <Show when={pollData().expires_at && !pollData().ended}>
           <span>
