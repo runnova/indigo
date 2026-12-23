@@ -471,19 +471,19 @@ async function hydrateEmojiData(src) {
 }
 
 function applyUnreadsPayload(src, unreadsMap) {
-  const channels = {};
+  setUnreads("servers", src, (prev) => {
+    const next = { ...prev };
 
-  for (const [name, info] of Object.entries(unreadsMap ?? {})) {
-    channels[name] = {
-      count: info.unread_count ?? 0,
-      ping_count: info.ping_count ?? 0,
-    };
-  }
+    for (const [name, info] of Object.entries(unreadsMap ?? {})) {
+      next[name] = {
+        ...prev?.[name],
+        count: info.unread_count ?? 0,
+        ping_count: info.ping_count ?? 0,
+      };
+    }
 
-  setUnreads("servers", src, (prev) => ({
-    ...prev,
-    ...channels,
-  }));
+    return next;
+  });
 }
 
 class SessionExpired extends Error {}
@@ -719,7 +719,6 @@ function openSocket(connection) {
   }
 
   ws.onopen = () => {
-    connection.reconnectAttempts = 0;
     connection.state.status = "handshake";
     syncActive(connection);
   };
@@ -1097,6 +1096,9 @@ function handlePacketInner(connection, packet) {
           connection.ws.send(JSON.stringify(packet));
         })
         .catch((err) => {
+          if (err.message === "Sign-in cancelled") {
+            connection.reconnectAttempts = connection.maxReconnectAttempts;
+          }
           connection.state.error = err.message;
           connection.state.status = "error";
 
@@ -1125,6 +1127,7 @@ function handlePacketInner(connection, packet) {
     case "ready": {
       setUnreads("servers", connection.src, "online", true);
       connection.state.status = "ready";
+      connection.reconnectAttempts = 0;
       const readyVal = packet.val ?? {};
       connection.state.me = packet.user ?? readyVal.user ?? null;
       connection.state.channels = packet.channels ?? readyVal.channels ?? [];
@@ -1605,6 +1608,11 @@ export function useServerConnection() {
     setMembers(connection.state.members);
 
     setMembersOnline(connection.state.membersOnline);
+
+    // the socket may have died while this connection was idle
+    if (connection.ws?.readyState === WebSocket.CLOSED) {
+      reconnectServer(connection.src);
+    }
   }
   function emit(packet) {
     setLastEvent({ ...packet, _ts: Date.now() });

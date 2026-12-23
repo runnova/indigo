@@ -14,11 +14,17 @@ export function updateAttachment(id, patch) {
   );
 }
 
+function revokePreview(attachment) {
+  if (attachment?.preview) URL.revokeObjectURL(attachment.preview);
+}
+
 export function removeAttachment(id) {
+  revokePreview(attachments.find(a => a.id === id));
   setAttachments(prev => prev.filter(a => a.id !== id));
 }
 
 export function clearAttachments() {
+  attachments.forEach(revokePreview);
   setAttachments([]);
 }
 

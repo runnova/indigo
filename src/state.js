@@ -1,7 +1,7 @@
 import { createSignal, createEffect, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
 import { getActiveAccountToken, cleanupOrphanedUserStates, patchAccountProfile } from "./core/accounts.js";
-import { getItem, removeItem } from "./core/storage/kv.js";
+import { getItem, setItem } from "./core/storage/kv.js";
 import {
   serverEmojis,
   patchConnectionMembers,
@@ -186,16 +186,10 @@ let savedState;
 
 try {
     savedState = JSON.parse(getItem("state") || "{}");
-} catch {
-    const shouldReset = await window.makeSure(
-        "Your state has been corrupted. Do you want to reset it? (Deletes all data)"
-    );
-
-    if (shouldReset) {
-        removeItem("state");
-        savedState = {};
-    } else {
-    }
+} catch (err) {
+    console.error("Saved state is corrupted, resetting it", err);
+    setItem("state_corrupt_backup", getItem("state"));
+    savedState = {};
 }
 cleanupOrphanedUserStates();
 const activeToken = getActiveAccountToken();
