@@ -7,6 +7,7 @@ export const pendingMessages = pending;
 const ACK_TIMEOUT_MS = 20000;
 let counter = 0;
 let flushing = false;
+let lastCanSend = null;
 
 export function enqueue(data) {
   const id = `pending-${++counter}`;
@@ -47,6 +48,7 @@ export function resolvePending(message, channel) {
 
 export function retryPending(id) {
   setPending((m) => m.id === id, "status", "queued");
+  if (lastCanSend) flushQueue(lastCanSend);
 }
 
 function armTimeout(id) {
@@ -59,6 +61,7 @@ function armTimeout(id) {
 }
 
 export async function flushQueue(canSend) {
+  lastCanSend = canSend;
   if (flushing) return;
   flushing = true;
   try {

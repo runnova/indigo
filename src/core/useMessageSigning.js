@@ -1,7 +1,8 @@
 import { tempState, state, setState } from "../App";
 import { executeHook } from "./addons/AddonsSystem.jsx";
 import { getConnectionView } from "./server_connection.jsx";
-import { isEncryptedServer, sealOutgoing } from "./e2ee.js";
+import { isEncryptedServer, sealOutgoing, withPlainUploads } from "./e2ee.js";
+import { uploadFile } from "../components/compose/attachmentStore.js";
 
 const SIGNING_URL_WAIT_MS = 8000;
 const SKEW_LIMIT_S = 300;
@@ -58,30 +59,43 @@ export function sendPing() {
   return sentAt;
 }
 
-/** Seals what goes to an encrypted server. `mustSeal` is for edits of messages already sealed. */
-async function protect(payload, { thread, replyTo, mustSeal = false }) {
-  if (!mustSeal && !isEncryptedServer()) return payload;
+const currentSrc = () => tempState?.conn?.serverInfo()?.src;
 
+/**
+ * Seals what goes to an encrypted server. `mustSeal` is for edits of messages already sealed. Only
+ * a message you're sending (`isNew`) has its sealed files uploaded again as they are when it goes
+ * out unencrypted: an edit's files are the server's to name.
+ */
+async function protect(payload, { thread, replyTo, mustSeal = false, isNew = false }) {
   const attachments = payload.attachments ?? [];
+  const asPlain = async () => ({
+    ...payload,
+    attachments: isNew
+      ? await withPlainUploads(attachments, (file) => uploadFile(file, currentSrc(), payload.channel))
+      : attachments.map(({ _file, ...a }) => a),
+  });
+
+  if (!mustSeal && !isEncryptedServer()) return asPlain();
+
   try {
     const files = attachments.map((a) => a._file);
     if (files.some((f) => !f)) throw new Error("a file was uploaded without encryption");
     const content = await sealOutgoing(
       payload.content,
-      { server: getSigningUrl() ?? tempState.conn.serverInfo()?.src, channel: payload.channel, thread, replyTo },
+      { server: getSigningUrl() ?? currentSrc(), channel: payload.channel, thread, replyTo },
       files,
     );
     return { ...payload, content, attachments: attachments.map(({ _file, ...a }) => a) };
   } catch (error) {
     if (error.cancelled) return null;
-    if (mustSeal || attachments.some((a) => a._file)) {
+    if (mustSeal) {
       window.alert(`This message couldn't be encrypted: ${error.message}`);
       return null;
     }
-    const proceed = window.confirm(
+    const proceed = await window.confirm(
       `This message couldn't be encrypted: ${error.message}\n\nSend it unencrypted?`,
     );
-    return proceed ? payload : null;
+    return proceed ? asPlain() : null;
   }
 }
 
@@ -202,8 +216,10 @@ export async function sendMessage(content, attachments = [], onPayload, options 
   }
 
   onPayload?.(basePayload);
-  const outgoing = await protect(basePayload, { thread: threadId, replyTo });
-  if (!outgoing) return;
+  const src = currentSrc();
+  const outgoing = await protect(basePayload, { thread: threadId, replyTo, isNew: true });
+  if (!outgoing) throw new Error("Cancelled");
+  if (currentSrc() !== src) throw new Error("You moved to another server before it was sent");
   onPayload?.(outgoing);
 
   await dispatch(outgoing, "message", (t, url) => signMessageNew(outgoing, t, url));
@@ -236,16 +252,18 @@ export async function sendMessageEdit(id, edit, current) {
   // What's shown for one that didn't open, or isn't trusted, is a notice and not its text.
   if (current.sealed && current.e2ee?.state !== "ok") return false;
 
+  const threadId = current.threadId || undefined;
   const basePayload = await executeHook("message:edit:before-send", {
     cmd: "message_edit",
     id,
-    channel: state.current.channel,
+    channel: current.channel ?? state.current.channel,
+    ...(threadId && { thread_id: threadId }),
     content: edit.content ?? current.content,
     attachments: edit.attachments ?? current.attachments ?? [],
   });
 
   const outgoing = await protect(basePayload, {
-    thread: state.current.thread?.id,
+    thread: threadId,
     replyTo: current.reply?.id,
     mustSeal: !!current.sealed,
   });
@@ -254,7 +272,7 @@ export async function sendMessageEdit(id, edit, current) {
   try {
     await dispatch(outgoing, "message", (t, url) =>
       signMessageEdit(outgoing, t, url, {
-        threadId: state.current.thread?.id,
+        threadId,
         replyToId: current.reply?.id,
       }),
     );

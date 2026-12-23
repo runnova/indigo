@@ -188,9 +188,15 @@ async function restore({ vault }) {
 
 window.e2eeBackup = backUp;
 
-export async function encryptFile(file, upload) {
+// Files encrypted and uploaded here, by where they went: shown without downloading them again, and
+// uploaded readable if you choose to send the message unencrypted.
+const sealedUploads = new Map();
+const MAX_SEALED_UPLOADS = 50;
+
+/** Encrypts a file and uploads that. The server is only told "file", and its padded size. */
+export async function encryptFile(file, upload, max = Infinity) {
+  if (file.size + 16 > max) throw new Error("File too large");
   const plain = new Uint8Array(await file.arrayBuffer());
-  const max = tempState?.conn?.serverInfo()?.attachments?.max_size ?? Infinity;
   const padded = new Uint8Array(Math.max(plain.length, Math.min(oce5.padme(plain.length, 256), max - 16)));
   padded.set(plain);
   const key = crypto.getRandomValues(new Uint8Array(32));
@@ -199,7 +205,7 @@ export async function encryptFile(file, upload) {
   const bytes = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aes, padded));
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   const record = await upload(new File([bytes], "file", { type: "application/octet-stream" }));
-  const bitmap = await createImageBitmap(file).catch(() => null);
+  const bitmap = file.type.startsWith("image/") ? await createImageBitmap(file).catch(() => null) : null;
   const _file = {
     url: record.url,
     key,
@@ -212,12 +218,36 @@ export async function encryptFile(file, upload) {
     height: bitmap?.height ?? 0,
   };
   bitmap?.close();
+  sealedUploads.set(record.url, { file, key });
+  if (sealedUploads.size > MAX_SEALED_UPLOADS) sealedUploads.delete(sealedUploads.keys().next().value);
   return { ...record, _file };
 }
 
+/** A new message's attachments for sending unencrypted: sealed files are uploaded again as they are. */
+export const withPlainUploads = (attachments, upload) =>
+  Promise.all(
+    attachments.map(({ _file, ...attachment }) => {
+      if (!_file) return attachment;
+      const sealed = sealedUploads.get(_file.url);
+      if (!sealed) throw new Error(`${_file.name} has to be attached again`);
+      return upload(sealed.file);
+    }),
+  );
+
 const SAFE_TYPE = /^(image\/(png|jpeg|gif|webp|avif)|video\/(mp4|webm)|audio\/.+|text\/plain)$/;
 
+const safeType = (type) => {
+  const claimed = type.split(";")[0].trim().toLowerCase();
+  return SAFE_TYPE.test(claimed) ? claimed : "application/octet-stream";
+};
+
 export async function openFile(entry) {
+  const own = sealedUploads.get(entry.url);
+  if (own && oce5.b64encode(own.key) === oce5.b64encode(entry.key)) {
+    const type = safeType(entry.type);
+    return { url: URL.createObjectURL(new Blob([own.file], { type })), type };
+  }
+
   const limit = Math.min(oce5.padme(entry.size, 256) + 16, 2 ** 30);
   const res = await fetch(entry.url);
   if (!res.ok || Number(res.headers.get("content-length")) > limit) throw new Error("File unavailable");
@@ -239,8 +269,7 @@ export async function openFile(entry) {
   const aes = await crypto.subtle.importKey("raw", entry.key, "AES-GCM", false, ["decrypt"]);
   const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: entry.iv }, aes, bytes));
   if (entry.size > plain.length) throw new Error("File entry is wrong");
-  const claimed = entry.type.split(";")[0].trim().toLowerCase();
-  const type = SAFE_TYPE.test(claimed) ? claimed : "application/octet-stream";
+  const type = safeType(entry.type);
   return { url: URL.createObjectURL(new Blob([plain.slice(0, entry.size)], { type })), type };
 }
 
