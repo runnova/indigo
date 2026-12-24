@@ -274,7 +274,11 @@
     }
 
     .scm-menu {
-        bottom: 1em;
+        /* Keep the sheet out of the strip at the bottom of an iOS Safari
+           viewport: a tap there only reveals Safari's bottom bar and no click
+           is dispatched, so the lowest items (Translate, Report, submenu
+           actions) were unclickable on iPhone Safari. */
+        bottom: calc(1em + 50px + env(safe-area-inset-bottom));
         left: 1em !important;
         width: calc(100% - 2.5em);
         outline: 1em solid var(--bg-two);
