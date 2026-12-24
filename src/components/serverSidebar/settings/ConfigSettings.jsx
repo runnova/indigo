@@ -1,7 +1,94 @@
-import { For } from "solid-js";
+import { createSignal, For } from "solid-js";
 import { SettingCheckbox, SettingInput, SettingSelect } from "./Settings";
 import { PING_SOUND_OPTIONS, playPingSound } from "../../../core/pingSound.js";
+import { exportState, importState, parseStateExport } from "../../../core/stateTransfer.js";
+import { notify } from "../../utility/notifications/Notifications";
+import { HiOutlineArrowDownTray, HiOutlineArrowUpTray } from "solid-icons/hi";
 
+function StateBackup() {
+    const [busy, setBusy] = createSignal(false);
+
+    const handleExport = async () => {
+        if (busy()) return;
+        setBusy(true);
+        try {
+            const { filename, entries } = await exportState();
+            notify({
+                icon: "success",
+                text: `Exported ${entries} entries to ${filename}`,
+            });
+        } catch (error) {
+            notify({
+                icon: "error",
+                text: `Failed to export state: ${error.message}`,
+            });
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const handleImport = () => {
+        if (busy()) return;
+
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = ".json,application/json";
+        input.onchange = async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+
+            setBusy(true);
+            try {
+                const text = await file.text();
+                // parse first so a wrong file is rejected before anything changes
+                const parsed = parseStateExport(text);
+                const when = parsed.exportedAt
+                    ? ` from ${new Date(parsed.exportedAt).toLocaleString()}`
+                    : "";
+                const confirmed = await window.confirm({
+                    title: "Restore state backup?",
+                    description: `This replaces your current servers, settings, themes and accounts with the ${parsed.entries.length} entries${when}, then reloads Indigo.`,
+                });
+                if (!confirmed) {
+                    setBusy(false);
+                    return;
+                }
+                const { keys } = await importState(parsed);
+                notify({
+                    icon: "success",
+                    text: `Restored ${keys} entries, reloading…`,
+                });
+                setTimeout(() => window.location.reload(), 500);
+            } catch (error) {
+                setBusy(false);
+                notify({
+                    icon: "error",
+                    text: `Failed to import state: ${error.message}`,
+                });
+            }
+        };
+        input.click();
+    };
+
+    return (
+        <div class="settings_item x">
+            <div class="settings_section_label y">
+              <span>State backup</span>
+              <small>Export everything in Indigo (servers, settings, themes, accounts) to JSON, or restore it. It includes account tokens, keep it safe.</small>
+            </div>
+            <div class="theme-actions" style={{ "margin-top": 0 }}>
+                <button type="button" onClick={handleExport} disabled={busy()}>
+                    <HiOutlineArrowDownTray />
+                    <span>Export</span>
+                </button>
+                <button type="button" onClick={handleImport} disabled={busy()}>
+                    <HiOutlineArrowUpTray />
+                    <span>Import</span>
+                </button>
+            </div>
+        </div>
+    );
+}
 
 export function ConfigSettings() {
     return (
@@ -93,6 +180,7 @@ export function ConfigSettings() {
                 </div>
                 <SettingInput setting="quickReactions" />
             </div>
+            <StateBackup />
         </>
     );
 }
