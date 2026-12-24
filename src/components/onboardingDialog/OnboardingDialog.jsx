@@ -1,9 +1,10 @@
 import { For, Show, createMemo, createResource, createSignal } from "solid-js";
+import { Dynamic } from "solid-js/web";
 import {
   HiOutlineArrowLeft,
   HiOutlineArrowRight,
   HiOutlineCheck,
-  HiOutlineMagnifyingGlass,
+  HiOutlineUser,
 } from "solid-icons/hi";
 import { state, setState, tempState } from "../../state.js";
 import { addTheme, resetThemes } from "../../themeManager.js";
@@ -88,7 +89,14 @@ function OptionButton(props) {
     >
       <span class="onboarding_option_head x">
         <Show when={props.icon}>
-          <img src={props.icon} alt="" class="onboarding_option_icon" />
+          <Show
+            when={typeof props.icon === "string"}
+            fallback={
+              <Dynamic component={props.icon} class="onboarding_option_icon" />
+            }
+          >
+            <img src={props.icon} alt="" class="onboarding_option_icon" />
+          </Show>
         </Show>
         <span class="onboarding_option_title fill">{props.title}</span>
         <Show when={props.selected}>
@@ -445,9 +453,9 @@ export default function OnboardingDialog(props) {
                   onClick={importServers}
                 />
                 <OptionButton
-                  title="I'll choose the servers"
+                  title="I'll choose the servers myself"
                   text="Browse the public servers and pick what you want."
-                  icon={HiOutlineMagnifyingGlass}
+                  icon={HiOutlineUser}
                   onClick={() => setPage(4)}
                 />
               </div>

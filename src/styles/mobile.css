@@ -122,7 +122,6 @@
     }
 
     .first_bar_container {
-        /*width: 100vw;*/
         height: 100vh;
         height: 100dvh;
         position: fixed;

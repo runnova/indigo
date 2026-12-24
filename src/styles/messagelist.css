@@ -68,7 +68,6 @@
     }
 
     &.grouped {
-        /*margin-bottom: 0.3em;*/
         padding: .2em .5em !important;
 
         & .message_text {

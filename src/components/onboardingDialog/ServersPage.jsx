@@ -116,7 +116,7 @@ export default function ServersPage(props) {
                         <Show when={added()} fallback={<HiOutlinePlus />}>
                           <HiOutlineCheck />
                         </Show>
-                        <span>{added() ? "added" : "add"}</span>
+                        <span>{added() ? "Added" : "Add"}</span>
                       </span>
                     </button>
                   );

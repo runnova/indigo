@@ -45,6 +45,8 @@
 
         & .server_group_toggle_icon {
             display: block;
+            height: 1em;
+            width: 1em;
         }
 
         & .server_group_expanded .server_single--expanded {
@@ -99,13 +101,13 @@
     position: relative;
     display: flex;
     flex-direction: column;
+}
 
-    & .server_icon {
-        width: 80%;
-        height: 80%;
-        margin: 10%;
-        border-radius: var(--br-tiny);
-    }
+.server_bar:not(.expanded) .server_group .server_icon {
+    width: 80%;
+    height: 80%;
+    margin: 10%;
+    border-radius: var(--br-tiny);
 }
 
 .server_group--drag-over {
@@ -480,9 +482,9 @@
 }
 
 .server_group_toggle_icon {
-    display: none;
-    width: 16px;
-    height: 16px;
+    display: block;
+    width: 12px;
+    height: 12px;
     flex-shrink: 0;
     color: var(--group-color);
 }
@@ -1789,17 +1791,31 @@ img.channel_icon_image {
     }
 }
 
-.server_offline_indicator {
-    width: 100%;
-    height: 100%;
-    display: flex;
+.server_single > svg.server_offline_indicator {
     position: absolute;
-    top: 0;
-    right: 0;
-    border-radius: inherit;
-    opacity: 0.5;
+    right: -2px;
+    bottom: -2px;
+    width: 16px;
+    height: 16px;
+    padding: 1px;
+    border-radius: 50%;
+    background-color: var(--bg-two);
+    color: var(--danger);
     z-index: 2;
-    box-shadow: 0 0 10px 3px red inset;
+    pointer-events: none;
+    border: 2px solid var(--bg-two);
+}
+
+.server_single--expanded > svg.server_offline_indicator {
+    position: static;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    margin-right: 0.8em;
+    flex-shrink: 0;
+    border: none;
+    border-radius: 0;
+    background-color: transparent;
 }
 
 .attachment_queue {

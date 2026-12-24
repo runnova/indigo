@@ -41,11 +41,7 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
   }
   // moves on to the next server if this one doesn't come up
   connectUntilReady(server).then((connected) => {
-    if (!connected) {
-      setState("current", { server: { ...server } });
-      return;
-    }
-    if (connected.src !== server.src) {
+    if (connected && connected.src !== server.src) {
       setState("current", "channel", null);
       setState("current", "thread", null);
     }

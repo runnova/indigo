@@ -522,24 +522,25 @@ export const [connectFailed, setConnectFailed] = createSignal(false);
 
 let connectSeq = 0;
 
+// resolves with "ready", "failed" or "superseded" (a newer connect request
+// took over, so this attempt should stop quietly instead of trying other servers)
 function waitForConnection(seq, timeout = 15000) {
   return new Promise((resolve) => {
     const started = Date.now();
     let interval;
 
-    const check = () => {
-      const status = conn?.status?.();
-      const settled =
-        seq !== connectSeq ||
-        status === "ready" ||
-        status === "error" ||
-        status === "closed" ||
-        Date.now() - started >= timeout;
-
-      if (!settled) return;
-
+    const settle = (outcome) => {
       clearInterval(interval);
-      resolve(seq === connectSeq && status === "ready");
+      resolve(outcome);
+    };
+
+    const check = () => {
+      if (seq !== connectSeq) return settle("superseded");
+
+      const status = conn?.status?.();
+      if (status === "ready") return settle("ready");
+      if (status === "error" || status === "closed") return settle("failed");
+      if (Date.now() - started >= timeout) return settle("failed");
     };
 
     interval = setInterval(check, 50);
@@ -571,13 +572,26 @@ export async function connectUntilReady(server) {
   const servers = state.servers.filter((s) => s?.src);
   const tried = new Set();
   let target = server;
+  let first = true;
 
   for (;;) {
     tried.add(target.src);
-    setState("current", { server: { ...target } });
+    if (first) {
+      setState("current", { server: { ...target } });
+      first = false;
+    } else {
+      // falling back to another server: don't carry the old channel over
+      setState("current", {
+        server: { ...target },
+        channel: null,
+        thread: null,
+      });
+    }
 
     const seq = connectTo(target);
-    if (await waitForConnection(seq)) return target;
+    const outcome = await waitForConnection(seq);
+    if (outcome === "ready") return target;
+    if (outcome === "superseded") return null;
 
     const index = servers.findIndex((s) => s.src === target.src);
     const next = [
@@ -617,10 +631,7 @@ export async function switchToChannel(server, channel, threadId, messageId) {
       thread: null,
     });
     const connected = await connectUntilReady(requested);
-    if (!connected) {
-      setState("current", { server: requested });
-      return;
-    }
+    if (!connected) return;
     normalizedServer =
       state.servers.find((s) => s.src === connected.src) ?? connected;
     if (connected.src !== requested.src) {

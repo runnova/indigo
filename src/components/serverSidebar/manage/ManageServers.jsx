@@ -11,6 +11,7 @@ import {
 
 import {
   state,
+  setState,
   tempState,
   getServerUnreadTotal,
   getServerPingTotal,
@@ -407,9 +408,6 @@ export default function ManageServers() {
         <Show when={pings() > 0}>
           <span class="manage_badge manage_badge--ping">{pings()}</span>
         </Show>
-        <Show when={unread() > 0 && pings() === 0}>
-          <span class="manage_badge">{unread()}</span>
-        </Show>
         <Show when={props.groupId}>
           <button
             type="button"
@@ -510,7 +508,6 @@ export default function ManageServers() {
               {...groupDropHandlers(section.group.id)}
             >
               <div class="manage_group_header">
-                <span class="manage_group_dot" />
                 <input
                   type="text"
                   class="manage_group_name_input"

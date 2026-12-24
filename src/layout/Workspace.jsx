@@ -394,10 +394,13 @@ export function Workspace() {
     const ft = untrack(focusedTab);
     if (ft && tabChannelKey(ft) === `${src}|${channel}|${threadId ?? ""}`) return;
 
+    // don't open a tab for a server that isn't connected yet (e.g. while
+    // switching or falling back to another server)
+    const pconn = getPaneConn(src);
+    if (pconn.status() !== "ready") return;
+
     const info = untrack(() =>
-      getPaneConn(src)
-        .channels()
-        .find((c) => c.name === channel),
+      pconn.channels().find((c) => c.name === channel),
     );
 
     openTab(

@@ -829,16 +829,6 @@ function App() {
               className="actual_real_servercontent fill y"
               style={{ height: "0" }}
             >
-              {/*
-                <Show when={state.current?.channel_type === "dms_shop"}>
-                  <iframe
-                    src="https://rotur.dev/embed/shop"
-                    sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms allow-storage-access-by-user-activation"
-                    allow="storage-access"
-                    frameborder="0"
-                    className="fill"
-                  ></iframe>
-                  </Show> */}
               <Show when={state.current?.channel_type === "dms_home"}>
                 <Home />
               </Show>
