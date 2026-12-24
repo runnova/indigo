@@ -5,16 +5,25 @@ import { ROTUR_APP, ROTUR_PERMISSIONS } from "./server_connection";
 import { restoreAddons } from "./addons/AddonsSystem.jsx";
 import { refreshUserCosmetics } from "./cosmetics.js";
 import { removeItem } from "./storage/kv.js";
+import { connectUntilReady } from "../state.js";
+import { getLatestVersion } from "../components/serverSidebar/settings/VersionUpdate.jsx";
 
 export default async function (conn, setState, state, Rotur, setLoadingProgress) {
   Object.assign(tempState, {
     conn
   });
 
-  const server = state.current.server ?? state.servers[0];
+  const server =
+    state.servers.find((s) => s.src === state.current.server?.src) ??
+    state.servers[0];
   if (!server) return;
   setState("current", "server", server);
   setLoadingProgress(20);
+
+  if (!state.settings.version) {
+    const latest = await getLatestVersion();
+    if (latest) setState("settings", "version", latest);
+  }
 
   removeItem("settings");
   setLoadingProgress(35);
@@ -28,11 +37,19 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
     if (!!user !== signedIn) location.reload();
   });
   if (tempState.rotur.token) {
-    conn.connect(server, tempState.rotur.token);
     fetchBlockedUsers();
-  } else {
-    conn.connectCracked(server, { username: "guest", password: "guest" });
   }
+  // moves on to the next server if this one doesn't come up
+  connectUntilReady(server).then((connected) => {
+    if (!connected) {
+      setState("current", { server: { ...server } });
+      return;
+    }
+    if (connected.src !== server.src) {
+      setState("current", "channel", null);
+      setState("current", "thread", null);
+    }
+  });
 
   const getHostname = (src) =>
     new URL(src.includes("://") ? src : `https://${src}`).hostname;

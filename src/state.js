@@ -518,6 +518,87 @@ export function clearJoinUrl() {
   );
 }
 
+export const [connectFailed, setConnectFailed] = createSignal(false);
+
+let connectSeq = 0;
+
+function waitForConnection(seq, timeout = 15000) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    let interval;
+
+    const check = () => {
+      const status = conn?.status?.();
+      const settled =
+        seq !== connectSeq ||
+        status === "ready" ||
+        status === "error" ||
+        status === "closed" ||
+        Date.now() - started >= timeout;
+
+      if (!settled) return;
+
+      clearInterval(interval);
+      resolve(seq === connectSeq && status === "ready");
+    };
+
+    interval = setInterval(check, 50);
+    check();
+  });
+}
+
+function connectTo(server) {
+  const seq = ++connectSeq;
+
+  if (tempState.rotur?.token) {
+    conn.connect(server, tempState.rotur.token);
+  } else {
+    conn.connectCracked(server, {
+      username: "guest",
+      password: "guest",
+    });
+  }
+
+  return seq;
+}
+
+// connects to `server`; if it never comes up (after its retries), moves on to
+// the next saved server, one at a time. resolves with the server that got
+// ready, or null if none did.
+export async function connectUntilReady(server) {
+  setConnectFailed(false);
+
+  const servers = state.servers.filter((s) => s?.src);
+  const tried = new Set();
+  let target = server;
+
+  for (;;) {
+    tried.add(target.src);
+    setState("current", { server: { ...target } });
+
+    const seq = connectTo(target);
+    if (await waitForConnection(seq)) return target;
+
+    const index = servers.findIndex((s) => s.src === target.src);
+    const next = [
+      ...servers.slice(index + 1),
+      ...servers.slice(0, Math.max(0, index)),
+    ].find((s) => !tried.has(s.src));
+
+    if (!next) {
+      setConnectFailed(true);
+      return null;
+    }
+
+    tempState.notify?.({
+      icon: "error",
+      text: `Couldn't connect to ${target.name || target.src}, trying ${next.name || next.src}.`,
+    });
+
+    target = next;
+  }
+}
+
 export async function switchToChannel(server, channel, threadId, messageId) {
   const src =
     typeof server === "string" ? server : (server?.src ?? server?.url);
@@ -529,34 +610,27 @@ export async function switchToChannel(server, channel, threadId, messageId) {
   }
   const previousServer = state.current.server?.src;
   if (previousServer !== normalizedServer.src || conn?.status() !== "ready") {
+    const requested = { ...normalizedServer };
     setState("current", {
-      server: normalizedServer,
+      server: requested,
       channel: null,
       thread: null,
     });
-    if (tempState.rotur?.token) {
-      conn.connect(normalizedServer, tempState.rotur.token);
-    } else {
-      conn.connectCracked(normalizedServer, {
-        username: "guest",
-        password: "guest",
-      });
+    const connected = await connectUntilReady(requested);
+    if (!connected) {
+      setState("current", { server: requested });
+      return;
     }
-    await new Promise((resolve) => {
-      let interval;
-
-      const check = () => {
-        if (conn.status() === "ready") {
-          clearInterval(interval);
-          resolve();
-        }
-      };
-
-      interval = setInterval(check, 50);
-      check();
-    });
+    normalizedServer =
+      state.servers.find((s) => s.src === connected.src) ?? connected;
+    if (connected.src !== requested.src) {
+      // the requested server never came up; we're on another one now
+      channel = null;
+      threadId = undefined;
+      messageId = undefined;
+    }
   } else {
-    setState("current", "server", normalizedServer);
+    setState("current", { server: { ...normalizedServer } });
   }
   const resolvedChannel =
     channel ||

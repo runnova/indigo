@@ -6,6 +6,7 @@ import {
   HiOutlineAdjustmentsHorizontal,
   HiOutlineArrowDownTray,
   HiOutlineArrowPath,
+  HiOutlineArrowPathRoundedSquare,
   HiOutlineCog6Tooth,
   HiOutlineEllipsisVertical,
   HiOutlinePaintBrush,
@@ -31,6 +32,7 @@ import { removeItem } from "../../../core/storage/kv.js";
 import { notify } from "../../utility/notifications/Notifications";
 import { migrateLegacyStorage } from "../../../core/storage/migrateLegacy.js";
 import SystemContextMenu, { menuState } from "../../Systemcontextmenu.js";
+import { redoOnboarding } from "../../onboardingDialog/onboarding.js";
 
 function AppIcon(props) {
   return <img src={appIcon} alt="" {...props} />;
@@ -144,6 +146,11 @@ function AboutSettings() {
           label: "Migrate Legacy Data",
           icon: HiOutlineArrowDownTray,
           fn: migrateLegacyData,
+        },
+        {
+          label: "Redo Onboarding",
+          icon: HiOutlineArrowPathRoundedSquare,
+          fn: redoOnboarding,
         },
       ],
       rect.left,

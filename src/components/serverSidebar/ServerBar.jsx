@@ -5,6 +5,7 @@ import {
   HiOutlineChevronDown,
   HiOutlineExclamationTriangle,
   HiOutlineMagnifyingGlass,
+  HiOutlineServerStack,
   HiOutlineStar,
 } from "solid-icons/hi";
 
@@ -87,7 +88,7 @@ function ServerEntry(local) {
         >
           <img
             src={local.server().icon ?? FALLBACK_ICON}
-            alt={local.server().name}
+            alt=""
             class="server_icon"
           />
         </Show>
@@ -375,7 +376,9 @@ export default function ServerBar(props) {
                   when={!item.group.collapsed}
                   fallback={
                     <div
-                      class="server_single server_group_collapsed"
+                      class={`server_single server_group_collapsed ${
+                        props.expanded ? "server_single--expanded" : ""
+                      }`}
                       onClick={() => toggleCollapse(item.group.id)}
                       {...groupToggleHandlers(item.group.id)}
                       data-context="server_group"
@@ -397,6 +400,13 @@ export default function ServerBar(props) {
                           )}
                         </For>
                       </div>
+                      <Show when={props.expanded}>
+                        <span class="server_name">{item.group.name}</span>
+                        <span class="server_group_count">
+                          {(item.group.servers ?? []).length}
+                        </span>
+                        <HiOutlineChevronDown class="server_group_toggle_icon server_group_toggle_icon--collapsed" />
+                      </Show>
                       {(() => {
                         const groupPings = (item.group.servers ?? []).reduce(
                           (sum, s) => sum + (props.pingTotal?.(s) ?? 0),
@@ -433,6 +443,12 @@ export default function ServerBar(props) {
                       data-tooltip-position="right"
                     >
                       <HiOutlineChevronDown class="server_group_toggle_icon" />
+                      <Show when={props.expanded}>
+                        <span class="server_group_title">{item.group.name}</span>
+                        <span class="server_group_count">
+                          {(item.group.servers ?? []).length}
+                        </span>
+                      </Show>
                     </div>
 
                     <For each={item.group.servers ?? []}>
@@ -475,6 +491,17 @@ export default function ServerBar(props) {
           />
           <Show when={props.expanded}>
             <span class="server_name">Add Server</span>
+          </Show>
+        </div>
+        <div
+          class={`server_single ${props.expanded ? "server_single--expanded" : ""}`}
+          onClick={() => props.onOpenManage?.()}
+          data-tooltip="Manage Servers"
+          data-tooltip-position="right"
+        >
+          <HiOutlineServerStack class="add_server manage_server_btn" />
+          <Show when={props.expanded}>
+            <span class="server_name">Manage Servers</span>
           </Show>
         </div>
         <div className="fill" style={{"min-height": "5em"}}></div>

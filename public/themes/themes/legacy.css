@@ -77,3 +77,7 @@ body {
     height: 2em;
     margin: .35em 0;
 }
+
+.scm-menu {
+    background-color: var(--bg-two);
+}

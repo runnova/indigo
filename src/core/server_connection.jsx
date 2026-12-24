@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 
-import { state, setState, setUnreads, setLoaded } from "../App";
+import { state, setState, setUnreads, setLoaded, unreads } from "../App";
 import { createStore, reconcile, produce } from "solid-js/store";
 import { getAccounts, switchAccount } from "./accounts";
 import { readServerCache, writeServerCache } from "./storage/serverCache.js";
@@ -710,6 +710,11 @@ function openSocket(connection) {
   try {
     ws = new WebSocket(`wss://${connection.src}`);
   } catch {
+    connection.state.error =
+      "Failed to connect to " + connection.src + ". It may be down.";
+    connection.state.status = "error";
+    syncActive(connection);
+    handleDisconnect(connection);
     return;
   }
 
@@ -732,8 +737,6 @@ function openSocket(connection) {
   ws.onerror = () => {
     connection.state.error =
       "Failed to connect to " + connection.src + ". It may be down.";
-
-    connection.state.status = "error";
 
     syncActive(connection);
   };
@@ -844,14 +847,6 @@ function handleDisconnect(connection) {
   }
 
   if (
-    connection.state.status === "error" &&
-    connection.reconnectAttempts >= connection.maxReconnectAttempts
-  ) {
-    syncActive(connection);
-    return;
-  }
-
-  if (
     connection.mode === "active" &&
     connection.reconnectAttempts < connection.maxReconnectAttempts
   ) {
@@ -869,9 +864,9 @@ function handleDisconnect(connection) {
     return;
   }
 
-  if (connection.state.status !== "error") {
-    connection.state.status = "closed";
-  }
+  // out of retries: "error" only once we've actually given up, so callers
+  // waiting on the connection know it's not coming back
+  connection.state.status = connection.state.error ? "error" : "closed";
 
   syncActive(connection);
 }
@@ -1092,6 +1087,63 @@ export async function leaveServer(src, { deleteMessages = false } = {}) {
   return packet.val;
 }
 
+// opens a socket to a server (waking it from deep sleep if needed) and waits
+// until it's ready, for one-off actions like leaving a server from the manage
+// page. throws if it never comes up.
+export async function connectForAction(
+  server,
+  { roturToken = null, crackedUser = null } = {},
+  timeout = 15000,
+) {
+  const src = server.src;
+  let connection = connections.get(src);
+
+  if (!connection) {
+    stopSleepPoll(src);
+    connection = createConnection(server, roturToken, crackedUser);
+  }
+
+  const started = Date.now();
+
+  while (Date.now() - started < timeout) {
+    if (connections.get(src) !== connection) break;
+
+    const status = connection.state.status;
+    if (status === "ready") return connection;
+    if (status === "error" || status === "closed") break;
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+
+  if (connections.get(src) === connection && connection.state.status !== "ready") {
+    closeConnection(connection);
+  }
+
+  throw new Error(connection.state.error ?? `Couldn't connect to ${src}`);
+}
+
+// forgets a server's live connection and sleep poll
+export function dropServerConnection(src) {
+  stopSleepPoll(src);
+
+  const connection = connections.get(src);
+  if (connection) closeConnection(connection);
+}
+
+// acks every unread channel on a server that has a ready socket
+export function ackAllUnreads(src) {
+  const connection = connections.get(src);
+  if (!connection || connection.state.status !== "ready") return;
+
+  const serverUnreads = unreads.servers?.[src] ?? {};
+
+  for (const [channel, entry] of Object.entries(serverUnreads)) {
+    if (channel === "online") continue;
+    if (!(entry?.count > 0 || entry?.ping_count > 0)) continue;
+    sendOn(connection, { cmd: "unreads_ack", channel });
+  }
+}
+
 function handlePacketInner(connection, packet) {
   if (connection.mode === "active") {
     connection.ui?.emit(packet);
@@ -1184,14 +1236,16 @@ function handlePacketInner(connection, packet) {
     case "ready": {
       setUnreads("servers", connection.src, "online", true);
       connection.state.status = "ready";
+      connection.state.error = null;
       connection.reconnectAttempts = 0;
       const readyVal = packet.val ?? {};
       connection.state.me = packet.user ?? readyVal.user ?? null;
       connection.state.channels = packet.channels ?? readyVal.channels ?? [];
 
       const readyIdx = state.servers.findIndex((s) => s.src === connection.src);
-      if (readyIdx !== -1 && packet.session_token) {
-        setState("servers", readyIdx, "session_token", packet.session_token);
+      const sessionToken = packet.session_token ?? readyVal.session_token;
+      if (readyIdx !== -1 && sessionToken) {
+        setState("servers", readyIdx, "session_token", sessionToken);
       }
 
       while (connection.pending.length) {

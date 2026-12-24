@@ -85,7 +85,10 @@ import Spotlight from "./components/spotlight/Spotlight.jsx";
 import { updateClockOffset } from "./core/useMessageSigning.js";
 import { isEncryptedServer } from "./core/e2ee.js";
 import ServerJoinDialog from "./components/dialogs/ServerJoinDialog.jsx";
+import OnboardingDialog from "./components/onboardingDialog/OnboardingDialog.jsx";
+import { onboardingOpen, closeOnboarding, openOnboarding, shouldOnboard } from "./components/onboardingDialog/onboarding.js";
 import ServerBrowser from "./components/serverSidebar/discovery/ServerBrowser.jsx";
+import ManageServers from "./components/serverSidebar/manage/ManageServers.jsx";
 import Settings, { openSettings } from "./components/serverSidebar/settings/Settings.jsx";
 
 import {
@@ -120,6 +123,7 @@ import {
   openMessageLink,
   clearJoinUrl,
   switchToChannel,
+  connectFailed,
   thirdBarCollapsed,
   setThirdBarCollapsed,
   urlDeepLinkActive,
@@ -281,6 +285,11 @@ function App() {
   tempState.notify = notify;
 
   const [showLoader, setShowLoader] = createSignal(true);
+
+  createEffect(() => {
+    if (showLoader()) return;
+    if (shouldOnboard()) openOnboarding();
+  });
 
   onMount(async () => {
     const params = new URLSearchParams(window.location.search);
@@ -450,6 +459,8 @@ function App() {
     const current = state.current.server;
 
     if (!info || !current?.src) return;
+    // don't copy a previous connection's info onto the server we're switching to
+    if (info.src && info.src !== current.src) return;
 
     setState("servers", (s) => s.src === current.src, {
       icon: info.icon,
@@ -530,6 +541,9 @@ function App() {
     }
 
     conn.send({ cmd: "unreads_ack", channel });
+    if (!unreads.servers?.[serverSrc]) {
+      setUnreads("servers", serverSrc, {});
+    }
     setUnreads("servers", serverSrc, channel, { count: 0, ping_count: 0 });
   });
   createEffect(() => {
@@ -576,7 +590,7 @@ function App() {
   });
   const [fadeOut, setFadeOut] = createSignal(false);
   createEffect(() => {
-    if (loaded.done && !state.current.channel) {
+    if (loaded.done && conn.status() === "ready" && !state.current.channel) {
       const serverSrc = state.current.server?.src;
       const saved = serverSrc ? state.serverChannels?.[serverSrc] : null;
       const first = (conn.channels?.() ?? []).find(
@@ -592,17 +606,18 @@ function App() {
     }
   });
   createEffect(async () => {
-    if (loaded.done && state.current.channel) {
-      setFadeOut(true);
-      if (tempState.conn?.me() && !tempState.conn.me().friends)
-        tempState.conn.me().friends = (
-          await tempState?.rotur?.friends?.list()?.catch(() => null)
-        )?.friends;
+    const ready = loaded.done && !!state.current.channel;
+    if (!ready && !connectFailed()) return;
 
-      setTimeout(() => {
-        setShowLoader(false);
-      }, 300);
-    }
+    setFadeOut(true);
+    if (ready && tempState.conn?.me() && !tempState.conn.me().friends)
+      tempState.conn.me().friends = (
+        await tempState?.rotur?.friends?.list()?.catch(() => null)
+      )?.friends;
+
+    setTimeout(() => {
+      setShowLoader(false);
+    }, 300);
   });
 
   createEffect(() => {
@@ -619,17 +634,9 @@ function App() {
   function selectServer(server) {
     const src = server.src || server.url;
     setState("current", "inFavorites", false);
+    setState("current", "channel_type", "");
     if (state.current.server?.src === src && conn.status() === "ready") return;
-    setState("current", {
-      server: server.src ? server : { ...server, src },
-      channel: null,
-      channel_type: "",
-      thread: null,
-    });
-    const token = tempState.rotur?.token;
-    token
-      ? conn.connect(server.src ? server : { ...server, src }, token)
-      : conn.connectCracked(server.src ? server : { ...server, src }, { username: "guest", password: "guest" });
+    switchToChannel(server.src ? server : { ...server, src }, null);
   }
 
   createEffect(() => {
@@ -722,6 +729,9 @@ function App() {
               expanded={serverBarWidth() > 150}
               onOpenDiscovery={() =>
                 setActivePage((p) => (p === "discovery" ? null : "discovery"))
+              }
+              onOpenManage={() =>
+                setActivePage((p) => (p === "manage" ? null : "manage"))
               }
               onOpenSettings={(id = "general") => {
                 if (activePage() === "settings") {
@@ -836,7 +846,9 @@ function App() {
               <Show when={!state.current?.channel_type?.startsWith("dms_")}>
                 <Show when={serverReady()} fallback={
                   <div class="empty_state fill y">
-                    <span class="loader_spinner"></span>
+                    <Show when={!connectFailed()}>
+                      <span class="loader_spinner"></span>
+                    </Show>
                     <span class="loaderText">
                       {currentServerName() || state.current.server?.src}
                       {statusLabel() ? `: ${statusLabel()}` : ""}
@@ -1049,6 +1061,9 @@ function App() {
               }}
             />
           </Show>
+          <Show when={activePage() === "manage"}>
+            <ManageServers />
+          </Show>
           <Show when={activePage() === "settings"}>
             <Settings />
           </Show>
@@ -1070,6 +1085,9 @@ function App() {
       <ContextMenu />
       <Spotlight />
       <Tooltip />
+      <Show when={onboardingOpen()}>
+        <OnboardingDialog onClose={closeOnboarding} />
+      </Show>
       <NotificationContainer />
       <ServerJoinDialog
         join={pendingServerJoin()}

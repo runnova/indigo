@@ -15,7 +15,7 @@ async function fetchServerInfo(baseUrl) {
   }
 }
 
-async function fetchServers() {
+export async function fetchServers() {
   const urls = [
     "https://originchats.com/discovery.json",
     "https://discovery.host.originchats.com/discovery.json",
