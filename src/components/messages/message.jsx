@@ -369,10 +369,42 @@ export function Message(props) {
   );
   const blockedMode = () => state.settings.blockedMessages || "collapsed";
 
+  const originalContent = () => props.original?.content ?? null;
+  const [showOriginal, setShowOriginal] = createSignal(false);
+
+  // an edit by someone other than the author, unless the user asked to ignore it
+  const thirdPartyEdit = createMemo(() => {
+    const editor = props.edited_by;
+    if (!props.edited || !editor || props.webhook) return null;
+    if (editor.toLowerCase() === (props.username ?? "").toLowerCase()) return null;
+
+    const ignored = String(state.settings.thirdPartyEditIgnore ?? "")
+      .split(",")
+      .map((name) => name.trim().toLowerCase())
+      .filter(Boolean);
+    if (ignored.includes(editor.toLowerCase())) return { editor, mode: "ignore" };
+
+    return { editor, mode: state.settings.thirdPartyEdits || "newest" };
+  });
+
+  // only an ignored edit we can actually undo can be ignored
+  const ignoringEdit = () =>
+    thirdPartyEdit()?.mode === "ignore" && originalContent() != null;
+  const editingInLines = () =>
+    thirdPartyEdit()?.mode === "lines" && originalContent() != null;
+
+  const effectiveContent = () => {
+    const original = originalContent();
+    if (original == null) return props.content;
+    if (ignoringEdit()) return original;
+    if (editingInLines()) return props.content;
+    return showOriginal() && thirdPartyEdit() ? original : props.content;
+  };
+
   const shownContent = () =>
     props.e2ee?.state === "untrusted" && revealed()
       ? props.e2ee.reveal
-      : props.content;
+      : effectiveContent();
 
   const e2eeTooltip = () =>
     props.e2ee.state === "ok"
@@ -390,12 +422,13 @@ export function Message(props) {
   let textRef;
   const [isLong, setIsLong] = createSignal(false);
 
-  const rendered = createMemo(() => {
-    const text = shownContent() || "";
-    return !state.settings.parseMarkdown
-      ? text
-      : parseMarkdown(text);
-  });
+  const renderText = (text) => {
+    const value = text || "";
+    return !state.settings.parseMarkdown ? value : parseMarkdown(value);
+  };
+
+  const rendered = createMemo(() => renderText(shownContent()));
+  const renderedOriginal = createMemo(() => renderText(originalContent()));
 
   createEffect(() => {
     rendered();
@@ -635,12 +668,6 @@ export function Message(props) {
                           data-tooltip-icon={roleIcon().icon}
                         />
                       </Show>
-                      <Show when={props.e2ee}>
-                        <HiOutlineLockClosed
-                          style={{ color: e2eeColor() }}
-                          data-tooltip={e2eeTooltip()}
-                        />
-                      </Show>
                     </div>
                     <div
                       class="time"
@@ -685,7 +712,15 @@ export function Message(props) {
                   when={props.editing}
                   fallback={
                     <div class={`message_text ${isLong() && !expanded() ? "collapsed" : ""}`}>
-                      <div class="text" ref={textRef}>{rendered()}</div>
+                      <Show
+                        when={editingInLines()}
+                        fallback={<div class="text" ref={textRef}>{rendered()}</div>}
+                      >
+                        <div class="third_party_lines">
+                          <div class="text third_party_old">{renderedOriginal()}</div>
+                          <div class="text" ref={textRef}>{rendered()}</div>
+                        </div>
+                      </Show>
                       <Show
                         when={props.e2ee?.state === "untrusted" && !revealed()}
                       >
@@ -714,9 +749,13 @@ export function Message(props) {
                           )}
                         </a>
                       </Show>
-                      <Show when={props.edited}>
+                      <Show when={props.edited && !ignoringEdit()}>
                         <HiOutlinePencil
-                          data-tooltip={"Edited:" + timeAgo(props.edited_at)}
+                          data-tooltip={
+                            thirdPartyEdit()
+                              ? `Edited by ${thirdPartyEdit().editor}: ${timeAgo(props.edited_at)}`
+                              : "Edited:" + timeAgo(props.edited_at)
+                          }
                           class="edited_marker"
                         />
                       </Show>
@@ -762,6 +801,25 @@ export function Message(props) {
                       Edit
                     </a>
                   </small>
+                </Show>
+
+                <Show when={ignoringEdit() ? null : thirdPartyEdit()}>
+                  {(edit) => (
+                    <div class="third_party_edit">
+                      <span>Edited by {edit().editor}</span>
+                      <Show
+                        when={edit().mode !== "lines" && originalContent() != null}
+                      >
+                        <button
+                          type="button"
+                          class="third_party_edit_toggle"
+                          onClick={() => setShowOriginal((value) => !value)}
+                        >
+                          {showOriginal() ? "Show latest" : "Show original"}
+                        </button>
+                      </Show>
+                    </div>
+                  )}
                 </Show>
 
                 <Show when={props.attachments?.length}>

@@ -26,7 +26,7 @@ import { fetchCosmeticsForUsers } from "./core/cosmetics.js";
 
 import {
   pendingMessages,
-  resolvePending,
+  resolvePendingIn,
   dismissPending,
   retryPending,
 } from "./core/pendingQueue.js";
@@ -273,6 +273,12 @@ export function VirtualMessageList(props) {
         (m.threadId ?? null) === (props.threadId ?? null),
     ),
   );
+
+  // The echo can turn up while this list is unmounted (settings open, another tab), and
+  // then its lastUpdate is gone. Settle pending against whatever the list shows instead.
+  createEffect(() => {
+    resolvePendingIn(messages(), props.channel, props.serverSrc, props.threadId);
+  });
 
   const getAllMessages = () => messages();
 
@@ -837,7 +843,6 @@ export function VirtualMessageList(props) {
       }
 
       if (update.type === "append") {
-        resolvePending(update.message, props.channel, props.serverSrc);
         setUnreadDividerId(null);
 
         if (scrollLocked()) {
@@ -884,8 +889,6 @@ export function VirtualMessageList(props) {
         restoreAnchor(anchor);
         return;
       }
-
-      if (update.message) resolvePending(update.message, props.channel, props.serverSrc);
 
       rebuildSectionsFromMessages(false);
 
@@ -1109,6 +1112,8 @@ export function VirtualMessageList(props) {
                               deleted={msg()?.deleted}
                               edited={msg()?.edited}
                               edited_at={msg()?.edited_at}
+                              edited_by={msg()?.edited_by}
+                              original={msg()?.original}
                               editing={state.editing?.id === msg()?.id}
                               signed={
                                 msg().__fake

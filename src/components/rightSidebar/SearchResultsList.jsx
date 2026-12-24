@@ -316,6 +316,10 @@ export default function SearchResultsList(props) {
               username={msg.user}
               avatar={`https://avatars.rotur.dev/${msg.user}`}
               content={msg.content}
+              edited={msg.edited}
+              edited_at={msg.edited_at}
+              edited_by={msg.edited_by}
+              original={msg.original}
               attachments={msg.attachments}
               reactions={msg.reactions}
               reply={msg.reply}

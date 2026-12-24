@@ -130,7 +130,8 @@ export function MessageActions(props) {
               "message",
               rect.left,
               rect.bottom,
-              e.currentTarget,
+              e.currentTarget.closest('[data-context="message"]') ??
+                e.currentTarget,
             );
           }}
         >

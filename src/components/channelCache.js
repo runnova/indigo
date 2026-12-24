@@ -1,4 +1,5 @@
 import { applyReactionToMessage, isReactionEvent, parseReactionEvent } from "../core/reactionEvents.js";
+import { applyMessageEdit } from "../core/messageEdits.js";
 import {
   readStoredChannel,
   writeStoredChannel,
@@ -184,22 +185,7 @@ function reduceEntry(entry, event, messageLogger) {
       if (event.id == null) return null;
       const inc = event.message ?? event.val ?? event.data ?? {};
       const next = msgs.map((m) =>
-        m.id !== event.id
-          ? m
-          : {
-              ...m,
-              content: inc.content ?? m.content,
-              attachments: inc.attachments ?? m.attachments ?? [],
-              embeds: inc.embeds ?? m.embeds ?? [],
-              edited: true,
-              edited_at: inc.edited_at ?? m.edited_at,
-              edited_by: inc.edited_by ?? null,
-              author_id: inc.author_id ?? null,
-              key_id: inc.key_id ?? null,
-              certificate: inc.certificate ?? null,
-              signature: inc.signature ?? null,
-              signed_at: inc.signed_at ?? null,
-            },
+        m.id !== event.id ? m : applyMessageEdit(m, inc),
       );
       return { messages: next, hasOlder };
     }

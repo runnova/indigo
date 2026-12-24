@@ -215,6 +215,13 @@ class SystemContextMenu {
     const activeMenu = getActiveMenu();
     if (!activeMenu) return;
 
+    // A click inside the menu can re-render its contents before it reaches
+    // document (e.g. mobile submenu screens), detaching e.target. Use the
+    // path the event was dispatched along so those aren't treated as outside.
+    const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+    if (activeMenu.menuRef && path.includes(activeMenu.menuRef)) return;
+    if (activeMenu.contextElement && path.includes(activeMenu.contextElement)) return;
+
     if (activeMenu.menuRef?.contains(e.target)) return;
     if (activeMenu.contextElement?.contains(e.target)) return;
 

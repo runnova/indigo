@@ -10,6 +10,7 @@ import {
   isReactionEvent,
   parseReactionEvent,
 } from "./reactionEvents.js";
+import { applyMessageEdit } from "./messageEdits.js";
 import {
   cacheKey,
   getCached,
@@ -617,18 +618,7 @@ export function createChannelMessages({
         if (message.id !== id) return message;
 
         return {
-          ...message,
-          attachments: incoming.attachments ?? message.attachments ?? [],
-          embeds: incoming.embeds ?? message.embeds ?? [],
-          edited: true,
-          edited_at: incoming.edited_at ?? message.edited_at,
-          edited_by: incoming.edited_by ?? null,
-          author_id: incoming.author_id ?? null,
-          key_id: incoming.key_id ?? null,
-          certificate: incoming.certificate ?? null,
-          signature: incoming.signature ?? null,
-          signed_at: incoming.signed_at ?? null,
-          content: incoming.content ?? message.content,
+          ...applyMessageEdit(message, incoming),
           // new text comes with its own answers, even when that's none
           sealed: hasContent ? incoming.sealed : message.sealed,
           e2ee: hasContent ? incoming.e2ee : message.e2ee,

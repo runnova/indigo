@@ -29,8 +29,8 @@ import { isUserBlocked, blockUser, unblockUser } from "./blocked.js";
 import SystemContextMenu from "../components/Systemcontextmenu.js";
 import { setState, state, switchToChannel, tempState } from "../App.jsx";
 import { isChannelPinned, togglePinChannel, setUnreads } from "../state.js";
-import { getMessageById, addFakeMessage } from "../scrolling.jsx";
-import { reconnectServer } from "./server_connection.jsx";
+import { getMessageById } from "../scrolling.jsx";
+import { reconnectServer, leaveServer } from "./server_connection.jsx";
 import {
   generateQuoteImage,
   canvasToBlob,
@@ -53,6 +53,39 @@ const removeServer = (src) => {
   setState("servers", (servers) =>
     servers.filter((server) => server.src !== src),
   );
+};
+
+const leaveServerAndForget = async (src) => {
+  const server = state.servers.find((s) => s.src === src);
+  const name = server?.name ?? src;
+
+  const confirmed = await window.confirm({
+    title: `Leave ${name}?`,
+    description: `Are you sure you want to leave ${name}?`,
+    checkbox: {
+      label: "Delete my messages",
+      checked: true,
+    },
+  });
+  if (!confirmed?.ok) return;
+
+  const val = await leaveServer(src, { deleteMessages: confirmed.checked });
+  const deleted = val?.messages_deleted ?? 0;
+  const wasCurrent = state.current.server?.src === src;
+
+  removeServer(src);
+
+  if (wasCurrent) {
+    const next = state.servers[0];
+    if (next) await switchToChannel(next.src, null);
+    else setState("current", { server: null, channel: null, thread: null });
+  }
+
+  tempState.notify({
+    text: deleted
+      ? `Left ${name} and deleted ${deleted} message${deleted === 1 ? "" : "s"}.`
+      : `Left ${name}.`,
+  });
 };
 
 const moveServerBy = (src, dir) => {
@@ -227,12 +260,7 @@ SystemContextMenu.init([
             icon: HiOutlineTrash,
             color: "#ff99a3",
             fn: (el) => {
-              const msg = getMessageById(el.dataset.id);
-              addFakeMessage({
-                user: "Indigo",
-                avatar: "/icon_small.svg",
-                content: `\`\`\`json\n${JSON.stringify(msg, null, 2)}\n\`\`\`\n-# Only you can see this.`,
-              });
+              removeServer(el.dataset.src);
             },
           },
           {
@@ -254,8 +282,15 @@ SystemContextMenu.init([
         label: "Leave server",
         icon: HiOutlineTrash,
         color: "#ff99a3",
-        fn: (el) => {
-          removeServer(el.dataset.src);
+        fn: async (el) => {
+          try {
+            await leaveServerAndForget(el.dataset.src);
+          } catch (err) {
+            tempState.notify({
+              icon: "error",
+              text: `Couldn't leave the server: ${err?.message ?? err}`,
+            });
+          }
         },
       },
     ],
@@ -606,12 +641,33 @@ SystemContextMenu.init([
         icon: HiOutlineLanguage,
         fn: async (el) => {
           const target = state.settings.translateLanguage || "en";
-          const textElement = el.querySelector(".text");
-          const originalText = textElement.innerText;
+          const messageEl = el.closest?.('[data-context="message"]') ?? el;
+          const textElement = messageEl.querySelector(".text");
+          const textContainer = messageEl.querySelector(".message_text");
+          if (!textElement || !textContainer) return;
 
-          textElement.innerText = await translateText(originalText, target);
+          const originalText =
+            textElement.dataset.originalText ?? textElement.innerText;
+
+          let translated;
+          try {
+            translated = await translateText(originalText, target);
+          } catch (err) {
+            console.error("Failed to translate message:", err);
+            tempState.notify({
+              icon: "error",
+              text: `Couldn't translate: ${err?.message ?? err}`,
+            });
+            return;
+          }
+
+          textElement.dataset.originalText = originalText;
+          textElement.innerText = translated;
+
+          textContainer.querySelector(".translate_notice")?.remove();
 
           const notice = document.createElement("small");
+          notice.className = "translate_notice";
           notice.innerText = `Translated to ${translateLanguageName(target)}`;
           notice.style.opacity = ".5";
           notice.style.cursor = "pointer";
@@ -619,10 +675,11 @@ SystemContextMenu.init([
 
           notice.onclick = () => {
             textElement.innerText = originalText;
+            delete textElement.dataset.originalText;
             notice.remove();
           };
 
-          el.querySelector(".message_text").appendChild(notice);
+          textContainer.appendChild(notice);
         },
       },
       { special: "hr" },

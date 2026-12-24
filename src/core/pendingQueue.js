@@ -64,18 +64,23 @@ export function updatePending(id, patch) {
 const connectionReady = (item) =>
   !!item.serverSrc && getConnectionView(item.serverSrc)?.status?.() === "ready";
 
-export function resolvePending(message, channel, serverSrc) {
-  if (!message) return;
-  const match = pending.find(
-    (p) =>
-      p.status !== "queued" &&
-      (serverSrc === undefined || p.serverSrc === serverSrc) &&
-      p.channel === channel &&
-      p.user === message.user &&
-      p.sentContent != null &&
-      p.sentContent === (message.sealed ?? message.content),
-  );
-  if (match) removePending(match.id);
+/**
+ * Settles pending messages that have shown up in a list, including one whose echo
+ * turned up while the list wasn't mounted (settings open, another tab) and its lastUpdate was missed.
+ */
+export function resolvePendingIn(messages, channel, serverSrc, threadId) {
+  if (!messages?.length || !pending.length) return;
+  const done = [];
+  for (const p of pending) {
+    if (p.status === "queued" || p.sentContent == null) continue;
+    if (serverSrc !== undefined && p.serverSrc !== serverSrc) continue;
+    if (p.channel !== channel) continue;
+    if ((p.threadId ?? null) !== (threadId ?? null)) continue;
+    if (messages.some((m) => m.user === p.user && p.sentContent === (m.sealed ?? m.content))) {
+      done.push(p.id);
+    }
+  }
+  if (done.length) setPending((list) => list.filter((m) => !done.includes(m.id)));
 }
 
 export function retryPending(id) {

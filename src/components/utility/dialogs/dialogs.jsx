@@ -18,10 +18,18 @@ const Dialog = (props) => {
   let dialog;
   let input;
   let select;
+  let check;
   let ok;
 
   const end = (value) => {
-    props.resolve(value);
+    props.resolve(
+      props.checkbox && value != null
+        ? {
+            ...(typeof value === "object" ? value : { option: value }),
+            checked: !!check?.checked,
+          }
+        : value,
+    );
     dialog.close();
   };
 
@@ -62,6 +70,17 @@ const Dialog = (props) => {
       >
         {props.title && <h3>{props.title}</h3>}
         {props.description != null && <p>{props.description}</p>}
+
+        {props.checkbox && (
+          <label class="dlg_check">
+            <input
+              type="checkbox"
+              ref={check}
+              checked={props.checkbox.checked}
+            />
+            <span>{props.checkbox.label}</span>
+          </label>
+        )}
 
         {props.field && <input ref={input} {...props.field} />}
 
@@ -134,7 +153,15 @@ window.confirm = (a, b) => {
     ...o,
     options: o.options ?? OKC,
     pick: o.options?.length > 3,
-  }).then((r) => (o.options ? r : r == "ok"));
+  }).then((r) => {
+    if (!r) return false;
+
+    if (o.checkbox) {
+      return o.options ? r : { ok: r.option == "ok", checked: !!r.checked };
+    }
+
+    return o.options ? r : r == "ok";
+  });
 };
 
 window.ask = (a, v) => {

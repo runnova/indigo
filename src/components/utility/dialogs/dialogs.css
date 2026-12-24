@@ -73,6 +73,23 @@
     border-radius: var(--br-mid);
     padding: .3em .5em;
 }
+.dlg .dlg_check {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    color: var(--fg-dim);
+    cursor: pointer;
+}
+.dlg .dlg_check input {
+    flex: none;
+    width: 1.1em;
+    height: 1.1em;
+    margin: 0;
+    padding: 0;
+    background: none;
+    accent-color: var(--hl-one);
+    cursor: pointer;
+}
 .dlg :focus-visible {
     border-radius: var(--br-mid);
     background-color: var(--bg-one);

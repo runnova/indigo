@@ -1032,8 +1032,64 @@ export function patchConnectionMembers(username, patch) {
 }
 
 function handlePacket(connection, packet) {
+  resolveWaiters(connection, packet);
   handlePacketInner(connection, packet);
   connection.view?.emit(packet);
+}
+
+function waitForPacket(connection, match, timeout = 15000) {
+  return new Promise((resolve, reject) => {
+    const waiter = { match, resolve };
+
+    waiter.timer = setTimeout(() => {
+      connection.waiters = (connection.waiters ?? []).filter(
+        (w) => w !== waiter,
+      );
+      reject(new Error("Timed out waiting for the server"));
+    }, timeout);
+
+    connection.waiters = [...(connection.waiters ?? []), waiter];
+  });
+}
+
+function resolveWaiters(connection, packet) {
+  if (!connection.waiters?.length) return;
+
+  for (const waiter of [...connection.waiters]) {
+    if (!waiter.match(packet)) continue;
+
+    clearTimeout(waiter.timer);
+    connection.waiters = connection.waiters.filter((w) => w !== waiter);
+    waiter.resolve(packet);
+  }
+}
+
+const isLeaveReply = (packet) =>
+  packet.cmd === "user_leave" &&
+  (!!packet.val?.user || packet.val?.messages_deleted !== undefined);
+
+export async function leaveServer(src, { deleteMessages = false } = {}) {
+  const connection = connections.get(src);
+
+  if (!connection) throw new Error("not connected to that server");
+
+  const status = connection.state.status;
+  if (status === "error" || status === "closed") {
+    throw new Error(connection.state.error ?? "not connected to that server");
+  }
+
+  const reply = waitForPacket(connection, isLeaveReply);
+
+  sendOn(connection, { cmd: "user_leave", delete_messages: deleteMessages });
+
+  const packet = await reply;
+
+  // the server drops the socket right after the reply; don't reconnect to a
+  // server we are no longer a member of
+  connection.reconnectAttempts = connection.maxReconnectAttempts;
+  if (connection.mode !== "active") closeConnection(connection);
+
+  return packet.val;
 }
 
 function handlePacketInner(connection, packet) {

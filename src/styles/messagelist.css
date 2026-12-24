@@ -557,6 +557,39 @@
     margin-left: 0.5em;
 }
 
+.third_party_edit {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    margin-top: 0.15em;
+    font-size: 0.75em;
+    color: var(--fg-dim);
+    opacity: 0.8;
+}
+
+.third_party_edit_toggle {
+    padding: 0;
+    cursor: pointer;
+    color: inherit;
+    text-decoration: underline;
+    background: none;
+}
+
+.third_party_edit_toggle:hover {
+    color: var(--fg-one);
+}
+
+.third_party_lines {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15em;
+    width: 100%;
+}
+
+.third_party_lines .third_party_old {
+    opacity: 0.5;
+}
+
 .username {
     cursor: pointer;
     display: flex;

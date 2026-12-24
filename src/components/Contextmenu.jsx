@@ -1,11 +1,30 @@
-import { Show, For, createSignal, onCleanup } from "solid-js";
-import { HiSolidChevronRight } from "solid-icons/hi";
+import { Show, For, createEffect, createSignal, on, onCleanup } from "solid-js";
+import { HiOutlineChevronLeft, HiSolidChevronRight } from "solid-icons/hi";
 import SystemContextMenu, { menuState } from "./Systemcontextmenu";
 import { isMobile } from "../state.js";
 
 function MenuList(props) {
   return (
     <div class={props.class} style={props.style} ref={props.ref}>
+      <Show when={props.mobile && props.backLabel}>
+        <button
+          type="button"
+          class="scm-item scm-back"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            props.onBack?.();
+          }}
+        >
+          <span class="scm-item-content">
+            <span class="scm-item-icon">
+              <HiOutlineChevronLeft />
+            </span>
+            <span class="scm-item-label">{props.backLabel}</span>
+          </span>
+        </button>
+      </Show>
+
       <For each={props.actions}>
         {(action) => (
           <Show
@@ -47,6 +66,8 @@ function MenuList(props) {
               <SubmenuItem
                 action={action}
                 contextElement={props.contextElement}
+                mobile={props.mobile}
+                onOpen={props.onOpenSubmenu}
               />
             </Show>
           </Show>
@@ -142,21 +163,23 @@ function SubmenuItem(props) {
     }
   };
 
-  const handleTouchStart = (e) => {
-    if (isMobile()) {
+  const activate = (e) => {
+    if (props.mobile) {
       e.preventDefault();
-      toggleSubmenu(e);
+      e.stopPropagation();
+      props.onOpen?.(props.action);
+      return;
     }
+    toggleSubmenu(e);
   };
 
   return (
     <div
       class="scm-submenu-wrapper"
       ref={(el) => (wrapperEl = el)}
-      onMouseEnter={openSubmenu}
-      onMouseLeave={closeSubmenu}
-      onClick={toggleSubmenu}
-      onTouchStart={handleTouchStart}
+      onMouseEnter={props.mobile ? undefined : openSubmenu}
+      onMouseLeave={props.mobile ? undefined : closeSubmenu}
+      onClick={activate}
     >
       <button
         class="scm-item scm-submenu-button"
@@ -175,7 +198,7 @@ function SubmenuItem(props) {
         <HiSolidChevronRight class="scm-submenu-chevron" />
       </button>
 
-      <Show when={open()}>
+      <Show when={!props.mobile && open()}>
         <MenuList
           class={[
             "scm-menu",
@@ -195,6 +218,30 @@ function SubmenuItem(props) {
 }
 
 export default function ContextMenu() {
+  // On mobile submenus open as a new screen in the same sheet.
+  const [stack, setStack] = createSignal([]);
+
+  // Any new or closed menu starts back at the root screen.
+  createEffect(
+    on(
+      () => [menuState.open, menuState.actions],
+      () => setStack([]),
+    ),
+  );
+
+  const screen = () => stack()[stack().length - 1];
+
+  const openSubmenu = (action) => {
+    const label =
+      typeof action.label === "function"
+        ? action.label(menuState.contextElement)
+        : action.label;
+
+    setStack((s) => [...s, { label, actions: action.actions }]);
+  };
+
+  const goBack = () => setStack((s) => s.slice(0, -1));
+
   return (
     <Show when={menuState.open}>
       <MenuList
@@ -204,9 +251,13 @@ export default function ContextMenu() {
           left: `${menuState.x}px`,
           top: `${menuState.y}px`,
         }}
-        actions={menuState.actions}
+        actions={screen()?.actions ?? menuState.actions}
         contextElement={menuState.contextElement}
         ref={(el) => SystemContextMenu.instance.setMenuRef(el)}
+        mobile={isMobile()}
+        backLabel={screen()?.label}
+        onBack={goBack}
+        onOpenSubmenu={openSubmenu}
       />
     </Show>
   );

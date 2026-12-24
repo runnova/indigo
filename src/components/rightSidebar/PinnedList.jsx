@@ -50,6 +50,10 @@ export default function PinnedList(props) {
             }}
             username={msg.user}
             content={msg.content}
+            edited={msg.edited}
+            edited_at={msg.edited_at}
+            edited_by={msg.edited_by}
+            original={msg.original}
             attachments={msg.attachments}
             avatar={`https://avatars.rotur.dev/${msg.user}`}
             reactions={msg.reactions}

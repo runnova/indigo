@@ -304,43 +304,15 @@
             }
         }
 
-        & .scm-submenu {
-            position: fixed !important;
-            bottom: 1em;
-            left: 1em !important;
-            width: calc(100% - 2.5em);
-            top: auto !important;
-            right: auto !important;
-            border: none;
-            border-radius: 1em 1em 0 0;
-            background-color: var(--bg-two);
-            box-shadow: 0 0 1em black;
-            z-index: 10000;
-            outline: 1em solid var(--bg-two);
-            &::before {
-                background-color: var(--diff-three);
-                content: "";
-                position: absolute;
-                top: -0.7em;
-                height: 3px;
-                width: 2em;
-                left: calc(50% - 1em);
-            }
+        & .scm-back {
+            color: var(--fg-two);
+            margin-bottom: 0.3em;
+            border-bottom: 1px solid var(--diff-three);
+            border-radius: 0.6em 0.6em 0 0;
         }
 
-        & .scm-submenu--left {
-            left: 1em !important;
-            right: auto !important;
-        }
-
-        & .scm-submenu--up {
-            bottom: auto !important;
-            top: 1em !important;
-            border-radius: 0 0 1em 1em;
-            &::before {
-                top: auto;
-                bottom: -0.7em;
-            }
+        & .scm-submenu-button {
+            justify-content: space-between;
         }
     }
 

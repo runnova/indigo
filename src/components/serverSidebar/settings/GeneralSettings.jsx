@@ -121,6 +121,27 @@ export function GeneralSettings() {
 
       <div class="settings_item x">
         <div class="settings_section_label y">
+          <span>Third-party edits</span>
+          <small>How to show a message someone else edited.</small>
+        </div>
+        <SettingSelect setting="thirdPartyEdits">
+          <option value="newest">Only newest edit</option>
+          <option value="lines">New line, old one dimmed</option>
+          <option value="ignore">Ignore them</option>
+        </SettingSelect>
+      </div>
+      <div class="settings_item x">
+        <div class="settings_section_label y">
+          <span>Third-party edit ignore list</span>
+          <small>
+            Usernames whose edits are always ignored, comma separated.
+          </small>
+        </div>
+        <SettingInput setting="thirdPartyEditIgnore" />
+      </div>
+
+      <div class="settings_item x">
+        <div class="settings_section_label y">
           <span>Translate language</span>
           <small>Language the message context menu translates into.</small>
         </div>
