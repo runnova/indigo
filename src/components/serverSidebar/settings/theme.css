@@ -246,6 +246,11 @@
     width: calc(100% - 1.4em);
     background-color: var(--bg-two);
     padding: 0.7em;
+    height: 150px;
+    transition: height .5s cubic-bezier(0.05, 0.7, 0.1, 1.0);
+    &:focus {
+        height: 50vh;
+    }
 }
 
 .theme-actions {

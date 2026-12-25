@@ -26,6 +26,7 @@ export default function UserDisplay(props) {
 
   const toggle = () => {
     const value = !expanded();
+    if (value) setAccounts(getAccounts());
     setExpanded(value);
     props.onExpand?.(value);
   };

@@ -114,8 +114,8 @@ export function saveAccount({ username, pfp, data }) {
   }
 
   const deduped = accounts.filter(
-    (a, idx) =>
-      idx === existingIdx ||
+    (a) =>
+      a === entry ||
       (a.data?.access_token !== data.access_token &&
         (cleanName === "Unknown" ||
           a.username?.toLowerCase() !== normalizedName)),
@@ -294,9 +294,39 @@ export async function addAccountWithSignIn() {
   }
 }
 
-export function addAccountWithToken(rawToken) {
+export async function addAccountWithToken(rawToken) {
   const token = rawToken?.trim();
   if (!token) return;
+
+  if (tempState.rotur?.useToken) {
+    const prevData = getActiveAccountData();
+    switchingAccount = true;
+    try {
+      syncActiveAccountData();
+      await tempState.rotur.useToken(token, false);
+      const data = getActiveAccountData();
+      if (data?.access_token) {
+        saveAccount({
+          username: data.user?.username || "Token Account",
+          pfp: data.user?.avatar,
+          data,
+        });
+        await switchAccount(data.access_token);
+      }
+      return;
+    } catch (err) {
+      if (prevData) {
+        setActiveAccountData(prevData);
+        await flushStorage();
+        window.location.reload();
+      }
+      throw err;
+    } finally {
+      setTimeout(() => {
+        switchingAccount = false;
+      }, 1000);
+    }
+  }
 
   const data = { access_token: token };
 

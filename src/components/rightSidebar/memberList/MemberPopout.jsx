@@ -160,7 +160,7 @@ export default function MemberPopout() {
                 "--secondary": user.theme?.secondary,
                 "--tertiary": user.theme?.tertiary,
                 "--text": user.theme?.text,
-                "z-index": "11",
+                "z-index": "100",
                 transition: ".3s cubic-bezier(0.34, 1.56, 0.64, 1)",
               }}
             >

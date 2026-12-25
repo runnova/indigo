@@ -1,4 +1,5 @@
 import { For, createResource, createSignal, Show } from "solid-js";
+import { afterPaint } from "../../core/afterPaint.js";
 import { setPreview } from "../../App";
 import { formatDate, formatDateTime, formatTime } from "../../core/formatTimestamp.js";
 import { openPopout } from "../rightSidebar/memberList/popout.jsx";
@@ -77,6 +78,8 @@ export function Embed(props) {
   }
 
   const [isHorizontal, setIsHorizontal] = createSignal(false);
+  const [ready, setReady] = createSignal(false);
+  afterPaint(() => setReady(true));
 
   return (
     <a
@@ -137,15 +140,19 @@ export function Embed(props) {
       >
         {embed.image && (
           <div class="embed_timestamp">
+          <Show when={ready()}>
             <img
               class="embed_image"
               src={embed.image.url}
               alt=""
+              loading="lazy"
+              decoding="async"
               onLoad={(e) => {
                 const img = e.currentTarget;
                 setIsHorizontal(img.naturalWidth / img.naturalHeight >= 1.5);
               }}
             />
+          </Show>
           </div>
         )}
       </div>
@@ -154,6 +161,8 @@ export function Embed(props) {
 }
 
 function EmbeddedLink(props) {
+  const [ready, setReady] = createSignal(false);
+  afterPaint(() => setReady(true));
   const [info] = createResource(
     () => props.url,
     async (url, { signal }) => {
@@ -188,14 +197,17 @@ function EmbeddedLink(props) {
 
         if (mime.startsWith("image/")) {
           return (
-            <img
-              src={props.url}
-              data-context="attachment"
-              alt=""
-              class="embedded_image"
-              loading="lazy"
-              onClick={() => setPreview({ src: props.url, type: mime })}
-            />
+            <Show when={ready()}>
+              <img
+                src={props.url}
+                data-context="attachment"
+                alt=""
+                class="embedded_image"
+                loading="lazy"
+                decoding="async"
+                onClick={() => setPreview({ src: props.url, type: mime })}
+              />
+            </Show>
           );
         }
 

@@ -91,6 +91,7 @@ export function VirtualMessageList(props) {
   let bottomSpacerEl;
   let resizeObserver;
   let spacerObserver;
+  let resizeRaf = null;
   let shiftWindowRaf = null;
   let scrollToMessageTimeout;
   let hideTimer;
@@ -133,7 +134,11 @@ export function VirtualMessageList(props) {
   function attachResizeObserver(el) {
     resizeObserver?.disconnect();
     resizeObserver = new ResizeObserver(() => {
-      if (scrollLocked()) scrollToBottom(false);
+      if (resizeRaf != null) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = null;
+        if (scrollLocked()) scrollToBottom(false);
+      });
     });
     if (el) resizeObserver.observe(el);
     if (innerEl) resizeObserver.observe(innerEl);
@@ -182,6 +187,7 @@ export function VirtualMessageList(props) {
   onCleanup(() => {
     resizeObserver?.disconnect();
     spacerObserver?.disconnect();
+    if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
   });
   onCleanup(() => {
     if (shiftWindowRaf) cancelAnimationFrame(shiftWindowRaf);

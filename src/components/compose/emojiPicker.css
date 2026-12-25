@@ -212,8 +212,10 @@
   place-items: center;
   width: 16px;
   height: 16px;
-  font-size: 12px;
+  font-size: 20px;
   line-height: 1;
+  justify-content: center;
+  align-items: center;
 }
 
 .emoji_row {

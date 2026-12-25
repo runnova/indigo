@@ -3,6 +3,7 @@ import { For, createMemo, createSignal, createEffect } from "solid-js";
 import MemberItem from "./memberItem/MemberItem";
 import { HiOutlineArrowDown, HiOutlineArrowUp, HiOutlineMagnifyingGlass, HiOutlineXMark } from "solid-icons/hi";
 import { state } from "../../../state.js";
+import SearchBox from "../../utility/SearchBox.jsx";
 
 const MEMBER_EVENT_TYPES = new Set([
   "user_join",
@@ -69,24 +70,43 @@ export default function MemberList(props) {
     return props.conn.channels?.()?.find(ch => ch.name === channelName) ?? null;
   });
 
-  const allowedViewRoles = createMemo(() => {
+  // Same rules as the server's canRolesUse (db/channels/permissions.osl) and the official
+  // client's roleCheck: owners always see the channel, "user" or an empty allow list means
+  // everyone, and a role prefixed with "!" is denied (deny beats allow). No role hierarchy.
+  const viewRules = createMemo(() => {
     const channel = currentChannel();
-    if (!channel?.permissions?.view) return null;
+    const view = channel?.permissions?.view;
+    const list = Array.isArray(view)
+      ? view
+      : view?.user && Array.isArray(view.user)
+        ? view.user
+        : null;
+    if (!list) return null;
 
-    const view = channel.permissions.view;
-    if (Array.isArray(view)) return new Set(view);
-    if (view?.user && Array.isArray(view.user)) return new Set(view.user);
-    return null;
+    const allowed = [];
+    const denied = [];
+
+    for (const rule of list) {
+      if (typeof rule !== "string") continue;
+      if (rule.startsWith("!")) denied.push(rule.slice(1));
+      else allowed.push(rule);
+    }
+
+    const anyone = allowed.length === 0 || allowed.includes("user");
+    if (anyone && !denied.length) return null;
+
+    return { allowed: new Set(allowed), denied: new Set(denied), anyone };
   });
 
   const filteredMembers = createMemo(() => {
-    const allowedRoles = allowedViewRoles();
-    if (!allowedRoles) return members();
+    const rules = viewRules();
+    if (!rules) return members();
 
-    const currentRoles = roles();
     return members().filter(user => {
-      if (!user.roles || !user.roles.length) return false;
-      return user.roles.some(roleId => allowedRoles.has(roleId));
+      const userRoles = user.roles ?? [];
+      if (userRoles.includes("owner")) return true;
+      if (userRoles.some(role => rules.denied.has(role))) return false;
+      return rules.anyone || userRoles.some(role => rules.allowed.has(role));
     });
   });
 
@@ -314,17 +334,14 @@ export default function MemberList(props) {
 
       </div>
       {searchOpen() && (
-        <div class="searchbox x">
-          <input
-            type="text"
-            class="message_search_input"
-            placeholder="Search members..."
-            value={searchQuery()}
-            onInput={event => setSearchQuery(event.currentTarget.value)}
-            autofocus
-          />
-          <HiOutlineMagnifyingGlass />
-        </div>
+        <SearchBox
+          class="x"
+          inputClass="message_search_input"
+          placeholder="Search members..."
+          value={searchQuery()}
+          onInput={event => setSearchQuery(event.currentTarget.value)}
+          autofocus
+        />
       )}
       <For each={filteredSections()}>
         {section => {

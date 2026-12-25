@@ -20,6 +20,7 @@
 
 .topbar {
     border-bottom: var(--br-thicc) solid var(--diff-three);
+    background-color: var(--bg-one);
 }
 
 .third_bar {

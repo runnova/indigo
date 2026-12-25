@@ -31,8 +31,11 @@ import { isUserBlocked } from "../../core/blocked.js";
 import { timeAgo } from "../Utility.jsx";
 import { openVotersDialog } from "../utility/votersDialog/VotersDialog.jsx";
 import "./embeds/BeamEmbed.jsx";
+import { afterPaint } from "../../core/afterPaint.js";
 
 const SIZE_UNITS = ["B", "KB", "MB", "GB"];
+const EMPTY_IMAGE =
+  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const PICTOGRAPHIC = /\p{Extended_Pictographic}/u;
 const SIGN_TIMEOUT_MS = 10000;
 
@@ -173,14 +176,20 @@ function Attachment(props) {
   const file = props.file;
   const mime = file.mime_type;
   const open = (e) => previewFile(file, e.currentTarget, props.gallery);
+  const [ready, setReady] = createSignal(false);
+  onMount(() => {
+    const cancel = afterPaint(() => setReady(true));
+    onCleanup(cancel);
+  });
 
   if (mime?.startsWith("image/")) {
     return (
       <img
-        src={file.url}
+        src={ready() ? file.url : EMPTY_IMAGE}
         alt={file.name}
         class="attachment_image"
         loading="lazy"
+        decoding="async"
         data-context="attachment"
         onClick={open}
       />
@@ -191,8 +200,9 @@ function Attachment(props) {
     return (
       <video
         data-context="attachment"
-        src={file.url}
+        src={ready() ? file.url : undefined}
         class="attachment_video"
+        preload="none"
         controls
         onClick={open}
       />
@@ -203,7 +213,8 @@ function Attachment(props) {
     return (
       <audio
         data-context="attachment"
-        src={file.url}
+        src={ready() ? file.url : undefined}
+        preload="none"
         controls
         class="attachment_audio"
       />
@@ -569,6 +580,7 @@ export function Message(props) {
                           alt=""
                           class="pfp"
                           loading="lazy"
+                          decoding="async"
                         />
                         {props.interaction.username}
                       </div>
@@ -588,6 +600,7 @@ export function Message(props) {
                       alt=""
                       class="pfp"
                       loading="lazy"
+                      decoding="async"
                     />
                     {replyUser.user}
                   </div>
@@ -626,6 +639,7 @@ export function Message(props) {
                       alt=""
                       class={`pfp ${!props.renderOverlay ? "overlayless" : ""}`}
                       loading="lazy"
+                      decoding="async"
                     />
 
                     <Show when={props.renderOverlay && !props.webhook}>
@@ -634,6 +648,7 @@ export function Message(props) {
                         alt=""
                         class="overlay"
                         loading="lazy"
+                        decoding="async"
                       />
                     </Show>
                   </div>

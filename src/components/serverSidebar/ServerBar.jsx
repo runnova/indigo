@@ -24,9 +24,20 @@ import { showSpotlight } from "../spotlight/Spotlight.jsx";
 import { state } from "../../App.jsx";
 import { openFavorites } from "../../core/favorites.js";
 import { isVersionOutdated } from "./settings/VersionUpdate.jsx";
+import { getConnectionView } from "../../core/server_connection.jsx";
 
 const FALLBACK_ICON = HiOutlineChatBubbleOvalLeft;
 function ServerEntry(local) {
+  const connectionStatus = () => getConnectionView(local.src)?.status?.() ?? null;
+  const connecting = () => {
+    const status = connectionStatus();
+    return (
+      status === "connecting" ||
+      status === "handshake" ||
+      status === "authenticating"
+    );
+  };
+
   return (
     <Show when={local.server()}>
       <div
@@ -95,10 +106,18 @@ function ServerEntry(local) {
         <Show when={local.expanded}>
           <span class="server_name">{local.server().name}</span>
         </Show>
-        {!(
-          local.unreads.servers?.[local.src]?.online ||
-          local.currentServer?.src === local.src
-        ) && (
+        {connecting() && (
+          <div
+            class="server_loading_indicator"
+            role="status"
+            aria-label="Server connecting"
+          />
+        )}
+        {!connecting() &&
+          !(
+            local.unreads.servers?.[local.src]?.online ||
+            local.currentServer?.src === local.src
+          ) && (
           <svg
             xmlns="http://www.w3.org/2000/svg"
             width="24"

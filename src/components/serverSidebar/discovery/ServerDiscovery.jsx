@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createResource, createSignal, createEffect } from "solid-js";
-import { HiOutlineMagnifyingGlass } from "solid-icons/hi"
 import { timeAgo } from "../../Utility"
+import SearchBox from "../../utility/SearchBox.jsx";
 import "./style.css"
 
 const PINNED_URL = "indigo.host.originchats.com";
@@ -100,16 +100,12 @@ export default function ServerDiscovery(props) {
       <Show when={!servers.loading} fallback={<p>Loading...</p>}>
         <Show when={!servers.error} fallback={<p>Failed to load servers.</p>}>
           <div className="member_section_label">Explore public servers</div>
-          <div class="searchbox">
-            <input
-              type="text"
-              class="discovery_search"
-              placeholder="Search servers..."
-              value={search()}
-              onInput={(e) => setSearch(e.currentTarget.value)}
-            />
-            <HiOutlineMagnifyingGlass />
-          </div>
+          <SearchBox
+            inputClass="discovery_search"
+            placeholder="Search servers..."
+            value={search()}
+            onInput={(e) => setSearch(e.currentTarget.value)}
+          />
           <div class="discovery_grid">
             <For each={filteredServers()}>
               {(server) => {

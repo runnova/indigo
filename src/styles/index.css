@@ -150,6 +150,10 @@
     & > * {
         border-radius: var(--br-min) !important;
     }
+
+& .server_group_toggle:has(.server_single--expanded) {
+    aspect-ratio: 1/1;
+}
 }
 
 .server_group_title,
@@ -466,7 +470,8 @@
 .server_group_toggle {
     position: relative;
     width: calc(100% - 0.6em);
-    height: 8px;
+    height: auto;
+    aspect-ratio: unset;
     flex-shrink: 0;
     display: flex;
     align-items: center;
@@ -476,6 +481,7 @@
     background-color: color-mix(in srgb, var(--group-color) 45%, transparent);
     cursor: pointer;
 }
+
 
 .server_group_toggle:hover {
     background-color: color-mix(in srgb, var(--group-color) 70%, transparent);
@@ -1806,6 +1812,40 @@ img.channel_icon_image {
     border: 2px solid var(--bg-two);
 }
 
+.server_single > .server_loading_indicator {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background-color: var(--bg-two);
+    border: 2px solid var(--bg-two);
+    border-top-color: var(--text);
+    color: var(--text);
+    z-index: 2;
+    pointer-events: none;
+    animation: server_spin 0.8s linear infinite;
+}
+
+.server_single--expanded > .server_loading_indicator {
+    position: static;
+    width: 18px;
+    height: 18px;
+    margin-right: 0.8em;
+    flex-shrink: 0;
+    background-color: transparent;
+    border-color: transparent;
+    border-top-color: currentColor;
+}
+
+@keyframes server_spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 .server_single--expanded > svg.server_offline_indicator {
     position: static;
     width: 18px;
@@ -1939,6 +1979,32 @@ img.channel_icon_image {
     border-bottom: var(--br-thicc) solid var(--diff-three);
     padding-bottom: 0.3em;
     color: var(--fg-dim);
+}
+
+.settings_search {
+    margin: 0 0 0.5em;
+}
+
+.settings_search_page {
+    opacity: 0.35;
+}
+
+.settings_import_error {
+    color: var(--danger, #ed4245);
+    opacity: 1 !important;
+}
+
+.settings_open_page {
+    padding: 0.3em 0.8em;
+    border-radius: var(--br-tiny);
+    border: 1px solid var(--diff-three);
+    background-color: var(--bg-two);
+    color: inherit;
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--hl-two);
+    }
 }
 
 .settings_item {

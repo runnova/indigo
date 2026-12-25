@@ -39,7 +39,6 @@ import {
   cacheKey,
   preload,
   applyEventToCache,
-  invalidateServer,
   PAGE_SIZE,
 } from "./components/channelCache.js";
 import ServerBar from "./components/serverSidebar/ServerBar.jsx";
@@ -336,22 +335,6 @@ function App() {
     });
   });
 
-  createEffect(
-    on(
-      () => state.current.server?.src,
-      (_src, prevSrc) => invalidateServer(prevSrc),
-      { defer: true },
-    ),
-  );
-  createEffect(
-    on(
-      () => conn.status(),
-      (status) => {
-        if (status !== "ready") invalidateServer(state.current.server?.src);
-      },
-      { defer: true },
-    ),
-  );
 
   createEffect(() => {
     state.settings.idleConnections;
@@ -677,11 +660,22 @@ function App() {
     })[conn.status()] ?? "Switching…";
 
   const serverReady = () => conn.status() === "ready" && !!state.current.server;
+  // keep cached channels/members visible while a sleeping server reconnects
+  const serverStarting = () =>
+    ["connecting", "handshake", "authenticating"].includes(conn.status());
+  const showServer = () =>
+    serverReady() ||
+    (serverStarting() &&
+      !!state.current.server &&
+      conn.channels().length > 0);
 
   const [activePage, setActivePage] = createSignal(null);
 
   return (
-    <div class="main x">
+    <div
+      class="main x"
+      style={`--third-bar-width: ${thirdBarWidth()}px; --first-bar-width: ${firstBarWidth()}px; --server-bar-width: ${serverBarWidth()}px`}
+    >
       <AnimatedPanel when={() => !isMobile() || mobileView() === "channels"} animation="left">
         <div
           class="first_bar_container"
@@ -777,7 +771,7 @@ function App() {
             <Show
               when={state.current.inFavorites}
               fallback={
-                <Show when={conn.status() === "ready"}>
+                <Show when={showServer()}>
                   <ServerSidebar
                     server={state.current.server}
                     serverInfo={conn.serverInfo()}
@@ -834,7 +828,7 @@ function App() {
               </Show>
 
               <Show when={!state.current?.channel_type?.startsWith("dms_")}>
-                <Show when={serverReady()} fallback={
+                <Show when={showServer()} fallback={
                   <div class="empty_state fill y">
                     <Show when={!connectFailed()}>
                       <span class="loader_spinner"></span>

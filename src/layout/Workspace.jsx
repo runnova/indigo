@@ -142,6 +142,10 @@ function PaneContent(props) {
   const thread = () =>
     info()?.threads?.find((t) => t.id === props.tab.threadId) ?? null;
   const ready = () => pconn.status() === "ready";
+  const showPane = () =>
+    !!info() &&
+    pconn.status() !== "error" &&
+    pconn.status() !== "closed";
 
   const serverObj = () =>
     state.servers.find((s) => s.src === props.tab.src) ?? {
@@ -173,7 +177,7 @@ function PaneContent(props) {
       }}
     >
       <Show
-        when={ready() && info()}
+        when={showPane()}
         fallback={
           <div class="empty_state fill y">
             <p class="flex y" style={{ "text-align": "center", "align-items": "center", gap: "1em" }}>
@@ -397,7 +401,10 @@ export function Workspace() {
     // don't open a tab for a server that isn't connected yet (e.g. while
     // switching or falling back to another server)
     const pconn = getPaneConn(src);
-    if (pconn.status() !== "ready") return;
+    const status = pconn.status();
+    const cached = pconn.channels().length > 0;
+    if (status !== "ready" && !(cached && status !== "error" && status !== "closed"))
+      return;
 
     const info = untrack(() =>
       pconn.channels().find((c) => c.name === channel),

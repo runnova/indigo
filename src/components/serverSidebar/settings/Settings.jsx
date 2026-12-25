@@ -9,6 +9,7 @@ import {
   HiOutlineArrowPathRoundedSquare,
   HiOutlineCog6Tooth,
   HiOutlineEllipsisVertical,
+  HiOutlineMagnifyingGlass,
   HiOutlinePaintBrush,
   HiOutlinePencilSquare,
   HiOutlinePuzzlePiece,
@@ -28,6 +29,8 @@ import VersionUpdate from "./VersionUpdate.jsx";
 import { clearCacheAndReload } from "../../../core/swClient.js";
 import { YouSettings } from "./YouSettings.jsx";
 import { RichPresenceSettings } from "./RichPresenceSettings.jsx";
+import SettingsSearchResults from "./SettingsSearchResults.jsx";
+import SearchBox from "../../utility/SearchBox.jsx";
 import { removeItem } from "../../../core/storage/kv.js";
 import { notify } from "../../utility/notifications/Notifications";
 import { migrateLegacyStorage } from "../../../core/storage/migrateLegacy.js";
@@ -258,10 +261,31 @@ const tabs = [
     icon: AppIcon,
     component: AboutSettings,
   },
+  {
+    id: "search",
+    title: "Search Results",
+    icon: HiOutlineMagnifyingGlass,
+    component: SettingsSearchResults,
+  },
 ];
 
 export default function SettingsPage() {
+  const [searchQuery, setSearchQuery] = createSignal("");
   const currentTab = () => tabs.find((tab) => tab.id === activeTab());
+  const visibleTabs = () =>
+    tabs.filter((tab) => tab.id !== "search" || searchQuery().trim());
+
+  const handleSearchInput = (event) => {
+    const value = event.currentTarget.value;
+    setSearchQuery(value);
+    if (value.trim()) setActiveTab("search");
+    else if (activeTab() === "search") setActiveTab("general");
+  };
+
+  const openPage = (id) => {
+    setSearchQuery("");
+    setActiveTab(id);
+  };
 
   return (
     <>
@@ -275,14 +299,20 @@ export default function SettingsPage() {
             "width": "12em"
           }}
         >
-          <For each={tabs}>
+          <SearchBox
+            class="settings_search"
+            placeholder="Search settings..."
+            value={searchQuery()}
+            onInput={handleSearchInput}
+          />
+          <For each={visibleTabs()}>
             {(tab) => {
               const Icon = tab.icon;
 
               return (
                 <button
                   type="button"
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => openPage(tab.id)}
                   class={`icon_button text ${
                     activeTab() === tab.id ? "active" : ""
                   }`}
@@ -296,7 +326,11 @@ export default function SettingsPage() {
         </nav>
 
         <main class="fill settings_content" style={{ padding: "0 2em" }}>
-          <Dynamic component={currentTab()?.component} />
+          <Dynamic
+            component={currentTab()?.component}
+            searchQuery={searchQuery()}
+            openPage={openPage}
+          />
         </main>
       </div>
     </>

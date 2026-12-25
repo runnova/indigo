@@ -1,5 +1,6 @@
 import { Dynamic } from "solid-js/web";
-import { createSignal, createEffect, Show } from "solid-js";
+import { createSignal, createEffect, on, onCleanup, Show } from "solid-js";
+import { afterPaint } from "../../core/afterPaint.js";
 import MemberList from "./memberList/MemberList.jsx";
 import PinnedList from "./PinnedList.jsx";
 import SelfRoles from "./SelfRoles.jsx";
@@ -31,6 +32,18 @@ const thirdBarSwitcherButtons = [
 export default function RightSidebar(props) {
   const [isLoading, setIsLoading] = createSignal(false);
   const [currentContext, setCurrentContext] = createSignal(null);
+  const [painted, setPainted] = createSignal(false);
+
+  createEffect(
+    on(
+      () => props.state?.current?.server?.src,
+      () => {
+        setPainted(false);
+        const cancel = afterPaint(() => setPainted(true));
+        onCleanup(cancel);
+      },
+    ),
+  );
 
   createEffect(() => {
     const newContext = props.state.thirdBarContext;
@@ -139,9 +152,11 @@ export default function RightSidebar(props) {
                 flex: 1,
               }}
             >
-              <Dynamic component={View()}
-                conn={props.conn}
-                getHoistedRole={props.getHoistedRole} {...props} />
+              <Show when={painted()}>
+                <Dynamic component={View()}
+                  conn={props.conn}
+                  getHoistedRole={props.getHoistedRole} {...props} />
+              </Show>
             </div>
           </div>
         </Show>
@@ -215,9 +230,11 @@ export default function RightSidebar(props) {
                 overflow: "hidden",
               }}
             >
-              <Dynamic component={View()}
-                conn={props.conn}
-                getHoistedRole={props.getHoistedRole} {...props} />
+              <Show when={painted()}>
+                <Dynamic component={View()}
+                  conn={props.conn}
+                  getHoistedRole={props.getHoistedRole} {...props} />
+              </Show>
             </div>
           </div>
         </div>

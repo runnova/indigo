@@ -1,7 +1,8 @@
 import { createSignal, createEffect, createMemo, For, Show } from "solid-js";
 import { Message } from "../messages/message";
 import { formatTime } from "../../core/formatTimestamp.js";
-import { HiOutlineMagnifyingGlass, HiOutlineXMark } from "solid-icons/hi";
+import { HiOutlineXMark } from "solid-icons/hi";
+import SearchBox from "../utility/SearchBox.jsx";
 import { setState, setThirdBarCollapsed } from "../../state";
 import Pagination from "../Pagination.jsx";
 
@@ -206,9 +207,46 @@ export default function SearchResultsList(props) {
   return (
     <>
       <div class="search_input_wrapper">
-        <div
-          class="searchbox rich_searchbox"
+        <SearchBox
+          class="rich_searchbox"
           onClick={() => inputRef?.focus()}
+          ref={inputRef}
+          inputClass="message_search_input"
+          placeholder={filterTags().length ? "Add text or filter..." : "Search messages..."}
+          value={inputText()}
+          onFocus={() => {
+            setFocused(true);
+            setState("thirdBarContext", "search");
+            setThirdBarCollapsed(false);
+          }}
+          onBlur={() => {
+            setTimeout(() => setFocused(false), 150);
+          }}
+          onInput={(e) => {
+            const val = e.currentTarget.value;
+            if (val.endsWith(" ")) {
+              const trimmed = val.slice(0, -1);
+              const lastSpace = trimmed.lastIndexOf(" ");
+              const token = lastSpace === -1 ? trimmed : trimmed.slice(lastSpace + 1);
+              if (commitTokenIfFilter(token)) {
+                const prefix = lastSpace === -1 ? "" : trimmed.slice(0, lastSpace + 1);
+                setInputText(prefix);
+                return;
+              }
+            }
+            setInputText(val);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Backspace" && !inputText() && filterTags().length > 0) {
+              setFilterTags((prev) => prev.slice(0, -1));
+              setPage(1);
+              return;
+            }
+            if (e.key === "Enter") {
+              e.preventDefault();
+              runSearch(1);
+            }
+          }}
         >
           <For each={filterTags()}>
             {(tag, idx) => (
@@ -230,48 +268,7 @@ export default function SearchResultsList(props) {
               </span>
             )}
           </For>
-          <input
-            ref={inputRef}
-            type="text"
-            class="message_search_input"
-            placeholder={filterTags().length ? "Add text or filter..." : "Search messages..."}
-            value={inputText()}
-            onFocus={() => {
-              setFocused(true);
-              setState("thirdBarContext", "search");
-              setThirdBarCollapsed(false);
-            }}
-            onBlur={() => {
-              setTimeout(() => setFocused(false), 150);
-            }}
-            onInput={(e) => {
-              const val = e.currentTarget.value;
-              if (val.endsWith(" ")) {
-                const trimmed = val.slice(0, -1);
-                const lastSpace = trimmed.lastIndexOf(" ");
-                const token = lastSpace === -1 ? trimmed : trimmed.slice(lastSpace + 1);
-                if (commitTokenIfFilter(token)) {
-                  const prefix = lastSpace === -1 ? "" : trimmed.slice(0, lastSpace + 1);
-                  setInputText(prefix);
-                  return;
-                }
-              }
-              setInputText(val);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Backspace" && !inputText() && filterTags().length > 0) {
-                setFilterTags((prev) => prev.slice(0, -1));
-                setPage(1);
-                return;
-              }
-              if (e.key === "Enter") {
-                e.preventDefault();
-                runSearch(1);
-              }
-            }}
-          />
-          <HiOutlineMagnifyingGlass />
-        </div>
+        </SearchBox>
 
         <Show when={suggestions().length > 0}>
           <div class="search_suggestions">

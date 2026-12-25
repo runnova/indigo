@@ -37,6 +37,7 @@ import { createHoverPreloadHandlers } from "../useHoverPreload";
 import { state, conn, unreads, setUnreads, setState } from "../../App";
 import { isChannelPinned } from "../../state.js";
 import { playPingSound } from "../../core/pingSound.js";
+import { isMessagePing } from "../../core/messagePings.js";
 import { channelDragProps } from "../../layout/layoutStore.js";
 
 const channelIcons = {
@@ -169,7 +170,9 @@ export default function ChannelList(props) {
       return;
     }
 
-    recordTalker(talkerKey(serverSrc, channelName), packet.message);
+    const message = packet.message ?? packet.val ?? packet.data ?? {};
+
+    recordTalker(talkerKey(serverSrc, channelName), message);
 
     if (channelName === props.currentChannel) return;
 
@@ -177,13 +180,8 @@ export default function ChannelList(props) {
       setUnreads("servers", serverSrc, {});
     }
 
-    const me = conn.me()?.username;
-    const pingedUsers = packet.message?.pings?.users ?? [];
-    const content = packet.message?.content;
-    const contentMentioned =
-      Boolean(me && typeof content === "string") &&
-      new RegExp(`(^|\\s)@${me.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=[^a-zA-Z0-9_]|$)`, "i").test(content);
-    const wasPinged = !!(me && (pingedUsers.includes(me) || contentMentioned));
+    const me = conn.me();
+    const wasPinged = isMessagePing(message, me, conn.roles?.());
 
     if (wasPinged) {
       playPingSound();

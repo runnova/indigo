@@ -1,6 +1,7 @@
 import { For, Show, createResource, createSignal, createMemo } from "solid-js";
-import { HiOutlineCheck, HiOutlineMagnifyingGlass, HiOutlinePlus } from "solid-icons/hi";
+import { HiOutlineCheck, HiOutlinePlus } from "solid-icons/hi";
 import { fetchServers } from "../serverSidebar/discovery/ServerDiscovery.jsx";
+import SearchBox from "../utility/SearchBox.jsx";
 
 const PINNED_URL = "indigo.host.originchats.com";
 
@@ -43,15 +44,12 @@ export default function ServersPage(props) {
 
   return (
     <div class="onboarding_servers y">
-      <div class="searchbox onboarding_servers_search">
-        <input
-          type="text"
-          placeholder="Search servers..."
-          value={search()}
-          onInput={(e) => setSearch(e.currentTarget.value)}
-        />
-        <HiOutlineMagnifyingGlass />
-      </div>
+      <SearchBox
+        class="onboarding_servers_search"
+        placeholder="Search servers..."
+        value={search()}
+        onInput={(e) => setSearch(e.currentTarget.value)}
+      />
 
       <Show
         when={!servers.loading}

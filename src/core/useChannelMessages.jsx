@@ -2,6 +2,7 @@ import { createSignal, createEffect, on, onCleanup, batch } from "solid-js";
 import { produce } from "solid-js/store";
 import { unreads, setUnreads, state, tempState } from "../App";
 import { playPingSound } from "./pingSound.js";
+import { isMessagePing } from "./messagePings.js";
 import { verifyMessage, signingUrlsFor, serverSignsMessages } from "./useMessageSigning.js";
 import { executeHook } from "./addons/AddonsSystem.jsx";
 import { isEncryptedServer, isSealedMessage, openIncoming } from "./e2ee.js";
@@ -537,16 +538,9 @@ export function createChannelMessages({
       return next;
     });
     const myName = me();
-    if (myName && incomingMessage.user !== myName) {
-      const pingedUsers = incomingMessage.pings?.users ?? [];
-      const content = incomingMessage.content;
-      const contentMentioned =
-        typeof content === "string" &&
-        new RegExp(
-          `(^|\\s)@${myName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=[^a-zA-Z0-9_]|$)`,
-          "i",
-        ).test(content);
-      if (pingedUsers.includes(myName) || contentMentioned) {
+    if (myName) {
+      const myMe = { ...tempState?.conn?.me?.(), username: myName };
+      if (isMessagePing(incomingMessage, myMe, tempState?.conn?.roles?.())) {
         playPingSound();
       }
     }

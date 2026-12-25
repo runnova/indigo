@@ -219,6 +219,27 @@ export async function signSlashCall(payload, timestamp, signingUrl, serverSrc) {
   return { ...payload, timestamp, nonce, ...proof };
 }
 
+// Only tokens tied to a registered Rotur app may register a signing certificate, so a plain
+// account token fails here. Say so once instead of quietly sending everything unsigned.
+let warnedSigning = null;
+
+function warnNoSigningPermission(error) {
+  const code = error?.code ?? error?.data?.code;
+  const permission = error?.permission;
+  const refused =
+    code === "app_required" ||
+    (error?.status === 403 && !code) ||
+    (typeof permission === "string" && permission.startsWith("signing"));
+  if (!refused) return;
+  const token = tempState.rotur?.token;
+  if (warnedSigning === token) return;
+  warnedSigning = token;
+  tempState.notify?.({
+    icon: "warning",
+    text: "Your Rotur token can't sign. Sign in with Rotur again or use a token from the app's sign-in so your messages and commands get signatures.",
+  });
+}
+
 async function dispatch(payload, kind, signFn, src = currentSrc()) {
   checkStillOn(src);
   if (hasCapability(`${kind}_signatures_v2`, src) || hasCapability(`${kind}_signatures_v1`, src)) {
@@ -226,6 +247,7 @@ async function dispatch(payload, kind, signFn, src = currentSrc()) {
       payload = await signFn(getServerTime(), signingUrlFor(src));
     } catch (error) {
       console.error(`Failed to sign ${kind}:`, error);
+      warnNoSigningPermission(error);
       // An encrypted message without a signature is hidden from whoever gets it.
       if (kind === "message" && isEncryptedServer(src)) throw error;
     }

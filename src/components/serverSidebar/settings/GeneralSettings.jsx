@@ -1,6 +1,7 @@
 import { For } from "solid-js";
 import { SettingCheckbox, SettingInput, SettingSelect } from "./Settings";
 import { TRANSLATE_LANGUAGES } from "../../../core/services/translate.js";
+import { ImportServersSetting } from "./ImportServersSetting.jsx";
 
 export function GeneralSettings() {
   return (
@@ -174,6 +175,9 @@ export function GeneralSettings() {
           <option value="username">Username</option>
         </SettingSelect>
       </div>
+
+      <h2 class="settings_title">Import</h2>
+      <ImportServersSetting />
     </>
   );
 }

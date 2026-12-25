@@ -23,10 +23,11 @@ export default function MemberItem(props) {
           alt=""
           class={"pfp " + (!props.renderOverlay ? "overlayless" : "")}
           loading="lazy"
+          decoding="async"
         />
 
         <Show when={props.renderOverlay}>
-          <img src={data.overlay()} alt="" class="overlay" loading="lazy" />
+          <img src={data.overlay()} alt="" class="overlay" loading="lazy" decoding="async" />
         </Show>
 
         <Show when={data.bestDevice()}>

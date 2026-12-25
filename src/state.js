@@ -627,7 +627,8 @@ export async function switchToChannel(server, channel, threadId, messageId) {
     const requested = { ...normalizedServer };
     setState("current", {
       server: requested,
-      channel: null,
+      channel:
+        channel || state.serverChannels?.[normalizedServer.src] || null,
       thread: null,
     });
     const connected = await connectUntilReady(requested);

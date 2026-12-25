@@ -29,6 +29,9 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
   setLoadingProgress(35);
 
   tempState.rotur = new Rotur({ app: ROTUR_APP, permissions: ROTUR_PERMISSIONS });
+  if (tempState.rotur.token && !tempState.rotur.user) {
+    await tempState.rotur.useToken(tempState.rotur.token, false);
+  }
 
   const signedIn = !!tempState.rotur.user;
   tempState.rotur.onChange((user) => {

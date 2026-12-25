@@ -168,9 +168,10 @@ export function YouSettings() {
           />
           <button
             class="hl"
-            onclick={() => {
+            onclick={async () => {
               if (tokenInput().trim()) {
-                addAccountWithToken(tokenInput());
+                await addAccountWithToken(tokenInput());
+                setAccounts(getAccounts());
                 setTokenInput("");
                 setShowTokenInput(false);
               }

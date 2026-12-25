@@ -1,12 +1,12 @@
 import { For, Show, onMount } from "solid-js";
 import {
   HiOutlineHashtag,
-  HiOutlineMagnifyingGlass,
   HiOutlineArrowPath,
   HiOutlineChevronDown,
   HiOutlineChevronRight,
   HiOutlineChatBubbleLeft,
 } from "solid-icons/hi";
+import SearchBox from "../utility/SearchBox.jsx";
 
 import RightSidebar from "../rightSidebar/RightSidebar.jsx";
 import { state, conn, tempState } from "../../state.js";
@@ -108,16 +108,13 @@ export default function Home() {
           <HiOutlineHashtag style={{ transform: "translateY(-1px)" }} />
           <span>Home</span>
           <div class="inpgrp x fill">
-            <div class="searchbox fill">
-              <input
-                type="text"
-                class="message_search_input"
-                placeholder="Search friends..."
-                value={query()}
-                onInput={(e) => setQuery(e.currentTarget.value)}
-              />
-              <HiOutlineMagnifyingGlass />
-            </div>
+            <SearchBox
+              class="fill"
+              inputClass="message_search_input"
+              placeholder="Search friends..."
+              value={query()}
+              onInput={(e) => setQuery(e.currentTarget.value)}
+            />
             <button
               title="Refresh friends"
               disabled={loading()}
