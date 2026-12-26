@@ -59,6 +59,27 @@ function toMs(timestamp) {
   return n > 1e12 ? n : n * 1000;
 }
 
+function startOfDay(ms) {
+  const d = new Date(ms);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+function formatDateDivider(ms, nowMs) {
+  if (!Number.isFinite(ms)) return "";
+  const day = startOfDay(ms);
+  const today = startOfDay(nowMs);
+  const yesterdayDate = new Date(today);
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+  if (day === today) return "Today";
+  if (day === yesterdayDate.getTime()) return "Yesterday";
+  return new Date(ms).toLocaleDateString([], {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
+
 export function clearFakeMessages() {
   setFakeMessages([]);
 }
@@ -77,6 +98,7 @@ export function createMessageLookup(messages) {
 }
 
 const TEN_MINUTES_MS = 10 * 60 * 1000;
+const LONG_PAUSE_MS = 6 * 60 * 60 * 1000;
 const SCROLL_NEAR_TOP = 100;
 const SCROLL_NEAR_BOTTOM = 80;
 const SCROLL_LOAD_NEWER_PX = 400;
@@ -130,6 +152,22 @@ export function VirtualMessageList(props) {
   const [pendingJumpId, setPendingJumpId] = createSignal(null);
   const [pendingReadSnapshot, setPendingReadSnapshot] = createSignal(null);
   const [unreadDividerId, setUnreadDividerId] = createSignal(null);
+
+  // Re-evaluate "Today"/"Yesterday" labels when the local day rolls over while
+  // the channel is open, not only when a new message comes in.
+  const [dayTick, setDayTick] = createSignal(Date.now());
+  let dayTimer;
+  function scheduleDayTick() {
+    const now = Date.now();
+    const next = new Date(now);
+    next.setHours(24, 0, 1, 0);
+    dayTimer = setTimeout(() => {
+      setDayTick(Date.now());
+      scheduleDayTick();
+    }, Math.max(1000, next.getTime() - now));
+  }
+  scheduleDayTick();
+  onCleanup(() => clearTimeout(dayTimer));
 
   function attachResizeObserver(el) {
     resizeObserver?.disconnect();
@@ -507,6 +545,10 @@ export function VirtualMessageList(props) {
     return Math.min(Math.max(0, raw), maxStart);
   }
 
+  function sameMessageList(a, b) {
+    return a.length === b.length && a.every((m, i) => m === b[i]);
+  }
+
   function rebuildSectionsFromMessages(
     forceFresh = false,
     centerId = getAnchor()?.id,
@@ -516,22 +558,52 @@ export function VirtualMessageList(props) {
     windowStart = alignedStart;
 
     const windowed = msgs.slice(alignedStart);
-    const result = [];
     const maxSections = getMaxSections();
-
+    const chunks = [];
     for (
       let i = 0;
-      i < windowed.length && result.length < maxSections;
+      i < windowed.length && chunks.length < maxSections;
       i += SECTION_SIZE
     ) {
-      const chunk = windowed.slice(i, i + SECTION_SIZE);
-      const oldSection = sectionList()[result.length];
+      chunks.push(windowed.slice(i, i + SECTION_SIZE));
+    }
 
-      if (!forceFresh && oldSection) {
+    const previous = forceFresh ? [] : sectionList();
+    const used = new Set();
+    const result = new Array(chunks.length);
+
+    // A chunk that moved position but still holds the same messages (a page of
+    // older messages was prepended) keeps its section, so its messages are not
+    // thrown away and rebuilt.
+    const byKey = new Map();
+    for (const section of previous) {
+      const list = section.messages();
+      if (list.length) byKey.set(`${list[0].id}:${list.length}`, section);
+    }
+
+    for (let i = 0; i < chunks.length; i++) {
+      const chunk = chunks[i];
+      const match = byKey.get(`${chunk[0]?.id}:${chunk.length}`);
+      if (match && !used.has(match) && sameMessageList(match.messages(), chunk)) {
+        used.add(match);
+        result[i] = match;
+      }
+    }
+
+    let spare = 0;
+    for (let i = 0; i < chunks.length; i++) {
+      if (result[i]) continue;
+      const chunk = chunks[i];
+      while (spare < previous.length && used.has(previous[spare])) spare++;
+      const oldSection = previous[spare];
+
+      if (oldSection) {
+        used.add(oldSection);
+        oldSection.id = chunk[0]?.id;
         oldSection.setMessages(chunk);
-        result.push(oldSection);
+        result[i] = oldSection;
       } else {
-        result.push(createSection(chunk));
+        result[i] = createSection(chunk);
       }
     }
 
@@ -542,12 +614,13 @@ export function VirtualMessageList(props) {
     if (shiftWindowRaf) return;
     shiftWindowRaf = requestAnimationFrame(() => {
       shiftWindowRaf = null;
-      const anchor = getAnchor();
-      if (!anchor) return;
 
       const msgs = messages();
       const maxSections = getMaxSections();
       if (msgs.length <= SECTION_SIZE * maxSections) return;
+
+      const anchor = getAnchor();
+      if (!anchor) return;
 
       const firstIdx = msgs.findIndex((m) => String(m.id) === String(anchor.id));
       const lastIdx = msgs.findIndex((m) => String(m.id) === String(anchor.lastId));
@@ -1040,11 +1113,36 @@ export function VirtualMessageList(props) {
                       const isUnreadDivider = () =>
                         message.id === unreadDividerId();
 
+                      const dateLabel = createMemo(() => {
+                        dayTick();
+                        const prev = prevById().get(message.id);
+                        if (prev) {
+                          const prevTime = toMs(prev.timestamp);
+                          if (
+                            Number.isFinite(prevTime) &&
+                            startOfDay(prevTime) === startOfDay(timestamp)
+                          )
+                            return "";
+                        }
+                        return formatDateDivider(timestamp, dayTick());
+                      });
+
+                      const pauseGap = createMemo(() => {
+                        if (dateLabel()) return false;
+                        const prev = prevById().get(message.id);
+                        if (!prev) return false;
+                        const prevTime = toMs(prev.timestamp);
+                        if (!Number.isFinite(prevTime)) return false;
+                        return timestamp - prevTime > LONG_PAUSE_MS;
+                      });
+
                       const grouped = createMemo(() => {
                         const prev = prevById().get(message.id);
                         if (!prev) return false;
                         if (prev.user !== message.user) return false;
                         if (isUnreadDivider()) return false;
+                        if (dateLabel()) return false;
+                        if (pauseGap()) return false;
                         return (
                           timestamp - toMs(prev.timestamp) <= TEN_MINUTES_MS
                         );
@@ -1052,11 +1150,23 @@ export function VirtualMessageList(props) {
 
                       return (
                         <>
+                          <Show when={dateLabel()}>
+                            <div class="vml-date-divider">
+                              <div class="vml-date-line" />
+                              <span class="vml-date-label">
+                                {dateLabel()}
+                              </span>
+                              <div class="vml-date-line" />
+                            </div>
+                          </Show>
                           <Show when={isUnreadDivider()}>
                             <div class="vml-unread-divider">
                               <div class="vml-unread-line" />
                               <span class="vml-unread-label">New</span>
                             </div>
+                          </Show>
+                          <Show when={pauseGap()}>
+                            <div class="vml-pause-gap" />
                           </Show>
                           <div
                             attr:data-index={index()}
@@ -1155,6 +1265,36 @@ export function VirtualMessageList(props) {
             </For>
             <For each={visiblePending()}>
               {(item, index) => {
+                const dateLabel = createMemo(() => {
+                  dayTick();
+                  const list = visiblePending();
+                  const i = index();
+                  const all = messages();
+                  const prev = i > 0 ? list[i - 1] : all[all.length - 1];
+                  const time = toMs(item.timestamp);
+                  if (prev) {
+                    const prevTime = toMs(prev.timestamp);
+                    if (
+                      Number.isFinite(prevTime) &&
+                      startOfDay(prevTime) === startOfDay(time)
+                    )
+                      return "";
+                  }
+                  return formatDateDivider(time, dayTick());
+                });
+
+                const pauseGap = createMemo(() => {
+                  if (dateLabel()) return false;
+                  const list = visiblePending();
+                  const i = index();
+                  const all = messages();
+                  const prev = i > 0 ? list[i - 1] : all[all.length - 1];
+                  if (!prev) return false;
+                  const prevTime = toMs(prev.timestamp);
+                  if (!Number.isFinite(prevTime)) return false;
+                  return toMs(item.timestamp) - prevTime > LONG_PAUSE_MS;
+                });
+
                 const grouped = createMemo(() => {
                   const list = visiblePending();
                   const i = index();
@@ -1162,6 +1302,8 @@ export function VirtualMessageList(props) {
                   const prev = i > 0 ? list[i - 1] : all[all.length - 1];
                   if (!prev) return false;
                   if (prev.user !== item.user) return false;
+                  if (dateLabel()) return false;
+                  if (pauseGap()) return false;
                   return (
                     toMs(item.timestamp) - toMs(prev.timestamp) <=
                     TEN_MINUTES_MS
@@ -1169,42 +1311,54 @@ export function VirtualMessageList(props) {
                 });
 
                 return (
-                  <div
-                    class="vml-item vml-pending"
-                    classList={{
-                      "is-grouped": grouped(),
-                      "is-failed": item.status === "failed",
-                    }}
-                  >
-                    <Message
-                      username={item.user}
-                      avatar={`https://avatars.rotur.dev/${item.user}`}
-                      timeRaw={toMs(item.timestamp)}
-                      time={formatTime(toMs(item.timestamp), {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                      content={item.content}
-                      id={item.id}
-                      renderOverlay={renderOverlay}
-                      reactions={[]}
-                      attachments={item.attachments}
-                      embeds={[]}
-                      grouped={grouped()}
-                      signed={false}
-                    />
-                    <Show when={item.status === "failed"}>
-                      <div class="vml-pending-actions">
-                        <span>{item.error ?? "Failed to send"}</span>
-                        <button onClick={() => retryPending(item.id)}>
-                          Retry
-                        </button>
-                        <button onClick={() => dismissPending(item.id)}>
-                          Dismiss
-                        </button>
+                  <>
+                    <Show when={dateLabel()}>
+                      <div class="vml-date-divider">
+                        <div class="vml-date-line" />
+                        <span class="vml-date-label">{dateLabel()}</span>
+                        <div class="vml-date-line" />
                       </div>
                     </Show>
-                  </div>
+                    <Show when={pauseGap()}>
+                      <div class="vml-pause-gap" />
+                    </Show>
+                    <div
+                      class="vml-item vml-pending"
+                      classList={{
+                        "is-grouped": grouped(),
+                        "is-failed": item.status === "failed",
+                      }}
+                    >
+                      <Message
+                        username={item.user}
+                        avatar={`https://avatars.rotur.dev/${item.user}`}
+                        timeRaw={toMs(item.timestamp)}
+                        time={formatTime(toMs(item.timestamp), {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                        content={item.content}
+                        id={item.id}
+                        renderOverlay={renderOverlay}
+                        reactions={[]}
+                        attachments={item.attachments}
+                        embeds={[]}
+                        grouped={grouped()}
+                        signed={false}
+                      />
+                      <Show when={item.status === "failed"}>
+                        <div class="vml-pending-actions">
+                          <span>{item.error ?? "Failed to send"}</span>
+                          <button onClick={() => retryPending(item.id)}>
+                            Retry
+                          </button>
+                          <button onClick={() => dismissPending(item.id)}>
+                            Dismiss
+                          </button>
+                        </div>
+                      </Show>
+                    </div>
+                  </>
                 );
               }}
             </For>

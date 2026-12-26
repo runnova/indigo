@@ -38,6 +38,34 @@ function normalizeMessage(m) {
   };
 }
 
+function sameValue(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
+// The same message can come back in two pages. Keep the object that is already
+// on screen when nothing about it changed, so <For> does not rebuild its DOM.
+function sameMessage(a, b) {
+  if (a === b) return true;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((key) => sameValue(a[key], b[key]));
+}
+
+function reuseExistingMessages(list, prev) {
+  if (!prev.length) return list;
+  const byId = new Map(prev.map((m) => [m.id, m]));
+  return list.map((m) => {
+    const existing = byId.get(m.id);
+    return existing && sameMessage(existing, m) ? existing : m;
+  });
+}
+
 function getMessageList(event) {
   if (Array.isArray(event.val)) return event.val;
   if (Array.isArray(event.messages)) return event.messages;
@@ -493,6 +521,8 @@ export function createChannelMessages({
     awaitingPage = false;
     staleView = false;
 
+    fresh = reuseExistingMessages(fresh, messages());
+
     batch(() => {
       setMessages(fresh);
       const hasOlder =
@@ -558,13 +588,14 @@ export function createChannelMessages({
     batch(() => {
       setMessages((prev) => {
         if (direction === "jump") {
-          return incoming;
+          return reuseExistingMessages(incoming, prev);
         }
 
         const map = new Map(prev.map((m) => [m.id, m]));
 
         for (const m of incoming) {
-          map.set(m.id, m);
+          const existing = map.get(m.id);
+          map.set(m.id, existing && sameMessage(existing, m) ? existing : m);
         }
 
         const merged = [...map.values()].sort((a, b) => {

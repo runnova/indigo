@@ -260,7 +260,7 @@ function Reaction(props) {
 
   return (
     <div
-      class="reaction_single"
+      class={`reaction_single${props.reacted ? " reacted" : ""}`}
       data-tooltip={props.users.join(", \n")}
       data-tooltip-icon={props.emoji}
       onClick={props.onToggle}
@@ -334,6 +334,54 @@ function EncryptedAttachment(props) {
       />
     </Show>
   );
+}
+
+const MAX_VISIBLE_LINES = 40;
+
+// Whether a message is long enough to collapse is measured from layout. Doing
+// that per message forces a layout per message while a page renders, so every
+// measurement is queued and they all run together in one frame.
+const pendingLongChecks = new Map();
+let longCheckRaf = 0;
+
+// A message only reaches the collapsed height by having a lot of text or a lot
+// of line breaks. Anything shorter is not worth a layout read.
+const LONG_TEXT_CHARS = 400;
+const LONG_TEXT_NEWLINES = 30;
+
+function couldBeLong(text) {
+  if (text.length > LONG_TEXT_CHARS) return true;
+  let newlines = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text.charCodeAt(i) === 10 && ++newlines > LONG_TEXT_NEWLINES) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function flushLongChecks() {
+  longCheckRaf = 0;
+  const checks = [...pendingLongChecks.values()];
+  pendingLongChecks.clear();
+
+  const measured = [];
+  for (const check of checks) {
+    if (!check.el.isConnected) continue;
+    const lineHeight = parseFloat(getComputedStyle(check.el).lineHeight);
+    if (!lineHeight || Number.isNaN(lineHeight)) continue;
+    measured.push([
+      check,
+      Math.round(check.el.scrollHeight / lineHeight) > MAX_VISIBLE_LINES,
+    ]);
+  }
+
+  for (const [check, long] of measured) check.setIsLong(long);
+}
+
+function queueLongCheck(el, setIsLong) {
+  pendingLongChecks.set(el, { el, setIsLong });
+  if (!longCheckRaf) longCheckRaf = requestAnimationFrame(flushLongChecks);
 }
 
 export function Message(props) {
@@ -429,7 +477,6 @@ export function Message(props) {
       ? "limegreen"
       : "yellow";
 
-  const MAX_VISIBLE_LINES = 40;
   let textRef;
   const [isLong, setIsLong] = createSignal(false);
 
@@ -446,11 +493,14 @@ export function Message(props) {
     const el = textRef;
     if (!el) return;
 
-    const lineHeight = parseFloat(getComputedStyle(el).lineHeight);
-    if (!lineHeight || Number.isNaN(lineHeight)) return;
+    const text = shownContent();
+    if (typeof text === "string" && !couldBeLong(text)) {
+      pendingLongChecks.delete(el);
+      setIsLong(false);
+      return;
+    }
 
-    const visualLines = Math.round(el.scrollHeight / lineHeight);
-    setIsLong(visualLines > MAX_VISIBLE_LINES);
+    queueLongCheck(el, setIsLong);
   });
 
   const isMentioned = props.pings?.you || false
@@ -518,21 +568,29 @@ export function Message(props) {
     setState("editing", null);
   };
 
+  const meName = () =>
+    (props.conn ?? tempState.conn)?.me?.()?.username ??
+    tempState.conn?.me?.()?.username;
+
+  const hasReacted = (users) => {
+    const me = meName();
+    return (
+      Boolean(me) &&
+      Array.isArray(users) &&
+      users.some(
+        (user) => (typeof user === "string" ? user : user?.username) === me,
+      )
+    );
+  };
+
   const toggleReaction = (emoji) => () => {
     const connection = props.conn ?? tempState.conn;
     if (!connection) return;
 
     const channel = props.channel ?? state.current.channel;
     const threadId = props.threadId ?? state.current.thread?.id;
-    const meName =
-      connection.me?.()?.username ?? tempState.conn?.me?.()?.username;
     const users = props.reactions?.[emoji] ?? [];
-    const reacted =
-      Boolean(meName) &&
-      users.some(
-        (user) =>
-          (typeof user === "string" ? user : user?.username) === meName,
-      );
+    const reacted = hasReacted(users);
 
     connection.send({
       cmd: reacted ? "reaction_delete" : "reaction_new",
@@ -876,6 +934,7 @@ export function Message(props) {
                         <Reaction
                           emoji={emoji}
                           users={users}
+                          reacted={hasReacted(users)}
                           onToggle={toggleReaction(emoji)}
                           onVoters={showVoters}
                         />
