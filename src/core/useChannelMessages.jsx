@@ -173,38 +173,82 @@ export function createChannelMessages({
   let lastNewerLoadTime = 0;
   let pendingDirection = null;
   let pendingAnchorId = null;
-  let pendingLoadTimer = null;
   let loadedKey = null;
 
+  // A newest page is on its way for the list on screen.
+  let awaitingPage = true;
+  // The list on screen is cached and may not reach the newest message yet.
+  let staleView = false;
+  let loadGen = 0;
+  let requestSeq = 0;
+  // messages_get requests still waiting on a reply, so a reply is only used for
+  // the request it answers.
+  const messageRequests = new Map();
+  // Live messages held back while the newest page is on its way.
+  const deferredLive = new Map();
+
+  function trackRequest(kind, payload, timeoutMs = 0) {
+    const listener = `indigo-${++requestSeq}`;
+    const entry = { listener, kind, gen: loadGen, anchorId: pendingAnchorId };
+    if (timeoutMs > 0) {
+      entry.timer = setTimeout(() => {
+        if (messageRequests.get(listener) !== entry) return;
+        finishRequest(listener);
+        dropActiveRequest(entry);
+      }, timeoutMs);
+    }
+    messageRequests.set(listener, entry);
+    sendRequest({
+      ...payload,
+      channel: channel(),
+      ...(threadId?.() && { thread_id: threadId() }),
+      listener,
+    });
+    return entry;
+  }
+
+  function finishRequest(listener) {
+    const entry = messageRequests.get(listener);
+    if (!entry) return null;
+    if (entry.timer) clearTimeout(entry.timer);
+    messageRequests.delete(listener);
+    return entry;
+  }
+
+  function dropRequests(...kinds) {
+    for (const [listener, entry] of [...messageRequests]) {
+      if (kinds.length && !kinds.includes(entry.kind)) continue;
+      if (entry.timer) clearTimeout(entry.timer);
+      messageRequests.delete(listener);
+    }
+  }
+
+  // A request failed or was never answered: let go of what it was waiting for.
+  function dropActiveRequest(entry) {
+    if (entry.gen !== loadGen) return;
+    if (entry.kind === "latest") {
+      // Keep the cached page; the next live message asks for the newest page again.
+      awaitingPage = false;
+      return;
+    }
+    if (pendingDirection === entry.kind) {
+      clearPendingLoad();
+      if (entry.kind === "jump") awaitingPage = false;
+    }
+  }
+
   function clearPendingLoad() {
-    if (pendingLoadTimer) clearTimeout(pendingLoadTimer);
-    pendingLoadTimer = null;
     pendingDirection = null;
     pendingAnchorId = null;
     loadingOlderLock = false;
     loadingNewerLock = false;
     setLoadingOlder(false);
-  }
-
-  function armPendingLoadTimeout(direction) {
-    if (pendingLoadTimer) clearTimeout(pendingLoadTimer);
-    pendingLoadTimer = setTimeout(() => {
-      if (pendingDirection !== direction) return;
-      clearPendingLoad();
-    }, LOAD_REQUEST_TIMEOUT_MS);
+    dropRequests("older", "newer", "jump");
   }
 
   onCleanup(() => {
-    if (pendingLoadTimer) clearTimeout(pendingLoadTimer);
+    dropRequests();
   });
-
-  function request(payload) {
-    sendRequest({
-      ...payload,
-      channel: channel(),
-      ...(threadId?.() && { thread_id: threadId() }),
-    });
-  }
 
   function oldestId() {
     const msgs = messages();
@@ -213,7 +257,19 @@ export function createChannelMessages({
 
   function fetchInitial() {
     setLoadingInitial(true);
-    request({ cmd: "messages_get", limit: PAGE_SIZE });
+    awaitingPage = true;
+    trackRequest("latest", { cmd: "messages_get", limit: PAGE_SIZE });
+  }
+
+  // Shows the cached page at once, then asks for the newest messages to replace it.
+  function refreshLatest() {
+    staleView = true;
+    awaitingPage = true;
+    trackRequest(
+      "latest",
+      { cmd: "messages_get", limit: PAGE_SIZE },
+      LOAD_REQUEST_TIMEOUT_MS,
+    );
   }
 
   const currentKey = () =>
@@ -222,6 +278,17 @@ export function createChannelMessages({
       : cacheKey(serverSrc(), channel());
 
   let lastLoadSig = null;
+
+  function startLoad() {
+    loadGen++;
+    dropRequests();
+    deferredLive.clear();
+    staleView = false;
+    awaitingPage = true;
+    lastLoadTime = 0;
+    lastNewerLoadTime = 0;
+    setHasNewerMessages(false);
+  }
 
   function applyCachedHit(hit) {
     batch(() => {
@@ -238,10 +305,9 @@ export function createChannelMessages({
     const sig = `${serverSrc()}|${channel()}|${threadId?.() ?? ""}`;
     if (sig === lastLoadSig) return;
     lastLoadSig = sig;
+    const gen = loadGen + 1;
     clearPendingLoad();
-    lastLoadTime = 0;
-    lastNewerLoadTime = 0;
-    setHasNewerMessages(false);
+    startLoad();
 
     const key = currentKey();
     loadedKey = key;
@@ -249,6 +315,7 @@ export function createChannelMessages({
     const hit = getCached(key);
     if (hit) {
       applyCachedHit(hit);
+      refreshLatest();
       return;
     }
 
@@ -268,33 +335,22 @@ export function createChannelMessages({
     getCachedAsync(key)
       .catch(() => null)
       .then((stored) => {
-        if (lastLoadSig !== sig) return;
+        if (lastLoadSig !== sig || loadGen !== gen) return;
 
         if (!stored) {
           fetchInitial();
           return;
         }
 
-        const live = messages();
-        if (live.length) {
-          const map = new Map(stored.messages.map((m) => [m.id, m]));
-          for (const m of live) map.set(m.id, m);
-          applyCachedHit({
-            messages: sortMessages([...map.values()]),
-            hasOlder: stored.hasOlder,
-          });
-          return;
-        }
-
         applyCachedHit(stored);
+        refreshLatest();
       });
   }
 
   function reload() {
     loadedKey = currentKey();
     clearPendingLoad();
-    lastLoadTime = 0;
-    lastNewerLoadTime = 0;
+    startLoad();
 
     batch(() => {
       setMessages([]);
@@ -311,6 +367,7 @@ export function createChannelMessages({
     const now = Date.now();
 
     if (now - lastLoadTime < LOAD_OLDER_COOLDOWN_MS) return;
+    if (awaitingPage) return;
     if (loadingOlderLock || loadingNewerLock || pendingDirection || loadingOlder() || !hasOlderMessages()) return;
 
     const anchor = oldestId();
@@ -321,13 +378,16 @@ export function createChannelMessages({
     pendingDirection = "older";
     pendingAnchorId = anchor;
     setLoadingOlder(true);
-    armPendingLoadTimeout("older");
 
-    request({
-      cmd: "messages_get",
-      start: String(anchor),
-      limit: PAGE_SIZE,
-    });
+    trackRequest(
+      "older",
+      {
+        cmd: "messages_get",
+        start: String(anchor),
+        limit: PAGE_SIZE,
+      },
+      LOAD_REQUEST_TIMEOUT_MS,
+    );
   }
 
   function newestId() {
@@ -340,6 +400,7 @@ export function createChannelMessages({
 
     if (now - lastNewerLoadTime < LOAD_NEWER_COOLDOWN_MS) return;
     if (loadingNewerLock || loadingOlderLock || pendingDirection) return;
+    if (awaitingPage) return;
     if (!hasNewerMessages()) return;
 
     const anchor = newestId();
@@ -349,29 +410,37 @@ export function createChannelMessages({
     loadingNewerLock = true;
     pendingDirection = "newer";
     pendingAnchorId = anchor;
-    armPendingLoadTimeout("newer");
 
-    request({
-      cmd: "messages_get",
-      around: anchor,
-      bounds: {
-        above: PAGE_SIZE,
-        below: 0,
+    trackRequest(
+      "newer",
+      {
+        cmd: "messages_get",
+        around: anchor,
+        bounds: {
+          above: PAGE_SIZE,
+          below: 0,
+        },
       },
-    });
+      LOAD_REQUEST_TIMEOUT_MS,
+    );
   }
 
   function jumpToMessage(id) {
     clearPendingLoad();
+    dropRequests("latest");
+    awaitingPage = true;
     pendingDirection = "jump";
     pendingAnchorId = id;
-    armPendingLoadTimeout("jump");
 
-    request({
-      cmd: "messages_get",
-      around: id,
-      bounds: { above: 50, below: 50 },
-    });
+    trackRequest(
+      "jump",
+      {
+        cmd: "messages_get",
+        around: id,
+        bounds: { above: 50, below: 50 },
+      },
+      LOAD_REQUEST_TIMEOUT_MS,
+    );
   }
 
   function captureAnchorPosition(id) {
@@ -405,44 +474,84 @@ export function createChannelMessages({
     });
   }
 
-  function handleMessagesGet(event) {
-    if (event.val && Array.isArray(event.val.results)) {
-      return;
-    }
-    if (Array.isArray(event.val)) {
-      return;
-    }
-    if (pendingDirection) {
-      return handleMessagesAround(event);
-    }
+  function handleLatestPage(event) {
     const list = getMessageList(event);
+    let fresh = sortMessages(list);
+
+    // What arrived while the newest page was on its way belongs after it.
+    if (deferredLive.size) {
+      const map = new Map(fresh.map((m) => [m.id, m]));
+      for (const m of deferredLive.values()) {
+        if (!map.has(m.id)) map.set(m.id, m);
+      }
+      fresh = sortMessages([...map.values()]);
+      deferredLive.clear();
+    }
+
+    // The list is being replaced outright, so nothing pending against it counts.
+    clearPendingLoad();
+    awaitingPage = false;
+    staleView = false;
 
     batch(() => {
-      setMessages(sortMessages(list));
-      const hasOlder = readFlag(event, "at_start") === false || list.length >= PAGE_SIZE;
+      setMessages(fresh);
+      const hasOlder =
+        readFlag(event, "at_start") === false || list.length >= PAGE_SIZE;
       setHasOlderMessages(hasOlder);
+      setHasNewerMessages(false);
       setLoadingInitial(false);
     });
 
     setLastUpdate({ type: "initial" });
   }
 
-  function handleMessagesAround(event) {
+  function handleMessagesResponse(event) {
+    if (event.val && Array.isArray(event.val.results)) {
+      return;
+    }
+    if (Array.isArray(event.val)) {
+      return;
+    }
+
+    let kind;
+    let targetId = null;
+
+    if (event.listener != null) {
+      const entry = finishRequest(event.listener);
+      if (!entry || entry.gen !== loadGen) return;
+      kind = entry.kind;
+      targetId = entry.anchorId ?? null;
+    } else {
+      // Servers that don't send the listener back: guess from the last ask.
+      kind =
+        event.cmd === "messages_around"
+          ? (pendingDirection ?? "jump")
+          : (pendingDirection ?? "latest");
+      targetId = pendingAnchorId;
+    }
+
+    if (kind === "latest") return handleLatestPage(event);
+    return handleMessagesAround(event, kind, targetId);
+  }
+
+  function handleMessagesAround(event, direction, targetId = null) {
     const incoming = sortMessages(getMessageList(event));
-    const direction = pendingDirection;
-    const targetId = pendingAnchorId;
 
     if (!direction) return;
 
     const anchor = targetId ? captureAnchorPosition(targetId) : null;
     const previousNewestId = newestId();
 
-    if (pendingLoadTimer) clearTimeout(pendingLoadTimer);
-    pendingLoadTimer = null;
     pendingDirection = null;
     pendingAnchorId = null;
     loadingOlderLock = false;
     loadingNewerLock = false;
+    awaitingPage = false;
+
+    if (direction === "jump") {
+      staleView = false;
+      deferredLive.clear();
+    }
 
     let reachedLiveEnd = false;
 
@@ -516,6 +625,44 @@ export function createChannelMessages({
 
     if (!incomingMessage || incomingMessage.id == null) return;
 
+    const myName = me();
+    if (myName) {
+      const myMe = { ...tempState?.conn?.me?.(), username: myName };
+      if (isMessagePing(incomingMessage, myMe, tempState?.conn?.roles?.())) {
+        playPingSound();
+      }
+    }
+
+    // The newest page on its way carries this message, in its own place.
+    if (awaitingPage) {
+      deferredLive.set(incomingMessage.id, incomingMessage);
+      return;
+    }
+
+    // Cached messages whose newest end hasn't been checked: ask for the newest
+    // page again rather than setting this down after an older page.
+    if (staleView) {
+      deferredLive.set(incomingMessage.id, incomingMessage);
+      refreshLatest();
+      return;
+    }
+
+    // The list doesn't reach the newest message, so a live one doesn't belong in it.
+    if (hasNewerMessages()) {
+      // Sending brings you back to the present to see it.
+      if (myName && incomingMessage.user === myName) {
+        reload();
+        return;
+      }
+
+      setLastUpdate({
+        type: "behind",
+        id: incomingMessage.id,
+        message: incomingMessage,
+      });
+      return;
+    }
+
     let updateType = "append";
 
     setMessages((prev) => {
@@ -537,13 +684,6 @@ export function createChannelMessages({
 
       return next;
     });
-    const myName = me();
-    if (myName) {
-      const myMe = { ...tempState?.conn?.me?.(), username: myName };
-      if (isMessagePing(incomingMessage, myMe, tempState?.conn?.roles?.())) {
-        playPingSound();
-      }
-    }
 
     if (updateType === "reset") {
       setLastUpdate({ type: "reset" });
@@ -653,10 +793,18 @@ export function createChannelMessages({
       return;
     }
 
+    if (event.cmd === "error" || event.cmd === "rate_limit") {
+      const entry =
+        event.listener != null ? finishRequest(event.listener) : null;
+      if (entry) dropActiveRequest(entry);
+      return;
+    }
+
     if (event.channel !== channel()) return;
 
-    if (event.cmd === "messages_get") return handleMessagesGet(event);
-    if (event.cmd === "messages_around") return handleMessagesAround(event);
+    if (event.cmd === "messages_get" || event.cmd === "messages_around") {
+      return handleMessagesResponse(event);
+    }
     if (event.cmd === "message_new") return handleMessageNew(event);
     if (event.cmd === "message_edit") return handleMessageEdit(event);
     if (isReactionEvent(event.cmd)) return handleReactionEvent(event);

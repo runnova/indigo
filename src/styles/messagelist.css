@@ -16,7 +16,7 @@
         object-fit: cover;
         border-radius: var(--br-mid);
         width: 250px;
-        height: 200px;
+        height: auto;
         background-color: var(--bg-three);
         display: flex;
     }
@@ -24,7 +24,7 @@
     & > :only-child {
         max-width: min(450px, 100%);
         max-height: 450px;
-        width: auto;
+        width: 250px;
         height: auto;
         object-fit: contain;
     }

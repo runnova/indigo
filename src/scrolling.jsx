@@ -314,7 +314,10 @@ export function VirtualMessageList(props) {
     const channel = props.channel;
     if (!channel) return;
 
-    if (update.type === "append" && !(scrollLocked() && isActive())) {
+    if (
+      (update.type === "append" || update.type === "behind") &&
+      !(scrollLocked() && isActive())
+    ) {
       unreadTracking.addUnread(channel);
     }
   });
@@ -412,9 +415,6 @@ export function VirtualMessageList(props) {
     let scrollTimeout;
 
     media.forEach((el) => {
-      const notReady = el.tagName === "IMG" ? !el.complete : el.readyState < 1;
-      if (!notReady) return;
-
       const onLoad = () => {
         if (scrollLocked()) {
           scrollToBottom(false);
@@ -845,6 +845,12 @@ export function VirtualMessageList(props) {
             }
           });
         });
+        return;
+      }
+
+      if (update.type === "behind") {
+        setShowScrollButton(true);
+        setUnreadCount((c) => c + 1);
         return;
       }
 

@@ -524,7 +524,7 @@ nav button.active {
 .text_box_wrapper {
     gap: 0;
     position: relative;
-    z-index: 100;
+    z-index: 98;
 }
 
 .text_box {
