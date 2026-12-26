@@ -1,0 +1,237 @@
+[
+  {
+    "id": "official",
+    "name": "Clean Dark",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "A dark theme inspired by Official Client.",
+    "file": "official.css",
+    "preview": "#bd93f9",
+    "category": "dark",
+    "type": "theme"
+  },
+  {
+    "id": "legacy",
+    "name": "Legacy",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "A minimal dark theme inspired by early Official Client.",
+    "file": "legacy.css",
+    "preview": "#29FF86",
+    "category": "dark",
+    "type": "theme"
+  },
+  {
+    "id": "mocha",
+    "name": "mocha",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "A minimal dark theme around violet and coffee hues.",
+    "file": "mocha.css",
+    "preview": "#FF7959",
+    "category": "dark",
+    "type": "theme"
+  },
+  {
+    "id": "graphite",
+    "name": "Graphite Dark",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "A dark theme with a bluish tint inspired by Graphite client.",
+    "file": "graphite.css",
+    "preview": "#1E2E60",
+    "category": "dark",
+    "type": "theme"
+  },
+  {
+    "id": "material",
+    "name": "Material Dark",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "Dark theme based on material design",
+    "file": "material.css",
+    "preview": "#244A76",
+    "category": "dark",
+    "type": "theme"
+  },
+  {
+    "id": "metro",
+    "name": "Metro Dark",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "Theme based on win10 Metro design",
+    "file": "metro.css",
+    "preview": "#005A9D",
+    "category": "dark",
+    "type": "theme"
+  },
+  {
+    "id": "light",
+    "name": "Clean light",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "A clean light theme.",
+    "file": "light.css",
+    "preview": "#ffffff",
+    "category": "light",
+    "type": "theme"
+  },
+  {
+    "id": "oxygen",
+    "name": "Oxygen light",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "A semi realistic light theme inspired by KDE oxygen",
+    "file": "oxygen.css",
+    "preview": "#f0f0f0",
+    "category": "light",
+    "type": "theme"
+  },
+  {
+    "id": "basic",
+    "name": "Basic dark",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "a very basic looking dark theme.",
+    "file": "basic.css",
+    "preview": "#1E1E1E",
+    "category": "dark",
+    "type": "theme"
+  },
+  {
+    "id": "oled",
+    "name": "OLED dark",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "dark oled monochrome theme",
+    "file": "oled.css",
+    "preview": "#000000",
+    "category": "dark",
+    "type": "theme"
+  },
+  {
+    "id": "aqua",
+    "name": "Aqua",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "Glowy.",
+    "file": "aqua.css",
+    "preview": "#BA06F8",
+    "category": "colour",
+    "type": "theme"
+  },
+  {
+    "id": "prideTopbar",
+    "name": "Pride Topbar",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "POC Inclusive topbar",
+    "file": "pride.css",
+    "type": "mod"
+  },
+  {
+    "id": "docked",
+    "name": "Dock the bars",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "Dock the messages and user bars",
+    "file": "docked.css",
+    "type": "mod"
+  },
+  {
+    "id": "horizserverbar",
+    "name": "Horizontal Server Bar",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "Narrow screen? put the server bar on top",
+    "file": "horizserverbar.css",
+    "type": "mod"
+  },
+  {
+    "id": "fadeserverbanner",
+    "name": "Fade server banner",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "banner fade effect and makes server name bigger",
+    "file": "fadeserverbanner.css",
+    "type": "mod"
+  },
+  {
+    "id": "compactchat",
+    "name": "compact chat layout",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "IRC style compact messages list",
+    "file": "compact.css",
+    "type": "mod"
+  },
+  {
+    "id": "miniwindow",
+    "name": "Mini window",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "Put the app in a nice mini-window",
+    "file": "miniwindow.css",
+    "type": "mod"
+  },
+  {
+    "id": "nopfp",
+    "name": "Hide Avatars",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "Hide all the user avatars",
+    "file": "nopfp.css",
+    "type": "mod"
+  },
+  {
+    "id": "dracula",
+    "name": "Dracula",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "Reddish dark theme",
+    "file": "dracula.css",
+    "preview": "#bd0101",
+    "category": "dark",
+    "type": "theme"
+  },
+  {
+    "id": "imagebg",
+    "name": "Wallpaper",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "Use this theme for themes with images",
+    "file": "imagebg.css",
+    "type": "mod"
+  },
+  {
+    "id": "neongirl",
+    "name": "NEON",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "Use wallpaper theme. Neon theme",
+    "file": "neongirl.css",
+    "preview": "#ff74dc",
+    "category": "colour",
+    "type": "theme"
+  },
+  {
+    "id": "circlepfp",
+    "name": "Circle pfps",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "circle shaped pfps",
+    "file": "circlepfps.css",
+    "type": "mod"
+  },
+  {
+    "id": "pride",
+    "name": "Pride",
+    "author": "darkdot",
+    "version": "2.0.0",
+    "description": "Rainbow light, gradient edges and ambient glow across a purple-tinted night palette — celebratory chrome, readable messages.",
+    "file": "pride.css",
+    "preview": "#ff5ca8",
+    "category": "colour",
+    "type": "theme"
+  }
+]

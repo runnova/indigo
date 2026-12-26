@@ -1,0 +1,31 @@
+.main {
+  flex-direction: column !important;
+}
+
+.server_bar {
+  flex-direction: row !important;
+  border: 0;
+  border-bottom: var(--br-thicc) solid var(--diff-three);
+  position: relative;
+
+  &>*:last-child {
+    margin-left: auto;
+    right: 0;
+  }
+}
+
+.first_bar_container {
+  flex-direction: column !important;
+}
+
+.server_content {
+  width: 100%;
+  height: 0;
+  flex: 1;
+}
+
+.server_single .unread_badge {
+  bottom: auto;
+  top: -12px;
+  left: calc(50% - 4px);
+}

@@ -1,0 +1,693 @@
+/* ==========================================================================
+   Indigo — Pride
+   A celebratory dark theme: rainbow light, gradient edges, and a soft
+   ambient wash over a purple-tinted night palette.
+
+   Reading surfaces stay calm on purpose. The rainbow lives in the chrome
+   (bars, nav, inputs, badges, scrollbars); the message list only gets a
+   faint tint so text stays easy on the eyes.
+   ========================================================================== */
+
+:root {
+    /* --- Classic six-stripe pride flag ------------------------------- */
+    --pride-red:    #e40303;
+    --pride-orange: #ff8c00;
+    --pride-yellow: #ffed00;
+    --pride-green:  #008026;
+    --pride-blue:   #004dff;
+    --pride-violet: #750787;
+
+    /* --- Alternate flags, for accents and customisation --------------- */
+    --trans-blue:   #5bcefa;
+    --trans-pink:   #f5a9b8;
+    --bi-pink:      #d60270;
+    --bi-purple:    #9b4f96;
+    --bi-blue:      #0038a8;
+    --pan-pink:     #ff218c;
+    --pan-yellow:   #ffd800;
+    --pan-blue:     #21b1ff;
+    --nb-yellow:    #fff430;
+    --nb-white:     #ffffff;
+    --nb-purple:    #9c59d1;
+    --nb-black:     #000000;
+    --progress-pink:   #ff6b6b;
+    --progress-blue:   #3b4fe0;
+    --aspec-black:     #000000;
+    --aspec-grey:      #a4a3a0;
+    --aspec-white:     #ffffff;
+    --aspec-purple:    #7f60aa;
+
+    /* --- Gradients ---------------------------------------------------- */
+    --pride-gradient: linear-gradient(
+        90deg,
+        var(--pride-red)    0%,
+        var(--pride-orange) 20%,
+        var(--pride-yellow) 40%,
+        var(--pride-green)  60%,
+        var(--pride-blue)   80%,
+        var(--pride-violet) 100%
+    );
+    --pride-gradient-diag: linear-gradient(
+        135deg,
+        var(--pride-red)    0%,
+        var(--pride-orange) 20%,
+        var(--pride-yellow) 40%,
+        var(--pride-green)  60%,
+        var(--pride-blue)   80%,
+        var(--pride-violet) 100%
+    );
+
+    /* Same ramp, softened: what you put *behind* content instead of in it. */
+    --pride-soft: linear-gradient(
+        90deg,
+        rgb(228 3 3 / 10%),
+        rgb(255 140 0 / 10%),
+        rgb(255 237 0 / 10%),
+        rgb(0 128 38 / 10%),
+        rgb(0 77 255 / 10%),
+        rgb(117 7 135 / 10%)
+    );
+    --pride-soft-diag: linear-gradient(135deg, rgb(228 3 3 / 10%), rgb(255 140 0 / 10%), rgb(255 237 0 / 10%), rgb(0 128 38 / 10%), rgb(0 77 255 / 10%), rgb(117 7 135 / 10%));
+    --pride-veil:      linear-gradient(90deg, rgb(228 3 3 / 5%), rgb(255 140 0 / 5%), rgb(255 237 0 / 5%), rgb(0 128 38 / 5%), rgb(0 77 255 / 5%), rgb(117 7 135 / 5%));
+
+    /* --- Glow ramps ---------------------------------------------------- */
+    --pride-glow:      0 0 18px rgb(255 92 168 / 22%);
+    --pride-glow-wide: 0 0 34px rgb(117 7 135 / 26%);
+    --pride-edge:      0 0 0 1px rgb(255 92 168 / 45%);
+
+    /* --- Surfaces: purple-tinted night -------------------------------- */
+    --bg-one:   #110d16;
+    --bg-two:   #17121e;
+    --bg-three: #241c30;
+    --bg-four:  #332744;
+
+    /* --- Accents ------------------------------------------------------- */
+    --hl-one:   #ff5ca8;   /* pink: hover, focus, active            */
+    --hl-two:   #ffffff;   /* bright text on accent fills           */
+    --hl-three: #750787;   /* deep violet: pressed / selected       */
+    --hl-four:  #291e38;   /* sunken accent wells                   */
+
+    /* --- Text ---------------------------------------------------------- */
+    --fg-one:  #ffffff;
+    --fg-two:  #ffffff99;
+    --fg-dim:  #ffffffcc;
+    --fg-three:#ffb8e6;
+
+    /* --- Misc ----------------------------------------------------------- */
+    --border:      0px 0px 0 1px rgb(255 255 255 / 16%);
+    --pride-ring:  0 0 0 2px var(--pride-violet);
+    --pride-drift-duration: 24s;
+}
+
+/* ==========================================================================
+   1. Ambient background
+   Rainbow light bleeding in from the corners, behind everything.
+   ========================================================================== */
+
+body {
+    background-color: var(--bg-one);
+    background-image:
+        radial-gradient(60rem 40rem at -10% -10%, rgb(228 3 3 / 12%), transparent 60%),
+        radial-gradient(50rem 36rem at 108% -6%,  rgb(117 7 135 / 16%), transparent 62%),
+        radial-gradient(44rem 34rem at 96% 104%,  rgb(0 77 255 / 13%), transparent 60%),
+        radial-gradient(52rem 38rem at -8% 106%,  rgb(0 128 38 / 11%), transparent 62%),
+        radial-gradient(70rem 30rem at 50% 120%,  rgb(255 92 168 / 10%), transparent 65%);
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+}
+
+/* A hairline rainbow across the very top of the viewport, above all panels. */
+body::after {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: 2px;
+    background-image: var(--pride-gradient);
+    background-size: 300% 100%;
+    animation: pride-drift var(--pride-drift-duration) linear infinite;
+    pointer-events: none;
+    z-index: 9999;
+}
+
+@keyframes pride-drift {
+    from { background-position:   0% 50%; }
+    to   { background-position: 300% 50%; }
+}
+
+/* ==========================================================================
+   2. Layout bars — gradient edges and a soft vertical wash
+   ========================================================================== */
+
+.topbar {
+    border-bottom: 2px solid transparent;
+    border-image: var(--pride-gradient) 1;
+    background-image:
+        linear-gradient(180deg, rgb(255 92 168 / 6%), transparent 70%),
+        linear-gradient(180deg, var(--bg-two), var(--bg-one));
+}
+
+.channelbar {
+    background-image: linear-gradient(
+        90deg,
+        rgb(228 3 3 / 5%),
+        rgb(255 140 0 / 5%),
+        rgb(255 237 0 / 5%),
+        rgb(0 128 38 / 5%),
+        rgb(0 77 255 / 5%),
+        rgb(117 7 135 / 5%)
+    );
+}
+
+.server_bar {
+    border-right: 2px solid transparent;
+    border-image: var(--pride-gradient-diag) 1;
+    background-image: linear-gradient(
+        180deg,
+        rgb(228 3 3 / 8%),
+        rgb(255 140 0 / 7%),
+        rgb(255 237 0 / 6%),
+        rgb(0 128 38 / 7%),
+        rgb(0 77 255 / 8%),
+        rgb(117 7 135 / 10%)
+    );
+}
+
+.first_bar {
+    border-right: 1px solid rgb(255 255 255 / 12%);
+    background-image: linear-gradient(180deg, rgb(117 7 135 / 8%), transparent 45%);
+}
+
+.third_bar {
+    background-color: var(--bg-two);
+    background-image: linear-gradient(180deg, rgb(0 77 255 / 7%), transparent 40%);
+    border-left: 2px solid transparent;
+    border-image: var(--pride-gradient-diag) 1;
+}
+
+.first_bar_container {
+    background-color: var(--bg-two);
+}
+
+/* ==========================================================================
+   3. Server rail
+   ========================================================================== */
+
+.server_single {
+    position: relative;
+}
+
+.server_single:hover,
+.server_single--expanded {
+    box-shadow: var(--pride-edge), var(--pride-glow);
+}
+
+/* Active server: rainbow pill on the leading edge + a pink halo. */
+.server_single--active {
+    box-shadow: var(--pride-edge), var(--pride-glow);
+}
+
+.server_single--active::before {
+    content: "";
+    position: absolute;
+    inset: 6px auto 6px 0;
+    width: 3px;
+    border-radius: 0 var(--br-min) var(--br-min) 0;
+    background-image: var(--pride-gradient-diag);
+    pointer-events: none;
+}
+
+.server_single--active .server_icon {
+    box-shadow: 0 0 0 2px var(--hl-one);
+}
+
+.server_single--drop-target,
+.server_single--drag-before,
+.server_single--drag-after {
+    box-shadow: 0 0 0 2px var(--hl-one), var(--pride-glow);
+}
+
+.server_single--active .server_name,
+.server_single:hover .server_name {
+    color: var(--fg-one);
+}
+
+.add_server {
+    transition: color .15s ease, background-color .15s ease;
+}
+
+.add_server:hover,
+.legit_add_server:hover {
+    color: var(--hl-one);
+    background-image: linear-gradient(rgb(255 92 168 / 14%), rgb(117 7 135 / 10%));
+}
+
+.server_group_toggle:hover {
+    color: var(--hl-one);
+}
+
+.server_tooltip {
+    border: 1px solid transparent;
+    background-image:
+        linear-gradient(var(--bg-four), var(--bg-four)),
+        var(--pride-gradient);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+}
+
+/* Unread / ping counts get the party treatment. */
+.unread_badge,
+.server_ping_count,
+.channel_badge--ping {
+    box-shadow: 0 0 10px rgb(255 92 168 / 55%);
+}
+
+.unread_badge--ping,
+.server_ping_count {
+    background-image: var(--pride-gradient-diag);
+    color: var(--hl-two);
+    text-shadow: 0 1px 2px rgb(0 0 0 / 55%);
+}
+
+/* ==========================================================================
+   4. Channel list
+   ========================================================================== */
+
+.channel_item,
+.channel_link_item,
+.channel_thread_item {
+    transition: background-color .15s ease, color .15s ease;
+}
+
+.channel_item:hover,
+.channel_link_item:hover,
+.channel_thread_item:hover {
+    background-image: linear-gradient(90deg, rgb(255 92 168 / 16%), rgb(117 7 135 / 12%));
+    color: var(--fg-one);
+}
+
+/* Active channel: gradient wash plus a rainbow marker on the leading edge. */
+.channel_item--active,
+.channel_item--active:hover {
+    background-image: linear-gradient(90deg, rgb(255 92 168 / 22%), rgb(117 7 135 / 16%));
+    color: var(--fg-one);
+    box-shadow: inset 0 0 22px rgb(117 7 135 / 22%);
+}
+
+.channel_item--active::before {
+    content: "";
+    position: absolute;
+    inset: 4px auto 4px 0;
+    width: 3px;
+    border-radius: 0 var(--br-min) var(--br-min) 0;
+    background-image: var(--pride-gradient-diag);
+    pointer-events: none;
+}
+
+.channel_item--active .channel_badge {
+    color: var(--fg-one);
+}
+
+.channel_badge.dot {
+    background-image: var(--pride-gradient);
+}
+
+.channel_badge {
+    box-shadow: 0 0 8px rgb(255 92 168 / 40%);
+}
+
+/* ==========================================================================
+   5. Workspace tabs (tabbed panes)
+   ========================================================================== */
+
+.ws-tabbar {
+    border-bottom: 2px solid transparent;
+    border-image: var(--pride-gradient) 1;
+}
+
+.ws-tab {
+    transition: color .15s ease, background-color .15s ease;
+}
+
+.ws-tab:hover {
+    background-image: linear-gradient(90deg, rgb(255 92 168 / 14%), transparent);
+    color: var(--fg-one);
+}
+
+.ws-tab.active {
+    background-image: linear-gradient(90deg, rgb(255 92 168 / 20%), rgb(117 7 135 / 14%));
+    color: var(--fg-one);
+    box-shadow: inset 0 -2px 0 0 var(--hl-one);
+}
+
+.ws-tab-add:hover {
+    color: var(--hl-one);
+    background-image: linear-gradient(rgb(255 92 168 / 16%), transparent);
+}
+
+.ws-splitter:hover {
+    background-image: var(--pride-gradient-diag);
+}
+
+.ws-drop-preview {
+    border: 1px solid transparent;
+    background-image:
+        linear-gradient(var(--bg-three), var(--bg-three)),
+        var(--pride-gradient);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+}
+
+/* ==========================================================================
+   6. Messages — celebration, kept quiet
+   Hover and mentions only. Body text is never put on a rainbow.
+   ========================================================================== */
+
+.message_single {
+    position: relative;
+}
+
+.message_single:hover {
+    background-image: var(--pride-veil);
+}
+
+/* Mentions: a real, warm highlight — but still under 10% coverage. */
+.message_single.is-mention {
+    background-image:
+        linear-gradient(90deg, rgb(255 92 168 / 10%), transparent 65%),
+        var(--pride-veil);
+    box-shadow: inset 3px 0 0 0 var(--hl-one);
+}
+
+.message_single.is-mention:hover {
+    background-image:
+        linear-gradient(90deg, rgb(255 92 168 / 15%), transparent 65%),
+        linear-gradient(90deg, rgb(228 3 3 / 6%), rgb(255 140 0 / 6%), rgb(255 237 0 / 6%), rgb(0 128 38 / 6%), rgb(0 77 255 / 6%), rgb(117 7 135 / 6%));
+}
+
+.message_single.grouped:hover {
+    background-image: var(--pride-veil);
+}
+
+.message_single.deleted .message_text,
+.message_single.deleted .actual_message {
+    opacity: .55;
+}
+
+.username {
+    transition: color .15s ease;
+}
+
+.username:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--hl-one);
+    text-decoration-thickness: 2px;
+}
+
+/* Avatar ring: a thin rainbow halo. Layout is untouched. */
+.pfp:not(.overlayless) {
+    box-shadow: 0 0 0 1px rgb(255 92 168 / 35%), 0 0 10px rgb(117 7 135 / 22%);
+}
+
+.twemoji {
+    transition: transform .15s ease;
+}
+
+.twemoji:hover {
+    transform: scale(1.18) rotate(-6deg);
+}
+
+/* Reaction pills and the quick-reactions strip. */
+.messageReactions button,
+.quick_reactions {
+    border-radius: var(--br-mid);
+}
+
+.messageReactions button {
+    background-color: var(--bg-three);
+    border: 1px solid transparent;
+    background-image:
+        linear-gradient(var(--bg-three), var(--bg-three)),
+        var(--pride-soft-diag);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+    transition: box-shadow .15s ease;
+}
+
+.messageReactions button:hover {
+    box-shadow: var(--pride-edge), var(--pride-glow);
+}
+
+.quick_reactions {
+    border: 1px solid rgb(255 255 255 / 12%);
+    background-image: linear-gradient(90deg, rgb(117 7 135 / 14%), rgb(0 77 255 / 10%));
+}
+
+/* Floating action bar over a message. */
+.message_actions,
+.message-actions {
+    border: 1px solid transparent;
+    background-color: var(--bg-three);
+    background-image:
+        linear-gradient(var(--bg-three), var(--bg-three)),
+        var(--pride-gradient);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+    box-shadow: var(--pride-glow-wide);
+}
+
+.message_actions button:hover {
+    background-color: rgb(255 92 168 / 20%);
+    color: var(--fg-one);
+}
+
+/* ==========================================================================
+   7. Composer and inputs
+   ========================================================================== */
+
+.text_box,
+.user_display,
+.searchbox,
+.message_search_input,
+.inpgrp,
+.message_edit_textarea {
+    border: 1px solid transparent;
+    background-image:
+        linear-gradient(var(--bg-two), var(--bg-two)),
+        var(--pride-gradient);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+}
+
+/* Focus keeps the rainbow but brightens the edge and adds a halo. */
+.text_box:focus-within,
+.user_display:focus-within,
+.searchbox:focus-within,
+.message_search_input:focus,
+.inpgrp:focus-within {
+    box-shadow: 0 0 0 1px rgb(255 92 168 / 60%), 0 0 18px rgb(255 92 168 / 22%);
+}
+
+.message_composer_input::placeholder,
+.message_search_input::placeholder,
+.text_box::placeholder,
+input::placeholder,
+textarea::placeholder {
+ color: var(--fg-two);
+    opacity: 1;
+}
+
+.action_buttons .icon_button {
+    transition: color .15s ease, background-color .15s ease;
+}
+
+.action_buttons .icon_button:hover {
+    color: var(--hl-one);
+    background-image: linear-gradient(rgb(255 92 168 / 18%), rgb(117 7 135 / 12%));
+}
+
+.action_buttons .icon_button:active {
+    background-image: linear-gradient(rgb(117 7 135 / 30%), transparent);
+}
+
+.emoji_button_wrapper:hover {
+    background-image: linear-gradient(rgb(255 237 0 / 16%), transparent);
+}
+
+.reply_bar {
+    border-left: 3px solid var(--hl-one);
+    background-image: linear-gradient(90deg, rgb(255 92 168 / 12%), transparent 60%);
+}
+
+/* Popovers: rainbow hairline edge. */
+.dropdown_container,
+.emoji_picker,
+.emoji_popup,
+.slash_popup,
+.textbox_popup,
+.member_popout,
+.spotlight_panel,
+.tree-dialog,
+.notification,
+.emoji_category {
+    border: 1px solid transparent;
+    background-color: var(--bg-three);
+    background-image:
+        linear-gradient(var(--bg-three), var(--bg-three)),
+        var(--pride-gradient-diag);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+    box-shadow: var(--pride-glow-wide);
+}
+
+.spotlight_overlay,
+.server_join_overlay {
+    background-image: linear-gradient(135deg, rgb(17 13 22 / 88%), rgb(117 7 135 / 40%));
+}
+
+.server_join_dialog {
+    border: 1px solid transparent;
+    background-color: var(--bg-two);
+    background-image:
+        linear-gradient(var(--bg-two), var(--bg-two)),
+        var(--pride-gradient);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+}
+
+.notification-progress-bar {
+    background-image: var(--pride-gradient);
+
+    background-size: 300% 100%;
+    animation: pride-drift calc(var(--pride-drift-duration) / 2) linear infinite;
+}
+
+.picker_tabs button:hover,
+.browser_tabs button:hover,
+.discovery_join:hover,
+.provider_filter_button.active {
+    background-image: linear-gradient(90deg, rgb(255 92 168 / 16%), transparent);
+    color: var(--fg-one);
+}
+
+/* ==========================================================================
+   8. Buttons
+   ========================================================================== */
+
+button.primary {
+    background: var(--pride-gradient-diag);
+    color: var(--hl-two);
+    text-shadow: 0 1px 2px rgb(0 0 0 / 50%);
+    border: 0;
+    transition: filter .15s ease, box-shadow .15s ease;
+}
+
+button.primary:hover {
+    filter: brightness(1.12) saturate(1.1);
+    box-shadow: var(--pride-glow), var(--pride-glow-wide);
+}
+
+button.primary:active {
+    filter: brightness(.95);
+}
+
+button.primary:focus-visible {
+    outline: 2px solid var(--hl-two);
+    outline-offset: 2px;
+}
+
+button.danger,
+.discovery_leave {
+    background-image: linear-gradient(135deg, var(--danger), var(--pride-violet));
+    color: var(--hl-two);
+}
+
+/* Any plain button picked up a rainbow underline on hover. */
+button:not(.primary):not(.danger):hover {
+    color: var(--fg-one);
+}
+
+/* ==========================================================================
+   9. Scrollbars, loaders, misc
+   The scrollbar is 3px wide, so this is a colour wash, not decoration.
+   ========================================================================== */
+
+::-webkit-scrollbar-thumb {
+    background: var(--pride-gradient-diag);
+    border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    filter: brightness(1.2);
+}
+
+::-webkit-scrollbar-track {
+    background-color: var(--bg-one);
+}
+
+.loader_spinner,
+.loader_spinner::after,
+.loader_spinner::before {
+    border-color: var(--hl-one);
+    border-top-color: var(--pride-yellow);
+    border-right-color: var(--pride-blue);
+}
+
+.loaderText {
+    background-image: var(--pride-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.loaderProgressFill,
+.home_spin {
+    background-image: var(--pride-gradient);
+    background-size: 300% 100%;
+    animation: pride-drift calc(var(--pride-drift-duration) / 3) linear infinite;
+}
+
+.appLoader {
+    background-color: var(--bg-one);
+}
+
+.empty_state {
+    color: var(--fg-two);
+}
+
+.empty_state::before {
+    content: "🏳️‍🌈";
+    display: block;
+    font-size: 2.5rem;
+    margin-bottom: .35em;
+    filter: drop-shadow(0 0 12px rgb(255 92 168 / 40%));
+}
+
+/* Focus rings everywhere, so keyboard nav stays visible on the rainbow. */
+:focus-visible {
+    outline: 2px solid var(--hl-one);
+    outline-offset: 1px;
+}
+
+::selection {
+    background-color: rgb(255 92 168 / 40%);
+    color: var(--fg-one);
+}
+
+/* ==========================================================================
+   10. Motion
+   body.prefers_reduced_motion already kills all transitions/animations;
+   this covers the OS-level preference too.
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+    body::after,
+    .notification-progress-bar,
+    .loaderProgressFill,
+    .home_spin {
+        animation: none;
+    }
+
+    .twemoji:hover {
+        transform: none;
+    }
+}
