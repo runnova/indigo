@@ -264,6 +264,78 @@
         background-color: var(--diff-one);
     }
 
+    /* inline forms (blocklist URL, block user, filter) get their own line */
+    .settings_item > .settings_inline_form {
+        flex-basis: 100%;
+    }
+
+    /* Mobile settings are two steps: the nav list on its own, then the
+       selected page with a back button (Settings.jsx toggles the classes). */
+    .page_view .settings_container--mobile {
+        flex-direction: column;
+
+        & > * {
+            padding-top: 0;
+        }
+
+        & > .settings_nav {
+            flex: 1;
+            min-height: 0;
+            align-items: stretch;
+            overflow-y: auto;
+
+            & > .nav_content {
+                max-width: none;
+                width: 100%;
+                box-sizing: border-box;
+                padding: 0.5em;
+                gap: 0.2em;
+
+                & .icon_button {
+                    width: 100%;
+                    max-width: none;
+
+                    & span {
+                        display: inline;
+                    }
+                }
+            }
+        }
+
+        & > .settings_content_container {
+            flex: 1;
+            min-height: 0;
+            align-items: stretch;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        & .settings_content {
+            flex: 1;
+            min-height: 0;
+            max-width: 100%;
+            margin-top: 0;
+            padding: 0 1em;
+            box-sizing: border-box;
+        }
+
+        & .settings_back {
+            flex-shrink: 0;
+            align-self: flex-start;
+            width: fit-content;
+            margin: 0.5em 0.5em 0;
+        }
+
+        &.settings_container--nav > .settings_content_container {
+            display: none;
+        }
+
+        &:not(.settings_container--nav) > .settings_nav {
+            display: none;
+        }
+    }
+
     .settings_input {
         width: 100%;
     }

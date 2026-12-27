@@ -2,6 +2,7 @@ import {
   Show,
   createSignal,
   createEffect,
+  on,
   onMount,
   createResource,
   For,
@@ -12,6 +13,7 @@ import {
   HiOutlineBanknotes,
   HiOutlineCalendar,
   HiOutlineEllipsisVertical,
+  HiOutlinePencil,
   HiOutlineUser,
   HiOutlineUserMinus,
   HiOutlineUserPlus,
@@ -20,6 +22,7 @@ import { renderICN } from "./renderICN";
 import { ActivityCard } from "./ActivityCard";
 import SystemContextMenu from "../../Systemcontextmenu";
 import { presenceStore } from "../../../state.js";
+import { getProfileNote, setProfileNote } from "../../../core/profileNotes.js";
 
 export function formatTime(ms) {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -53,6 +56,43 @@ export default function MemberProfile(props) {
   );
 
   const [showAllRoles, setShowAllRoles] = createSignal(false);
+
+  const [editingNote, setEditingNote] = createSignal(false);
+  const [noteDraft, setNoteDraft] = createSignal("");
+  let noteTextarea;
+
+  const noteText = () => getProfileNote(props.username);
+
+  createEffect(
+    on(
+      () => props.username,
+      () => setEditingNote(false),
+      { defer: true },
+    ),
+  );
+
+  const autoResizeNote = () => {
+    if (!noteTextarea) return;
+    noteTextarea.style.height = "auto";
+    noteTextarea.style.height = `${noteTextarea.scrollHeight}px`;
+    noteTextarea.style.overflowY = "hidden";
+  };
+
+  const startNoteEdit = () => {
+    setNoteDraft(noteText());
+    setEditingNote(true);
+    queueMicrotask(() => {
+      if (!noteTextarea) return;
+      noteTextarea.focus();
+      noteTextarea.setSelectionRange(noteDraft().length, noteDraft().length);
+      autoResizeNote();
+    });
+  };
+
+  const saveNote = () => {
+    setProfileNote(props.username, noteDraft());
+    setEditingNote(false);
+  };
 
   const status = () => profile()?.status;
 
@@ -347,6 +387,74 @@ export default function MemberProfile(props) {
                   </small>
                 </>
               )}
+            </Show>
+          </div>
+
+          <div class="profile_note_section y">
+            <div class="profile_note_header x">
+              <span class="roles_title">Note</span>
+              <Show when={!editingNote()}>
+                <button
+                  type="button"
+                  class="icon_button profile_note_edit"
+                  aria-label="Edit note"
+                  onClick={startNoteEdit}
+                >
+                  <HiOutlinePencil />
+                </button>
+              </Show>
+            </div>
+            <Show
+              when={editingNote()}
+              fallback={
+                <p
+                  class="profile_note"
+                  classList={{ "profile_note--empty": !noteText() }}
+                >
+                  {noteText() || "No note yet."}
+                </p>
+              }
+            >
+              <textarea
+                class="message_edit_textarea profile_note_input"
+                ref={noteTextarea}
+                value={noteDraft()}
+                onInput={(e) => {
+                  setNoteDraft(e.currentTarget.value);
+                  autoResizeNote();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setEditingNote(false);
+                  } else if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    saveNote();
+                  }
+                }}
+              />
+              <small class="edit_instruct">
+                ESC to{" "}
+                <a
+                  href="#"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setEditingNote(false);
+                  }}
+                >
+                  Cancel
+                </a>
+                , ENTER to{" "}
+                <a
+                  href="#"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    saveNote();
+                  }}
+                >
+                  Save
+                </a>
+              </small>
             </Show>
           </div>
         </div>

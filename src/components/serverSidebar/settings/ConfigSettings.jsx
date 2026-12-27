@@ -1,9 +1,10 @@
-import { createSignal, For } from "solid-js";
+import { createSignal } from "solid-js";
 import { SettingCheckbox, SettingInput, SettingSelect } from "./Settings";
-import { PING_SOUND_OPTIONS, playPingSound } from "../../../core/pingSound.js";
 import { exportState, importState, parseStateExport } from "../../../core/stateTransfer.js";
 import { notify } from "../../utility/notifications/Notifications";
 import { HiOutlineArrowDownTray, HiOutlineArrowUpTray } from "solid-icons/hi";
+import { SettingIcon } from "./settingsIcons.jsx";
+import { ImportServersSetting } from "./ImportServersSetting.jsx";
 
 function StateBackup() {
     const [busy, setBusy] = createSignal(false);
@@ -72,6 +73,7 @@ function StateBackup() {
 
     return (
         <div class="settings_item x">
+            <SettingIcon setting="stateBackup" />
             <div class="settings_section_label y">
               <span>State backup</span>
               <small>Export everything in Indigo (servers, settings, themes, accounts) to JSON, or restore it. It includes account tokens, keep it safe.</small>
@@ -93,13 +95,16 @@ function StateBackup() {
 export function ConfigSettings() {
     return (
         <>
-            <h2 class="settings_title">Configuration</h2>
-            <div class="settings_item x">
-                <div class="settings_section_label">Use client name / domain</div>
-                <SettingInput setting="clientName" />
-        </div>
+            <h2 class="settings_title">Client</h2>
 
             <div class="settings_item x">
+                <SettingIcon setting="clientName" />
+                <div class="settings_section_label">Use client name / domain</div>
+                <SettingInput setting="clientName" />
+            </div>
+
+            <div class="settings_item x">
+                <SettingIcon setting="deviceType" />
                 <div class="settings_section_label">Use device type</div>
                 <SettingSelect setting="deviceType">
                     <option value="mobile">Mobile</option>
@@ -109,11 +114,13 @@ export function ConfigSettings() {
             </div>
 
             <div class="settings_item x">
+                <SettingIcon setting="dmsServer" />
                 <div class="settings_section_label">DMs server</div>
                 <SettingInput setting="dmsServer" />
             </div>
 
             <div class="settings_item x">
+                <SettingIcon setting="idleConnections" />
                 <div class="settings_section_label">Idle connections</div>
                 <SettingSelect setting="idleConnections">
                     <option value="keep">Keep connected</option>
@@ -123,6 +130,16 @@ export function ConfigSettings() {
             </div>
 
             <div class="settings_item x">
+                <SettingIcon setting="channelPreload" />
+                <div class="settings_section_label y">
+                    <span>Preload channels on hover</span>
+                    <small>Load messages when hovering channels before clicking.</small>
+                </div>
+                <SettingCheckbox setting="channelPreload" />
+            </div>
+
+            <div class="settings_item x">
+                <SettingIcon setting="loadAttachments" />
                 <div class="settings_section_label">Load attachments</div>
                 <SettingSelect setting="loadAttachments" disabled>
                     <option value="all">Load everything</option>
@@ -131,56 +148,34 @@ export function ConfigSettings() {
                 </SettingSelect>
             </div>
 
-            <div class="settings_item x">
-                <div class="settings_section_label y">
-                    <span>Ping sound</span>
-                    <small>Choose what plays when you're mentioned or pinged</small>
-                </div>
-                <div class="x" style={{ gap: "8px", "align-items": "center" }}>
-                    <SettingSelect setting="pingSound">
-                        <For each={PING_SOUND_OPTIONS}>
-                            {(option) => (
-                                <option value={option.value}>{option.label}</option>
-                            )}
-                        </For>
-                    </SettingSelect>
-                    <button
-                        type="button"
-                        class="settings_button"
-                        style={{ padding: "4px 10px", "font-size": "small" }}
-                        onClick={() => playPingSound()}
-                        title="Test ping sound"
-                    >
-                        Test
-                    </button>
-                </div>
-        </div>
+            <h2 class="settings_title">Updates</h2>
 
-        <h2 class="settings_title">Client Updates</h2>
-        <div class="settings_item x">
-          <div class="settings_section_label y">
-            <span>Automatically apply pending updates on load</span>
-            <small>Keep the client up to date.</small>
-          </div>
-          <SettingCheckbox setting="autoApplyUpdates" />
-        </div>
-        <div class="settings_item x">
-          <div class="settings_section_label y">
-            <span>Download the client on every load</span>
-            <small>Never serve a cached client, only useful for developers.</small>
-          </div>
-          <SettingCheckbox setting="disableClientCache" />
-        </div>
-
-            <h2 class="settings_title">Client UI</h2>
             <div class="settings_item x">
+                <SettingIcon setting="autoApplyUpdates" />
                 <div class="settings_section_label y">
-                  <span>Quick reactions</span>
-                  <small>Emojis to show as quick reactions (comma-separated)</small>
+                    <span>Automatically apply pending updates on load</span>
+                    <small>Keep the client up to date.</small>
                 </div>
-                <SettingInput setting="quickReactions" />
+                <SettingCheckbox setting="autoApplyUpdates" />
             </div>
+            <div class="settings_item x">
+                <SettingIcon setting="disableClientCache" />
+                <div class="settings_section_label y">
+                    <span>Download the client on every load</span>
+                    <small>Never serve a cached client, only useful for developers.</small>
+                </div>
+                <SettingCheckbox setting="disableClientCache" />
+            </div>
+
+            <p class="settings_subt">
+                Your installed version and any pending update are on the About
+                page.
+            </p>
+
+            <h2 class="settings_title">Data</h2>
+
             <StateBackup />
+            <ImportServersSetting />
         </>
     );
 }

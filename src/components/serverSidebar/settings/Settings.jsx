@@ -1,17 +1,19 @@
-import { createSignal, For } from "solid-js";
+import { Show, createSignal, For, onCleanup } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { state, setState } from "../../../App";
+import { isMobile } from "../../../state.js";
+import { SETTING_PAGE_ICONS } from "./settingsIcons.jsx";
 
 import {
   HiOutlineAdjustmentsHorizontal,
   HiOutlineArrowDownTray,
+  HiOutlineArrowLeft,
   HiOutlineArrowPath,
   HiOutlineArrowPathRoundedSquare,
   HiOutlineCog6Tooth,
   HiOutlineEllipsisVertical,
   HiOutlineMagnifyingGlass,
   HiOutlinePaintBrush,
-  HiOutlinePencilSquare,
   HiOutlinePuzzlePiece,
   HiOutlineShieldExclamation,
   HiOutlineTrash,
@@ -20,7 +22,6 @@ import {
 
 import ThemeSettings from "./Theme";
 import appIcon from "/icon_small.svg";
-import Customize from "./Customize.jsx";
 import { GeneralSettings } from "./GeneralSettings.jsx";
 import { ConfigSettings } from "./ConfigSettings.jsx";
 import { AddonsSettings } from "./AddonsSettings.jsx";
@@ -43,7 +44,16 @@ function AppIcon(props) {
 
 function RichPresenceIcon(props) {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" height="20px" width="20px" fill="#e3e3e3"><path d="M3.9,14.58q-0.7,0-1.16-0.56T2.42,12.82l1.2-6.24q0.14-0.72 0.71-1.2T5.67,4.92h8.67q0.76,0 1.33,0.47t0.71,1.22l1.2,6.24q0.13,0.65-0.33,1.19t-1.17,0.55q-0.25,0-0.49-0.06t-0.41-0.23l-2.11-1.71H6.93L4.82,14.29Q4.65,14.47 4.4,14.53T3.9,14.58Zm0.27-1.17L6.55,11.5h6.91l2.38,1.92q0.02,0.02 0.23,0.1q0.21,0 0.34-0.16T16.5,13L15.31,6.81q-0.06-0.35-0.35-0.58T14.33,6H5.67Q5.32,6 5.04,6.23T4.69,6.81L3.5,13q-0.04,0.21 0.08,0.36T3.9,13.52q0.08,0 0.28-0.1Zm10.05-3.2q0.2-0.2 0.2-0.47t-0.2-0.47t-0.47-0.2t-0.47,0.2t-0.2,0.47t0.2,0.47t0.47,0.2t0.47-0.2Zm-1.5-2q0.2-0.2 0.2-0.47t-0.2-0.47t-0.47-0.2t-0.47,0.2t-0.2,0.47t0.2,0.47t0.47,0.2t0.47-0.2ZM7.13,10.37H7.87V9.12H9.12V8.38H7.87V7.13H7.13V8.38H5.88V9.12H7.13v1.25ZM10.02,10Z"/></svg>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 20 20"
+      height="20px"
+      width="20px"
+      fill="currentColor"
+      {...props}
+    >
+      <path d="M3.9,14.58q-0.7,0-1.16-0.56T2.42,12.82l1.2-6.24q0.14-0.72 0.71-1.2T5.67,4.92h8.67q0.76,0 1.33,0.47t0.71,1.22l1.2,6.24q0.13,0.65-0.33,1.19t-1.17,0.55q-0.25,0-0.49-0.06t-0.41-0.23l-2.11-1.71H6.93L4.82,14.29Q4.65,14.47 4.4,14.53T3.9,14.58Zm0.27-1.17L6.55,11.5h6.91l2.38,1.92q0.02,0.02 0.23,0.1q0.21,0 0.34-0.16T16.5,13L15.31,6.81q-0.06-0.35-0.35-0.58T14.33,6H5.67Q5.32,6 5.04,6.23T4.69,6.81L3.5,13q-0.04,0.21 0.08,0.36T3.9,13.52q0.08,0 0.28-0.1Zm10.05-3.2q0.2-0.2 0.2-0.47t-0.2-0.47t-0.47-0.2t-0.47,0.2t-0.2,0.47t0.2,0.47t0.47,0.2t0.47-0.2Zm-1.5-2q0.2-0.2 0.2-0.47t-0.2-0.47t-0.47-0.2t-0.47,0.2t-0.2,0.47t0.2,0.47t0.47,0.2t0.47-0.2ZM7.13,10.37H7.87V9.12H9.12V8.38H7.87V7.13H7.13V8.38H5.88V9.12H7.13v1.25ZM10.02,10Z" />
+    </svg>
   );
 }
 
@@ -87,10 +97,15 @@ function SettingSelect(props) {
 export { SettingInput, SettingCheckbox, SettingSelect };
 
 const [activeTab, setActiveTab] = createSignal("general");
+// on mobile the page is two steps: the nav list, then the selected page
+const [mobilePane, setMobilePane] = createSignal("nav");
 
 export function openSettings(id) {
   if (tabs.some((tab) => tab.id === id)) {
     setActiveTab(id);
+    // a specific tab was requested, so skip the nav list on mobile; the
+    // plain "general" open (hotkey, sidebar button) starts at the nav
+    setMobilePane(id === "general" ? "nav" : "content");
     return true;
   }
   return false;
@@ -194,11 +209,7 @@ function AboutSettings() {
         >
           View Source
         </button>
-        <button
-          data-tooltip="More"
-          aria-label="More"
-          onclick={openMoreMenu}
-        >
+        <button data-tooltip="More" aria-label="More" onclick={openMoreMenu}>
           <HiOutlineEllipsisVertical />
         </button>
       </div>
@@ -221,15 +232,9 @@ const tabs = [
   },
   {
     id: "themes",
-    title: "Themes",
+    title: "Appearance",
     icon: HiOutlinePaintBrush,
     component: ThemeSettings,
-  },
-  {
-    id: "customize",
-    title: "Customize",
-    icon: HiOutlinePencilSquare,
-    component: Customize,
   },
   {
     id: "addons",
@@ -271,6 +276,7 @@ const tabs = [
 
 export default function SettingsPage() {
   const [searchQuery, setSearchQuery] = createSignal("");
+  onCleanup(() => setMobilePane("nav"));
   const currentTab = () => tabs.find((tab) => tab.id === activeTab());
   const visibleTabs = () =>
     tabs.filter((tab) => tab.id !== "search" || searchQuery().trim());
@@ -278,60 +284,82 @@ export default function SettingsPage() {
   const handleSearchInput = (event) => {
     const value = event.currentTarget.value;
     setSearchQuery(value);
-    if (value.trim()) setActiveTab("search");
-    else if (activeTab() === "search") setActiveTab("general");
+    if (value.trim()) {
+      setActiveTab("search");
+      setMobilePane("content");
+    } else if (activeTab() === "search") {
+      setActiveTab("general");
+      setMobilePane("nav");
+    }
   };
 
   const openPage = (id) => {
     setSearchQuery("");
     setActiveTab(id);
+    setMobilePane("content");
   };
 
   return (
     <>
       <div class="fill x" style={{ height: "100%" }}>
-        <nav
-          class="y"
-          style={{
-            gap: ".3em",
-            padding: ".5em",
-            "background-color": "var(--bg-two)",
-            "width": "12em"
+        <div
+          className="settings_container x"
+          classList={{
+            "settings_container--mobile": isMobile(),
+            "settings_container--nav": mobilePane() === "nav",
           }}
         >
-          <SearchBox
-            class="settings_search"
-            placeholder="Search settings..."
-            value={searchQuery()}
-            onInput={handleSearchInput}
-          />
-          <For each={visibleTabs()}>
-            {(tab) => {
-              const Icon = tab.icon;
+          <nav
+            class="y fill settings_nav"
+          >
+            <div className="nav_content y fill">
+              <SearchBox
+                class="settings_search"
+                placeholder="Search settings..."
+                value={searchQuery()}
+                onInput={handleSearchInput}
+              />
+              <For each={visibleTabs()}>
+                {(tab) => {
+                  const Icon = tab.icon;
 
-              return (
-                <button
-                  type="button"
-                  onClick={() => openPage(tab.id)}
-                  class={`icon_button text ${
-                    activeTab() === tab.id ? "active" : ""
-                  }`}
-                >
-                  <Icon class="tab-icon" />
-                  <span>{tab.title}</span>
-                </button>
-              );
-            }}
-          </For>
-        </nav>
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => openPage(tab.id)}
+                      style={{ "--tab-color": SETTING_PAGE_ICONS[tab.id]?.color }}
+                      class={`icon_button text ${
+                        activeTab() === tab.id ? "active" : ""
+                      }`}
+                    >
+                      <Icon class="tab-icon" />
+                      <span>{tab.title}</span>
+                    </button>
+                  );
+                }}
+              </For>
+            </div>
+          </nav>
 
-        <main class="fill settings_content" style={{ padding: "0 2em" }}>
-          <Dynamic
-            component={currentTab()?.component}
-            searchQuery={searchQuery()}
-            openPage={openPage}
-          />
-        </main>
+          <main class="fill settings_content_container">
+            <Show when={isMobile()}>
+              <button
+                type="button"
+                class="icon_button text settings_back"
+                onClick={() => setMobilePane("nav")}
+              >
+                <HiOutlineArrowLeft /> Back
+              </button>
+            </Show>
+            <div className="settings_content">
+              <Dynamic
+                component={currentTab()?.component}
+                searchQuery={searchQuery()}
+                openPage={openPage}
+              />
+            </div>
+          </main>
+        </div>
       </div>
     </>
   );

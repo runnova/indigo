@@ -227,7 +227,9 @@ export default function RightSidebar(props) {
                 transition: "opacity 0.2s ease-in-out",
                 "pointer-events": isLoading() ? "none" : "auto",
                 flex: 1,
-                overflow: "hidden",
+                "min-height": 0,
+                "overflow-y": "auto",
+                "overflow-x": "hidden",
               }}
             >
               <Show when={painted()}>

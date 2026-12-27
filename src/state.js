@@ -32,6 +32,7 @@ export const defaultState = {
   replying: null,
   editing: null,
   blocked: [],
+  profileNotes: {},
   validators: {},
   thirdBarContext: "members",
   searchQuery: "",
@@ -231,6 +232,7 @@ export const [state, setState] = createStore({
   },
   pinnedChannels: savedState.pinnedChannels ?? {},
     channelNicknames: savedState.channelNicknames ?? {},
+  profileNotes: savedState.profileNotes ?? {},
   savedEmojis: Array.isArray(savedState.savedEmojis)
     ? savedState.savedEmojis
     : [],

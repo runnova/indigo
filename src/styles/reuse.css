@@ -3,6 +3,8 @@
   align-items: center;
   justify-content: center;
   opacity: .5;
+  text-align: center;
+  padding: 1em;
 }
 
 .pfpWO {
@@ -51,19 +53,11 @@
     &>img {
       height: 1.3em;
       width: 1.3em;
-      filter: grayscale(1);
     }
   }
 
   &:hover {
     background-color: var(--bg-three);
-  }
-
-  &:hover,
-  &.active {
-    & img {
-      filter: grayscale(0);
-    }
   }
 }
 

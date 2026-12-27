@@ -97,6 +97,7 @@
 .discovery_tag {
     padding: 0.25rem 0.6rem;
     border-radius: 999px;
+    white-space: nowrap;
     background: var(--bg-three);
     font-size: 0.8rem;
 }

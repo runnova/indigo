@@ -1,0 +1,277 @@
+.dialog,
+.page_view {
+    & .settings_container {
+        width: 100%;
+
+        &>* {
+            padding-top: 2em;
+        }
+
+        &>.settings_nav {
+            flex: 1;
+            align-items: flex-end;
+            background-color: var(--bg-two);
+
+            &>.nav_content {
+                max-width: 200px;
+                padding: .5em;
+                gap: .2em;
+
+                & .icon_button{
+                    max-width: 15em;
+                }
+            }
+        }
+        &>.settings_content_container {
+            flex: 2;
+            align-items: flex-start;
+        }
+    }
+
+    & .settings_content {
+        overflow-y: auto;
+        padding-bottom: 7em !important;
+        max-width: 800px;
+        flex-grow: 2;
+        padding: 0 2em;
+        overflow-y: auto;
+        position: relative;
+        height: calc(100% - 5em);
+    }
+}
+
+.settings_nav .tab-icon {
+    color: var(--tab-color, inherit);
+}
+
+.settings_title {
+    margin: 0.5em 0.3em;
+    border-bottom: var(--br-thicc) solid var(--diff-three);
+    padding-bottom: 0.5em;
+    color: var(--fg-dim);
+    background-color: var(--bg-one);
+    z-index: 5;
+    position: sticky;
+    top: 0;
+}
+
+.settings_search {
+    margin: 0 0 0em;
+}
+
+.settings_search_page {
+    opacity: 0.35;
+}
+
+.settings_import_error {
+    color: var(--danger, #ed4245);
+    opacity: 1 !important;
+}
+
+.settings_open_page {
+    padding: 0.3em 0.8em;
+    border-radius: var(--br-tiny);
+    border: 1px solid var(--diff-three);
+    background-color: var(--bg-two);
+    color: inherit;
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--hl-two);
+    }
+}
+
+.settings_item {
+    padding: 0.5em;
+    justify-content: space-between;
+    align-items: center;
+    border-radius: var(--br-mid);
+    gap: 1em;
+    flex-wrap: wrap;
+
+    & > .icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 2.2em;
+        height: 2.2em;
+        border-radius: var(--br-tiny);
+        color: var(--icon-color, var(--fg-two));
+        background-color: var(--diff-two);
+        background-color: color-mix(in srgb, var(--icon-color, var(--fg-two)) 18%, transparent);
+
+        & svg {
+            width: 1.25em;
+            height: 1.25em;
+            flex-shrink: 0;
+            scale: 1;
+        }
+    }
+
+    & > .settings_section_label {
+        margin: 0;
+        gap: 0.3em;
+    }
+
+    & > .icon + .settings_section_label {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    &:hover,
+    &:focus-within {
+        background-color: var(--diff-one);
+    }
+
+    & small {
+        opacity: 0.5;
+    }
+}
+
+/* form that sits on the right of a settings_item (add blocklist URL, block user...) */
+.settings_inline_form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5em;
+    flex: 1 1 14em;
+    max-width: 100%;
+
+    & input.settings_input {
+        flex: 1 1 10em;
+        min-width: 0;
+    }
+}
+
+.settings_input {
+    background-color: var(--bg-two);
+    padding: 0.3em 0.5em;
+    border-radius: var(--br-tiny);
+    border: 1px solid var(--diff-three);
+    color: inherit;
+
+    &:focus,
+    &:active {
+        outline: none;
+        box-shadow: 0 0 5px var(--hl-two) inset;
+    }
+}
+
+input[type="checkbox"].settings_input,
+input[type="radio"].settings_input {
+    width: 1.1em;
+    height: 1.1em;
+    padding: 0;
+    accent-color: var(--hl-two);
+    background-color: var(--bg-two);
+    vertical-align: middle;
+}
+
+input[type="checkbox"].settings_input {
+    appearance: none;
+    width: 42px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--bg-four);
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+input[type="checkbox"].settings_input::before {
+    content: "";
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    top: 2px;
+    left: 2px;
+    border-radius: 50%;
+    background: var(--fg-one);
+    transition: transform 0.2s ease;
+}
+
+input[type="checkbox"].settings_input:checked {
+    background: var(--hl-one);
+}
+
+input[type="checkbox"].settings_input:checked::before {
+    transform: translateX(18px);
+}
+
+select.settings_input {
+    cursor: pointer;
+    min-height: 2em;
+}
+
+input[type="file"].settings_input {
+    padding: 0.2em;
+    cursor: pointer;
+
+    &::file-selector-button {
+        background-color: var(--bg-three);
+        border: none;
+        border-radius: var(--br-tiny);
+        color: inherit;
+        padding: 0.4em 0.8em;
+        margin-right: 0.6em;
+        cursor: pointer;
+    }
+}
+
+input[type="color"].settings_input {
+    width: 3em;
+    height: 2em;
+    padding: 0.15em;
+    cursor: pointer;
+}
+
+input[type="number"].settings_input,
+input[type="date"].settings_input,
+input[type="time"].settings_input,
+input[type="datetime-local"].settings_input,
+input[type="month"].settings_input,
+input[type="week"].settings_input {
+    min-height: 2em;
+}
+
+button.settings_input,
+input[type="button"].settings_input,
+input[type="submit"].settings_input,
+input[type="reset"].settings_input {
+    background-color: var(--bg-three);
+    cursor: pointer;
+    transition: filter 0.15s ease;
+
+    &:hover {
+        filter: brightness(1.1);
+    }
+
+    &:active {
+        filter: brightness(0.9);
+    }
+}
+
+input[type="range"].settings_input {
+    padding: 0;
+    background: transparent;
+    accent-color: var(--hl-two);
+    cursor: pointer;
+}
+
+textarea.settings_input {
+    resize: vertical;
+    min-height: 6em;
+}
+
+.settings_input:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.settings_subt {
+    opacity: 0.5;
+    margin: 0.5em;
+    margin-bottom: 1em;
+}

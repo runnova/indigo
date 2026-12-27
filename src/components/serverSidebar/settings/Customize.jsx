@@ -4,7 +4,7 @@ import { quickCss, setQuickCss } from "../../../themeManager";
 import { mountDomSelector } from "../../utility/Dom-selector.jsx";
 import ThemeCustomizer from "./customizer/ThemeCustomizer";
 
-export default function Customize() {
+export default function QuickCssSettings() {
   const [css, setCss] = createSignal("");
 
   onMount(async () => {

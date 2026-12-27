@@ -29,6 +29,11 @@
   --br-min: .2em;
 
   --br-thicc: 1px;
+
+  --gap-big: 1em;
+  --gap-mid: .5em;
+  --gap-tiny: .3em;
+  --gap-min: .2em
 }
 
 ::-webkit-scrollbar {

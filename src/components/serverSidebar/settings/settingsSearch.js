@@ -4,8 +4,7 @@ import { PING_SOUND_OPTIONS } from "../../../core/pingSound.js";
 export const SETTINGS_SEARCH_PAGES = {
   general: "General",
   config: "Client",
-  themes: "Themes",
-  customize: "Customize",
+  themes: "Appearance",
   addons: "Addons",
   blocklists: "Blocklists",
   richpresence: "Rich Presence",
@@ -42,25 +41,12 @@ const select = (page, setting, title, desc, options, keywords = []) => ({
 });
 
 export const SETTINGS_SEARCH_ITEMS = [
-  checkbox("general", "profileOverlays", "Profile Overlays", "Show profile overlays.", ["avatar", "cosmetics"]),
-  checkbox("general", "sendTypingStatus", "Send typing", "Turn this off and nobody knows you are typing.", ["typing"]),
-  checkbox("general", "customProfileThemes", "Strictly follow the user theme in popouts", "Use user theme from their Rotur profile.", ["profile", "theme", "popouts"]),
+  // General: Chat
   checkbox("general", "showSendButton", "Show a send button", "Shows a button you can click to send messages.", ["composer"]),
+  checkbox("general", "sendTypingStatus", "Send typing", "Turn this off and nobody knows you are typing.", ["typing"]),
   checkbox("general", "twemoji", "Twemoji", "Use twemoji instead of system emojis.", ["emoji", "emojis"]),
-  select("general", "blockedMessages", "Messages from blocked users", "How to show messages from blocked users.", [
-    { value: "collapsed", label: "Show collapsed" },
-    { value: "show", label: "Always Show" },
-    { value: "hide", label: "Always Hide" },
-  ], ["blocked"]),
-  select("general", "timestampFormat", "Timestamp clock", "How timestamps are formatted.", [
-    { value: "12h", label: "12-hour" },
-    { value: "24h", label: "24-hour" },
-    { value: "utc", label: "UTC (12-hour)" },
-    { value: "unix", label: "Unix timestamp" },
-  ], ["time", "clock", "date"]),
-  checkbox("general", "showUnreadAmounts", "Show unread counts in channel list", "Show the unread message count instead of a dot.", ["unread", "badge"]),
-  checkbox("general", "smoothMessageActions", "Animate the message actions bar", "Smooth the action bar moving on message hover.", ["actions", "hover"]),
-  checkbox("general", "reducedMotion", "Disable animations", "Turn off all transitions and animations.", ["motion", "animations"]),
+  input("general", "quickReactions", "Quick reactions", "Emojis to show as quick reactions (comma-separated).", ["reactions", "emoji"]),
+  select("general", "pingSound", "Ping sound", "Choose what plays when you're mentioned or pinged.", PING_SOUND_OPTIONS.map((option) => ({ value: option.value, label: option.label })), ["notification", "sound", "ping"]),
   checkbox("general", "parseMarkdown", "Parse markdown in messages", "Control all markdown rendering (emojis and inline attachments too).", ["markdown", "embeds", "formatting"]),
   checkbox("general", "parsemdinstatuses", "Parse markdown in status texts", "Let statuses use rich markdown (allows videos and images).", ["status", "markdown"]),
   checkbox("general", "messageLogger", "Message logger", "Display deleted messages in red instead of removing them.", ["deleted", "logs"]),
@@ -71,16 +57,30 @@ export const SETTINGS_SEARCH_ITEMS = [
   ], ["edited", "edits"]),
   input("general", "thirdPartyEditIgnore", "Third-party edit ignore list", "Usernames whose edits are always ignored, comma separated.", ["edits", "ignore"]),
   select("general", "translateLanguage", "Translate language", "Language the message context menu translates into.", TRANSLATE_LANGUAGES.map((lang) => ({ value: lang.code, label: lang.name })), ["translation", "language"]),
-  checkbox("general", "channelPreload", "Preload channels on hover", "Load messages when hovering channels before clicking.", ["performance", "hover", "preload"]),
-  checkbox("general", "ownerCrown", "Owner crown", "Show a crown on the server owner.", ["identity", "owner"]),
-  checkbox("general", "displayChannelName", "Display channel name above display name", "Show the channel name above the display name.", ["channel", "name"]),
+
+  // General: Display
+  checkbox("general", "profileOverlays", "Profile Overlays", "Show profile overlays.", ["avatar", "cosmetics"]),
+  checkbox("general", "customProfileThemes", "Strictly follow the user theme in popouts", "Use user theme from their Rotur profile.", ["profile", "theme", "popouts"]),
+  select("general", "timestampFormat", "Timestamp clock", "How timestamps are formatted.", [
+    { value: "12h", label: "12-hour" },
+    { value: "24h", label: "24-hour" },
+    { value: "utc", label: "UTC (12-hour)" },
+    { value: "unix", label: "Unix timestamp" },
+  ], ["time", "clock", "date"]),
+  checkbox("general", "showUnreadAmounts", "Show unread counts in channel list", "Show the unread message count instead of a dot.", ["unread", "badge"]),
   { ...select("general", "showNicknames", "Show Nicknames", "How nicknames are displayed.", [
     { value: "nickname", label: "Nickname" },
     { value: "nickname_username", label: "Nickname (Username)" },
     { value: "username", label: "Username" },
   ], ["names"]), disabled: true },
-  { page: "general", action: "import-servers", title: "Import servers from official client", desc: "Copies your servers and folders from your originchats.com account.", keywords: ["originchats", "import", "servers", "folders", "transfer"] },
+  checkbox("general", "displayChannelName", "Display channel name above display name", "Show the channel name above the display name.", ["channel", "name"]),
+  checkbox("general", "ownerCrown", "Owner crown", "Show a crown on the server owner.", ["identity", "owner"]),
 
+  // General: Animations
+  checkbox("general", "smoothMessageActions", "Animate the message actions bar", "Smooth the action bar moving on message hover.", ["actions", "hover"]),
+  checkbox("general", "reducedMotion", "Disable animations", "Turn off all transitions and animations.", ["motion", "animations"]),
+
+  // Client
   input("config", "clientName", "Use client name / domain", "Client name shown to other users.", ["name", "domain", "client"]),
   select("config", "deviceType", "Use device type", "The device type shown for this client.", [
     { value: "mobile", label: "Mobile" },
@@ -93,42 +93,56 @@ export const SETTINGS_SEARCH_ITEMS = [
     { value: "none", label: "No idle connections" },
     { value: "dms", label: "Keep DMs connected" },
   ], ["sleep", "connection", "idle"]),
+  checkbox("config", "channelPreload", "Preload channels on hover", "Load messages when hovering channels before clicking.", ["performance", "hover", "preload"]),
   { ...select("config", "loadAttachments", "Load attachments", "How attachments are loaded.", [
     { value: "all", label: "Load everything" },
     { value: "ondemand", label: "Load on demand" },
     { value: "link", label: "Display as link" },
   ], ["images", "files", "media"]), disabled: true },
-  select("config", "pingSound", "Ping sound", "Choose what plays when you're mentioned or pinged.", PING_SOUND_OPTIONS.map((option) => ({ value: option.value, label: option.label })), ["notification", "sound", "ping"]),
+
+  // Client: Updates
   checkbox("config", "autoApplyUpdates", "Automatically apply pending updates on load", "Keep the client up to date.", ["updates"]),
   checkbox("config", "disableClientCache", "Download the client on every load", "Never serve a cached client, only useful for developers.", ["cache", "updates", "developer"]),
-  input("config", "quickReactions", "Quick reactions", "Emojis to show as quick reactions (comma-separated).", ["reactions", "emoji"]),
+
+  // Client: Data
   { page: "config", title: "State backup", desc: "Export or restore all Indigo data as JSON.", keywords: ["export", "import", "backup", "restore", "state"] },
+  { page: "config", action: "import-servers", title: "Import servers from official client", desc: "Copies your servers and folders from your originchats.com account.", keywords: ["originchats", "import", "servers", "folders", "transfer"] },
 
-  checkbox("richpresence", "richPresence", "Share activity from this computer", "Needs arRPC installed. Data is sent to rotur.", ["rich presence", "arrpc", "activity"]),
-  { page: "richpresence", title: "Connection status", desc: "arRPC, local network access and rotur status.", keywords: ["arrpc", "reconnect", "connection", "permission"] },
-  { page: "richpresence", title: "Debug log", desc: "Rich presence debug log and clear log.", keywords: ["arrpc", "logs", "debug"] },
-
+  // Appearance
   { page: "themes", title: "Themes", desc: "Apply themes and mix them together.", keywords: ["theme", "appearance", "style", "mods"] },
   { page: "themes", title: "Mods", desc: "Apply mods and themes from the theme library.", keywords: ["theme", "mods", "appearance"] },
   { page: "themes", title: "Remove All Themes", desc: "Disable all applied themes and mods.", keywords: ["reset", "themes", "mods"] },
+  { page: "themes", title: "Quick CSS", desc: "Use CSS to restyle Indigo into looking however you want it to.", keywords: ["css", "style", "custom", "theme"] },
+  { page: "themes", title: "Select element", desc: "Pick an element to generate a CSS selector.", keywords: ["css", "selector", "dom"] },
+  { page: "themes", title: "Theme customizer", desc: "Customize theme colours and styles.", keywords: ["theme", "colors", "customizer"] },
 
-  { page: "customize", title: "Quick CSS", desc: "Use CSS to restyle Indigo into looking however you want it to.", keywords: ["css", "style", "custom", "theme"] },
-  { page: "customize", title: "Select element", desc: "Pick an element to generate a CSS selector.", keywords: ["css", "selector", "dom"] },
-  { page: "customize", title: "Theme customizer", desc: "Customize theme colours and styles.", keywords: ["theme", "colors", "customizer"] },
-
+  // Addons
   { page: "addons", title: "Load Addon", desc: "Load an addon from a URL.", keywords: ["addon", "plugin", "url"] },
   { page: "addons", title: "Available Addons", desc: "Browse addons available to load.", keywords: ["addon", "plugins", "install"] },
   { page: "addons", title: "Loaded Addons", desc: "Manage loaded addons, export or import addon settings.", keywords: ["addon", "plugins", "unload", "settings"] },
 
-  { page: "blocklists", title: "Public blocklists", desc: "Add blocklist URLs and sync blocked users.", keywords: ["block", "blocklist", "url", "sync"] },
+  // Blocklists
+  select("blocklists", "blockedMessages", "Messages from blocked users", "How to show messages from blocked users.", [
+    { value: "collapsed", label: "Show collapsed" },
+    { value: "show", label: "Always Show" },
+    { value: "hide", label: "Always Hide" },
+  ], ["blocked"]),
   { page: "blocklists", title: "Blocked Users", desc: "Block, unblock and filter blocked users.", keywords: ["blocked", "users", "block"] },
+  { page: "blocklists", title: "Public blocklists", desc: "Add blocklist URLs and sync blocked users.", keywords: ["block", "blocklist", "url", "sync"] },
 
+  // Rich Presence
+  checkbox("richpresence", "richPresence", "Share activity from this computer", "Needs arRPC installed. Data is sent to rotur.", ["rich presence", "arrpc", "activity"]),
+  { page: "richpresence", title: "Connection status", desc: "arRPC, local network access and rotur status.", keywords: ["arrpc", "reconnect", "connection", "permission"] },
+  { page: "richpresence", title: "Debug log", desc: "Rich presence debug log and clear log.", keywords: ["arrpc", "logs", "debug"] },
+
+  // Account
   { page: "you", title: "Switch accounts", desc: "Switch between saved Rotur accounts.", keywords: ["account", "rotur", "login"] },
   { page: "you", title: "Add Account", desc: "Sign in with another Rotur account.", keywords: ["account", "rotur", "login"] },
   { page: "you", title: "Add by Token", desc: "Add an account using a Rotur token.", keywords: ["account", "token", "login"] },
   { page: "you", title: "Edit Profile", desc: "Open your Rotur profile settings.", keywords: ["profile", "avatar", "account"] },
   { page: "you", title: "Log Out", desc: "Log out of the current account.", keywords: ["logout", "account"] },
 
+  // About
   { page: "about", title: "Client updates", desc: "Check for client updates and apply them now.", keywords: ["update", "version", "upgrade"] },
   { page: "about", title: "Clear E2EE State", desc: "Clear stored end-to-end encryption state.", keywords: ["encryption", "e2ee", "clear"] },
   { page: "about", title: "Migrate Legacy Data", desc: "Move old localStorage data into IndexedDB.", keywords: ["migration", "localstorage", "indexeddb"] },

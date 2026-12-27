@@ -1,5 +1,6 @@
 import { createSignal, Show } from "solid-js";
 import { HiOutlineArrowDownTray } from "solid-icons/hi";
+import { SettingIcon } from "./settingsIcons.jsx";
 import { importFromOriginChats } from "../../onboardingDialog/transfer.js";
 import { GROUP_COLORS, genId } from "../groups.js";
 import { state, setState } from "../../../state.js";
@@ -95,6 +96,7 @@ export function ImportServersSetting() {
 
   return (
     <div class="settings_item x">
+      <SettingIcon setting="importServers" />
       <div class="settings_section_label y">
         <span>Import servers from official client</span>
         <small>Copies your servers and folders from your originchats.com account.</small>

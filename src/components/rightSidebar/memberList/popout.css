@@ -195,3 +195,44 @@
         width: 45px;
     }
 }
+
+.profile_note_section {
+    margin: 0.3em;
+    gap: 0.3em;
+}
+
+.profile_note_header {
+    align-items: center;
+    gap: 0.3em;
+
+    & .roles_title {
+        margin-bottom: 0;
+    }
+}
+
+.profile_note_edit {
+    padding: 0.2em;
+    font-size: 1em;
+    opacity: 0.6;
+}
+
+.profile_note_edit:hover {
+    opacity: 1;
+}
+
+.profile_note {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.profile_note--empty {
+    opacity: 0.5;
+}
+
+.profile_note_input {
+    box-sizing: border-box;
+    width: 100%;
+    resize: none;
+    font: inherit;
+}

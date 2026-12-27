@@ -405,7 +405,17 @@ export default function MemberList(props) {
   });
 
   onMount(() => {
-    const scrollerEl = rootEl?.closest(".bar") ?? rootEl;
+    // on mobile the third bar is a fixed column whose content wrapper is the
+    // scroller, on desktop the .bar itself scrolls, so find the real one
+    const findScroller = (el) => {
+      for (let node = el?.parentElement; node; node = node.parentElement) {
+        if (node === document.body) break;
+        const overflowY = getComputedStyle(node).overflowY;
+        if (overflowY === "auto" || overflowY === "scroll") return node;
+      }
+      return el?.closest(".bar") ?? el;
+    };
+    const scrollerEl = findScroller(rootEl);
     if (!scrollerEl) return;
 
     let raf = 0;

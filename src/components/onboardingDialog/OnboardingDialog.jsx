@@ -182,9 +182,8 @@ export default function OnboardingDialog(props) {
     props.onClose?.();
   };
 
-  // Skip just closes for now: the flag stays unset, so onboarding comes back
-  // on the next launch until they've actually gone through it.
   const skip = () => {
+    markOnboarded();
     props.onClose?.();
   };
 

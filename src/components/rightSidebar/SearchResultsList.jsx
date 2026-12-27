@@ -3,8 +3,24 @@ import { Message } from "../messages/message";
 import { formatTime } from "../../core/formatTimestamp.js";
 import { HiOutlineXMark } from "solid-icons/hi";
 import SearchBox from "../utility/SearchBox.jsx";
-import { setState, setThirdBarCollapsed } from "../../state";
+import {
+  isMobile,
+  setMobileView,
+  setState,
+  setThirdBarCollapsed,
+} from "../../state";
 import Pagination from "../Pagination.jsx";
+
+const [focusRequest, setFocusRequest] = createSignal(0);
+
+// Opens the search panel and puts the cursor in its input, even when the
+// panel has to mount first (CTRL + F).
+export function openSearchPanel() {
+  setState("thirdBarContext", "search");
+  setThirdBarCollapsed(false);
+  if (isMobile()) setMobileView("thirdbar");
+  setFocusRequest((n) => n + 1);
+}
 
 const FILTER_KEYS = [
   { key: "from", hint: "user" },
@@ -85,6 +101,14 @@ export default function SearchResultsList(props) {
   const [focused, setFocused] = createSignal(false);
 
   let inputRef;
+
+  createEffect(() => {
+    if (!focusRequest()) return;
+    queueMicrotask(() => {
+      inputRef?.focus();
+      setFocusRequest(0);
+    });
+  });
 
   const totalPages = createMemo(() => Math.max(1, Math.ceil(total() / limit())));
 

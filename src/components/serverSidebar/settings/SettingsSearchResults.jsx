@@ -5,6 +5,7 @@ import {
   SettingSelect,
 } from "./Settings.jsx";
 import { ImportServersSetting } from "./ImportServersSetting.jsx";
+import { SettingIcon } from "./settingsIcons.jsx";
 import {
   searchSettings,
   SETTINGS_SEARCH_PAGES,
@@ -19,6 +20,7 @@ function ResultControl(props) {
 
   return (
     <div class="settings_item x">
+      <SettingIcon setting={item.setting ?? item.action} page={item.page} />
       <div class="settings_section_label y">
         <span>{item.title}</span>
         <Show when={item.desc}>

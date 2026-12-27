@@ -13,6 +13,7 @@ import {
 } from "solid-icons/hi";
 
 import { addTheme, removeTheme, listThemes, resetThemes } from "../../../themeManager";
+import QuickCssSettings from "./Customize.jsx";
 
 const STRIP_ROWS = 2;
 const STRIP_MIN_CARD = 190; // px, keep in sync with .theme-strip in theme.css
@@ -301,13 +302,11 @@ export default function ThemeSettings() {
       when={openSection()}
       fallback={
         <>
-          <h2 class="settings_title">Themes</h2>
+          <h2 class="settings_title">Appearance</h2>
 
-          <p class="settings_subt">Apply multiple themes to mix them.</p>
-
-          <div class="theme-actions">
-            <button onClick={removeAllThemes}>Remove All Themes</button>
-          </div>
+          <p class="settings_subt">
+            Apply multiple themes to mix them, or write your own CSS below.
+          </p>
 
           <h3 class="theme-section-head x">
             Themes
@@ -332,6 +331,12 @@ export default function ThemeSettings() {
             onToggle={toggleTheme}
             onViewAll={() => setOpenSection("mods")}
           />
+
+          <div class="theme-actions">
+            <button onClick={removeAllThemes}>Remove All Themes</button>
+          </div>
+
+          <QuickCssSettings />
         </>
       }
     >

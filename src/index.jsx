@@ -1,5 +1,6 @@
 import { render } from 'solid-js/web'
 import './styles/index.css'
+import './styles/settings.css'
 import './styles/defaults.css'
 import './styles/messagelist.css'
 import './styles/reuse.css'

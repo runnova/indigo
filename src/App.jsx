@@ -30,7 +30,7 @@ import {
 import { Workspace, TabBarToggle } from "./layout/Workspace.jsx";
 
 import FavoritesSidebar from "./components/favorites/FavoritesSidebar.jsx";
-import { isFavorite, toggleFavorite } from "./core/favorites.js";
+import { isFavorite, openFavorites, toggleFavorite } from "./core/favorites.js";
 
 const appIcon = `${import.meta.env.BASE_URL}icon.svg`;
 
@@ -50,6 +50,7 @@ import "./styles/reducedMotion.css";
 import "./styles/wild.css";
 
 import RightSidebar from "./components/rightSidebar/RightSidebar.jsx";
+import { openSearchPanel } from "./components/rightSidebar/SearchResultsList.jsx";
 import {
   useServerConnection,
   ensureConnected,
@@ -418,6 +419,7 @@ function App() {
       channelNicknames: state.channelNicknames,
       pinnedChannels: state.pinnedChannels,
       savedEmojis: state.savedEmojis,
+      profileNotes: state.profileNotes,
     };
   }
   createEffect(() => {
@@ -675,6 +677,46 @@ function App() {
 
   const [activePage, setActivePage] = createSignal(null);
 
+  function toggleSettingsPage(id = "general") {
+    if (activePage() === "settings") {
+      setActivePage(null);
+      return;
+    }
+    if (openSettings(id)) {
+      setActivePage("settings");
+    }
+  }
+
+  function toggleFavoritesSpace() {
+    if (state.current.inFavorites) {
+      setState("current", "inFavorites", false);
+      return;
+    }
+    openFavorites();
+  }
+
+  onMount(() => {
+    const onHotkey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (e.target?.isContentEditable) return;
+
+      const key = e.key.toLowerCase();
+
+      if (key === "s") {
+        e.preventDefault();
+        toggleSettingsPage();
+      } else if (key === "f") {
+        e.preventDefault();
+        setActivePage(null);
+        if (e.shiftKey) toggleFavoritesSpace();
+        else openSearchPanel();
+      }
+    };
+
+    window.addEventListener("keydown", onHotkey);
+    onCleanup(() => window.removeEventListener("keydown", onHotkey));
+  });
+
   return (
     <div
       class="main x"
@@ -735,15 +777,7 @@ function App() {
               onOpenManage={() =>
                 setActivePage((p) => (p === "manage" ? null : "manage"))
               }
-              onOpenSettings={(id = "general") => {
-                if (activePage() === "settings") {
-                  setActivePage(null);
-                  return;
-                }
-                if (openSettings(id)) {
-                  setActivePage("settings");
-                }
-              }}
+              onOpenSettings={(id = "general") => toggleSettingsPage(id)}
             />
           </div>
           <div

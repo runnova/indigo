@@ -11,6 +11,7 @@ import {
   roturBridgeStatus,
 } from "../../../core/richPresence.js";
 import "./richpresence.css";
+import { SettingIcon } from "./settingsIcons.jsx";
 
 const ARRPC_STATUS = {
   off: { label: "Off", tone: "neutral" },
@@ -101,6 +102,7 @@ export function RichPresenceSettings() {
       <h2 class="settings_title">Rich Presence</h2>
 
       <div class="settings_item x">
+        <SettingIcon setting="richPresence" />
         <div class="settings_section_label y">
           <span>Share activity from this computer</span>
           <small>needs arRPC installed. Data is sent to rotur</small>

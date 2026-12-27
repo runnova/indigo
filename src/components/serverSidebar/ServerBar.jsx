@@ -611,7 +611,7 @@ export default function ServerBar(props) {
           <div
             class="server_single"
             onClick={() => openFavorites()}
-            data-tooltip="Favorite channels"
+            data-tooltip={"Favorite channels: CTRL + SHIFT + F"}
             data-tooltip-position={props.expanded ? "top" : "right"}
           >
             <HiOutlineStar class="add_server" />
@@ -636,7 +636,7 @@ export default function ServerBar(props) {
         </Show>
         <div
           class="server_single"
-          data-tooltip={"Settings"}
+          data-tooltip={"Settings: CTRL + S"}
           data-tooltip-position={props.expanded ? "top" : "right"}
           onClick={() => showSettings("general")}
         >
