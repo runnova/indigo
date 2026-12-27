@@ -21,10 +21,11 @@ import {
   getColorValue,
 } from "./groups.js";
 import { showSpotlight } from "../spotlight/Spotlight.jsx";
-import { state } from "../../App.jsx";
+import { state, switchToChannel } from "../../App.jsx";
 import { openFavorites } from "../../core/favorites.js";
 import { isVersionOutdated } from "./settings/VersionUpdate.jsx";
 import { getConnectionView } from "../../core/server_connection.jsx";
+import { getAvatar } from "../home/home.js";
 
 const FALLBACK_ICON = HiOutlineChatBubbleOvalLeft;
 function ServerEntry(local) {
@@ -36,6 +37,35 @@ function ServerEntry(local) {
       status === "handshake" ||
       status === "authenticating"
     );
+  };
+
+ const dmUnreads = () => {
+    if (local.src !== state.settings.dmsServer) return [];
+    const entries = local.unreads?.servers?.[local.src] ?? {};
+    const channels = getConnectionView(local.src)?.channels?.() ?? [];
+    const byName = new Map(channels.map((ch) => [ch.name, ch]));
+    const openChannel =
+      state.current.server?.src === local.src ? state.current.channel : null;
+
+    return Object.entries(entries)
+      .filter(
+        ([name, entry]) =>
+          name !== "online" &&
+          name !== openChannel &&
+          !name.startsWith("thread/") &&
+          !name.startsWith("thread:") &&
+          ((entry?.count ?? 0) > 0 || (entry?.ping_count ?? 0) > 0),
+      )
+      .map(([name, entry]) => {
+        const channel = byName.get(name);
+        const label = channel?.display_name || channel?.name || name;
+        return {
+          name,
+          label,
+          avatar: channel?.icon || (channel?.display_name ? getAvatar(channel.display_name) : null),
+          pings: entry?.ping_count ?? 0,
+        };
+      });
   };
 
   return (
@@ -146,6 +176,39 @@ function ServerEntry(local) {
           <span class="unread_badge none"></span>
         )}
       </div>
+      <For each={dmUnreads()}>
+        {(dm) => (
+          <div
+            class={`server_single server_dm_entry ${
+              local.expanded ? "server_single--expanded" : ""
+            }`}
+            data-tooltip={`${dm.label}: new direct message`}
+            data-tooltip-position="right"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (local.onOpenDm) local.onOpenDm(local.src, dm.name);
+              else switchToChannel(local.src, dm.name);
+            }}
+          >
+            <Show
+              when={dm.avatar}
+              fallback={<HiOutlineChatBubbleOvalLeft class="server_icon server_dm_icon" />}
+            >
+              <img src={dm.avatar} alt="" class="server_icon server_dm_icon" />
+            </Show>
+            <Show when={local.expanded}>
+              <span class="server_name">{dm.label}</span>
+            </Show>
+            {dm.pings > 0 ? (
+              <span class="unread_badge unread_badge--ping">
+                <span class="server_ping_count">{dm.pings}</span>
+              </span>
+            ) : (
+              <span class="unread_badge"></span>
+            )}
+          </div>
+        )}
+      </For>
       {(state.settings.dmsServer == local.src) &&   <div className="visible_seperator"></div>}
     </Show>
   );
@@ -388,6 +451,7 @@ export default function ServerBar(props) {
                     unreadTotal={props.unreadTotal}
                     pingTotal={props.pingTotal}
                     onSelect={props.onSelect}
+                    onOpenDm={props.onOpenDm}
                     dragSrc={dragSrc}
                     setDragSrc={setDragSrc}
                     dragOverServerSrc={dragOverServerSrc}
@@ -499,6 +563,7 @@ export default function ServerBar(props) {
                           unreadTotal={props.unreadTotal}
                           pingTotal={props.pingTotal}
                           onSelect={props.onSelect}
+                          onOpenDm={props.onOpenDm}
                           dragSrc={dragSrc}
                           setDragSrc={setDragSrc}
                           dragOverServerSrc={dragOverServerSrc}

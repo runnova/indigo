@@ -1,11 +1,12 @@
 import { createSignal, createEffect, createRoot } from "solid-js";
-import { getItem, setItem } from "./core/storage/kv.js";
+import { setItem } from "./core/storage/kv.js";
+import { takeBootItem } from "./core/storage/bootData.js";
 
 const STORAGE_KEY = "themes";
 
 let saved = {};
 try {
-  saved = JSON.parse(getItem(STORAGE_KEY) || "{}");
+  saved = JSON.parse(takeBootItem(STORAGE_KEY) || "{}");
 } catch {
   saved = {};
 }

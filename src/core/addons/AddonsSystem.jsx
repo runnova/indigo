@@ -154,7 +154,7 @@ export function hasAddon(addonId) {
 }
 
 export async function restoreAddons() {
-  const persisted = loadPersistedAddons();
+  const persisted = await loadPersistedAddons();
 
   for (const addon of persisted) {
     try {

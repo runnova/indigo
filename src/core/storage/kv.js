@@ -1,7 +1,14 @@
-import { STORES, idbGetAll, idbWriteBatch, idbReady } from "./idb.js";
+import {
+  STORES,
+  idbGet,
+  idbGetAllKeys,
+  idbClear,
+  idbWriteBatch,
+  idbReady,
+} from "./idb.js";
 
-const memory = new Map();
 const pending = new Map();
+let inflight = null;
 
 let ready = false;
 let flushTimer = null;
@@ -13,10 +20,7 @@ function toRecord(key, value) {
 }
 
 export async function initStorage() {
-  const rows = await idbGetAll(STORES.kv);
-  for (const row of rows) {
-    if (row?.id != null && !memory.has(row.id)) memory.set(row.id, row.value);
-  }
+  const ok = await idbReady();
   ready = true;
 
   if (typeof window !== "undefined") {
@@ -30,55 +34,69 @@ export async function initStorage() {
     });
   }
 
-  return memory.size;
+  return ok;
 }
 
 export function isStorageReady() {
   return ready;
 }
 
-export function getItem(key) {
-  if (memory.has(key)) return memory.get(key);
-  return pending.has(key) ? pending.get(key) : null;
+function queued(key) {
+  if (pending.has(key)) return pending.get(key);
+  if (inflight?.has(key)) return inflight.get(key);
+  return undefined;
 }
 
-export function hasItem(key) {
-  return getItem(key) !== null;
+export async function getItem(key) {
+  if (key == null) return null;
+  const local = queued(key);
+  if (local !== undefined) return local;
+  const record = await idbGet(STORES.kv, key);
+  return record?.value ?? null;
+}
+
+export async function hasItem(key) {
+  return (await getItem(key)) !== null;
 }
 
 export function setItem(key, value) {
   if (key == null) return;
   const text = typeof value === "string" ? value : String(value);
-  memory.set(key, text);
   pending.set(key, text);
   scheduleFlush();
 }
 
 export function removeItem(key) {
   if (key == null) return;
-  if (!memory.has(key) && !pending.has(key)) return;
-  memory.delete(key);
   pending.set(key, null);
   scheduleFlush();
 }
 
-export function keys() {
-  return [...memory.keys()];
+export async function keys() {
+  const stored = await idbGetAllKeys(STORES.kv);
+  const out = new Set(stored);
+  for (const map of [inflight, pending]) {
+    if (!map) continue;
+    for (const [key, value] of map) {
+      if (value === null) out.delete(key);
+      else out.add(key);
+    }
+  }
+  return [...out];
 }
 
-export function length() {
-  return memory.size;
+export async function length() {
+  return (await keys()).length;
 }
 
-export function clear() {
-  const ids = [...memory.keys()];
-  memory.clear();
-  for (const id of ids) pending.set(id, null);
-  scheduleFlush();
+export async function clear() {
+  pending.clear();
+  if (flushing) await flushing;
+  await idbClear(STORES.kv);
 }
 
-export function getJSON(key, fallback = null) {
-  const raw = getItem(key);
+export async function getJSON(key, fallback = null) {
+  const raw = await getItem(key);
   if (raw == null) return fallback;
   try {
     return JSON.parse(raw);
@@ -110,6 +128,7 @@ export async function flushStorage() {
 
   const batch = [...pending.entries()];
   pending.clear();
+  inflight = new Map(batch);
 
   const ops = batch.map(([key, value]) =>
     value === null ? { id: key, delete: true } : toRecord(key, value),
@@ -119,16 +138,11 @@ export async function flushStorage() {
     .catch(() => false)
     .finally(() => {
       flushing = null;
+      inflight = null;
       if (pending.size) scheduleFlush();
     });
 
   await flushing;
 }
-
-export const kvStorage = {
-  getItem,
-  setItem,
-  removeItem,
-};
 
 export { idbReady };

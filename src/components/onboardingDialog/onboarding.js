@@ -16,8 +16,8 @@ export function closeOnboarding() {
   setOnboardingOpen(false);
 }
 
-export function isOnboarded() {
-  return getItem(ONBOARDED_KEY) === "1";
+export async function isOnboarded() {
+  return (await getItem(ONBOARDED_KEY)) === "1";
 }
 
 export function markOnboarded() {
@@ -34,10 +34,9 @@ export function redoOnboarding() {
   openOnboarding();
 }
 
-// Not onboarded yet on this client: show the onboarding until they actually go
-// through it. Skipping only closes it for that session.
-export function shouldOnboard() {
-  if (isOnboarded()) return false;
+
+export async function shouldOnboard() {
+  if (await isOnboarded()) return false;
   if (!tempState.rotur?.token || !tempState.rotur?.user) return false;
 
   return true;

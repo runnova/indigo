@@ -1,7 +1,8 @@
 import { createSignal, createEffect, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
 import { getActiveAccountToken, cleanupOrphanedUserStates, patchAccountProfile } from "./core/accounts.js";
-import { getItem, setItem } from "./core/storage/kv.js";
+import { setItem } from "./core/storage/kv.js";
+import { takeBootItem } from "./core/storage/bootData.js";
 import {
   serverEmojis,
   patchConnectionMembers,
@@ -187,20 +188,22 @@ export async function previewServer(serverSrc) {
 }
 let savedState;
 
+const savedRaw = takeBootItem("state");
 try {
-    savedState = JSON.parse(getItem("state") || "{}");
+    savedState = JSON.parse(savedRaw || "{}");
 } catch (err) {
     console.error("Saved state is corrupted, resetting it", err);
-    setItem("state_corrupt_backup", getItem("state"));
+    setItem("state_corrupt_backup", savedRaw);
     savedState = {};
 }
-cleanupOrphanedUserStates();
+void cleanupOrphanedUserStates();
 const activeToken = getActiveAccountToken();
 let savedUserState = {};
 try {
-  savedUserState = activeToken
-    ? JSON.parse(getItem(`indigo_user_state:${activeToken}`) || "{}")
-    : {};
+  const rawUserState = activeToken
+    ? takeBootItem(`indigo_user_state:${activeToken}`)
+    : null;
+  savedUserState = JSON.parse(rawUserState || "{}");
 } catch {
   savedUserState = {};
 }
@@ -250,6 +253,10 @@ export const [state, setState] = createStore({
 export const [serverBarWidth, setServerBarWidth] = createSignal(
   state.settings.serverBarWidth,
 );
+
+export function isDmsServer(src) {
+  return !!src && src === state.settings?.dmsServer;
+}
 
 export const [firstBarWidth, setFirstBarWidth] = createSignal(
   state.settings.firstBarWidth,

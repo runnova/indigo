@@ -18,11 +18,13 @@ function looksLikePersistedState(value) {
   );
 }
 
-export function buildStateExport() {
+export async function buildStateExport() {
   const kv = {};
 
-  for (const key of keys()) {
-    const value = getItem(key);
+  const entries = await Promise.all(
+    (await keys()).map(async (key) => [key, await getItem(key)]),
+  );
+  for (const [key, value] of entries) {
     if (typeof value === "string") kv[key] = value;
   }
 
@@ -45,7 +47,7 @@ export function buildStateExport() {
 export async function exportState() {
   await flushStorage();
 
-  const data = buildStateExport();
+  const data = await buildStateExport();
   const json = JSON.stringify(data, null, 2);
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
   const filename = `indigo-state-${stamp}.json`;
@@ -118,7 +120,7 @@ export async function importState(input) {
   const incoming = new Map(entries);
 
   // a restore replaces what's there, so keys the export doesn't know about go away
-  for (const key of keys()) {
+  for (const key of await keys()) {
     if (!incoming.has(key)) removeItem(key);
   }
 

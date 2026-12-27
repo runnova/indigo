@@ -34,10 +34,8 @@ import {
 } from "solid-icons/hi";
 
 import { createHoverPreloadHandlers } from "../useHoverPreload";
-import { state, conn, unreads, setUnreads, setState } from "../../App";
+import { state, conn, unreads, setState } from "../../App";
 import { isChannelPinned } from "../../state.js";
-import { playPingSound } from "../../core/pingSound.js";
-import { isMessagePing } from "../../core/messagePings.js";
 import { channelDragProps } from "../../layout/layoutStore.js";
 
 const channelIcons = {
@@ -173,29 +171,6 @@ export default function ChannelList(props) {
     const message = packet.message ?? packet.val ?? packet.data ?? {};
 
     recordTalker(talkerKey(serverSrc, channelName), message);
-
-    if (channelName === props.currentChannel) return;
-
-    if (!unreads.servers[serverSrc]) {
-      setUnreads("servers", serverSrc, {});
-    }
-
-    const me = conn.me();
-    const wasPinged = isMessagePing(message, me, conn.roles?.());
-
-    if (wasPinged) {
-      playPingSound();
-    }
-
-    setUnreads(
-      "servers",
-      serverSrc,
-      channelName,
-      entry => ({
-        count: (entry?.count ?? 0) + 1,
-        ping_count: (entry?.ping_count ?? 0) + (wasPinged ? 1 : 0)
-      })
-    );
   });
 
   function handleHoverPreload(channelName) {

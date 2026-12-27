@@ -88,7 +88,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     { value: "web", label: "Web" },
   ], ["device", "platform"]),
   input("config", "dmsServer", "DMs server", "Server used for direct messages.", ["dms", "direct messages"]),
-  select("config", "idleConnections", "Idle connections", "Which servers stay connected when not active.", [
+  select("config", "idleConnections", "Idle connections", "Which servers stay connected when not active. The DMs server always stays connected.", [
     { value: "keep", label: "Keep connected" },
     { value: "none", label: "No idle connections" },
     { value: "dms", label: "Keep DMs connected" },

@@ -2,25 +2,32 @@
 import { state } from "../state";
 import { fetchBlockedUsers } from "./blocked";
 import {
-  getItem,
   setItem,
   removeItem,
   keys as storageKeys,
   flushStorage,
 } from "./storage/kv.js";
+import { takeBootItem } from "./storage/bootData.js";
 
 const ACCOUNTS_KEY = "indigo_accounts";
 const SDK_STORAGE_KEY = "rotur:app_8e2233f6e4b5a577";
 
 let switchingAccount = false;
+let accountsCache = null;
 
 export function isSwitchingAccount() {
   return switchingAccount;
 }
 
 export function getAccounts() {
+  if (accountsCache === null) {
+    accountsCache = parseAccounts(takeBootItem(ACCOUNTS_KEY));
+  }
+  return accountsCache;
+}
+
+function parseAccounts(raw) {
   try {
-    const raw = getItem(ACCOUNTS_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -29,6 +36,7 @@ export function getAccounts() {
 }
 
 function setAccounts(accounts) {
+  accountsCache = accounts;
   setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
 }
 
@@ -140,7 +148,7 @@ export function removeAccount(token) {
   return accounts;
 }
 
-export function cleanupOrphanedUserStates() {
+export async function cleanupOrphanedUserStates() {
   const validTokens = new Set(
     getAccounts().map((a) => a.data?.access_token).filter(Boolean),
   );
@@ -148,7 +156,7 @@ export function cleanupOrphanedUserStates() {
   if (activeToken) validTokens.add(activeToken);
 
   const toRemove = [];
-  for (const key of storageKeys()) {
+  for (const key of await storageKeys()) {
     if (key?.startsWith("indigo_user_state:")) {
       const token = key.slice("indigo_user_state:".length);
       if (!validTokens.has(token)) {

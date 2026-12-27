@@ -1,9 +1,11 @@
 import { createSignal } from "solid-js";
 
-import { state, setState, setUnreads, setLoaded, unreads } from "../App";
+import { state, setState, setUnreads, setLoaded, unreads, isDmsServer } from "../App";
 import { createStore, reconcile, produce } from "solid-js/store";
 import { getAccounts, switchAccount } from "./accounts";
 import { readServerCache, writeServerCache } from "./storage/serverCache.js";
+import { isMessagePing } from "./messagePings.js";
+import { playPingSound } from "./pingSound.js";
 
 export const [serverEmojis, setServerEmojis] = createStore({});
 export const [serverStickers, setServerStickers] = createStore({});
@@ -234,7 +236,7 @@ function deepSleepEnabled() {
 }
 
 function neverSleeps(src) {
-  return pinned.has(src) || src === state.settings.dmsServer;
+  return pinned.has(src) || isDmsServer(src);
 }
 
 function pollable(src) {
@@ -471,14 +473,19 @@ async function hydrateEmojiData(src) {
 }
 
 function applyUnreadsPayload(src, unreadsMap) {
+  const dms = isDmsServer(src);
+  const openChannel =
+    src === state.current.server?.src ? state.current.channel : null;
   setUnreads("servers", src, (prev) => {
     const next = { ...prev };
 
     for (const [name, info] of Object.entries(unreadsMap ?? {})) {
+      const isOpen = !!openChannel && name === openChannel;
+      const count = isOpen ? 0 : (info.unread_count ?? 0);
       next[name] = {
         ...prev?.[name],
-        count: info.unread_count ?? 0,
-        ping_count: info.ping_count ?? 0,
+        count,
+        ping_count: isOpen ? 0 : dms ? count : (info.ping_count ?? 0),
       };
     }
 
@@ -751,12 +758,12 @@ function getIdlePolicy() {
 }
 
 function shouldKeepIdle(src) {
-  if (pinned.has(src)) return true;
+  if (neverSleeps(src)) return true;
   switch (getIdlePolicy()) {
     case "none":
       return false;
     case "dms":
-      return src === state.settings.dmsServer;
+      return isDmsServer(src);
     case "keep":
     default:
       return true;
@@ -835,6 +842,16 @@ export function applyIdlePolicy() {
 
     if (shouldKeepIdle(src)) openIdle(src);
     else setUnreads("servers", src, "online", false);
+  }
+  const dms = state.settings.dmsServer;
+  if (
+    dms &&
+    dms !== state.current.server?.src &&
+    state.servers.some((s) => s.src === dms) &&
+    !connections.has(dms)
+  ) {
+    stopSleepPoll(dms);
+    openIdle(dms);
   }
 }
 
@@ -1412,6 +1429,10 @@ function handlePacketInner(connection, packet) {
         connection.ws.send(JSON.stringify({ cmd: "assets_get", type: "emoji" }));
         connection.ws.send(JSON.stringify({ cmd: "assets_get", type: "sticker" }));
 
+        if (connection.mode !== "active") {
+          connection.ws.send(JSON.stringify({ cmd: "unreads_get" }));
+        }
+
       break;
     }
     case "channels_get":
@@ -1478,6 +1499,64 @@ function handlePacketInner(connection, packet) {
     case "unreads_get":
       applyUnreadsPayload(connection.src, packet.unreads ?? packet.val?.unreads ?? packet.val);
       break;
+
+    case "unreads_update":
+    case "unreads_ack": {
+      const key = packet.thread_id ? `thread/${packet.thread_id}` : packet.channel;
+      if (!key || !unreads.servers?.[connection.src]?.[key]) break;
+      setUnreads("servers", connection.src, key, (entry) => ({
+        ...entry,
+        count: 0,
+        ping_count: 0,
+      }));
+      break;
+    }
+
+    case "message_new": {
+      const message = packet.message ?? packet.val ?? packet.data ?? null;
+      const channelName = packet.channel;
+
+      if (!message || !channelName || message.ephemeral) break;
+
+      const me = connection.state.me;
+      const username = me?.username?.toLowerCase();
+      const author =
+        typeof message.user === "string" ? message.user.toLowerCase() : null;
+      if (username && author === username) break;
+
+      const openHere =
+        connection.mode === "active" &&
+        connection.src === state.current.server?.src &&
+        channelName === state.current.channel;
+      if (openHere) {
+        sendOn(connection, { cmd: "unreads_ack", channel: channelName });
+        if (unreads.servers?.[connection.src]?.[channelName]) {
+          setUnreads("servers", connection.src, channelName, (entry) => ({
+            ...(entry ?? {}),
+            count: 0,
+            ping_count: 0,
+          }));
+        }
+        break;
+      }
+
+      const pinged =
+        isDmsServer(connection.src) ||
+        isMessagePing(message, me, connection.state.roles);
+
+      if (pinged) playPingSound();
+
+      if (!unreads.servers?.[connection.src]) {
+        setUnreads("servers", connection.src, {});
+      }
+
+      setUnreads("servers", connection.src, channelName, (entry) => ({
+        ...(entry ?? {}),
+        count: (entry?.count ?? 0) + 1,
+        ping_count: (entry?.ping_count ?? 0) + (pinged ? 1 : 0),
+      }));
+      break;
+    }
 
     case "user_connect": {
       if (skipDroppedList(connection, "membersOnline")) break;

@@ -1,6 +1,5 @@
 import { createSignal, createEffect, on, onCleanup, batch } from "solid-js";
-import { produce } from "solid-js/store";
-import { unreads, setUnreads, state, tempState } from "../App";
+import { state, tempState } from "../App";
 import { playPingSound } from "./pingSound.js";
 import { isMessagePing } from "./messagePings.js";
 import { verifyMessage, signingUrlsFor, serverSignsMessages } from "./useMessageSigning.js";
@@ -84,36 +83,6 @@ function getThreadList(event) {
 function readFlag(event, key) {
   if (event?.[key] !== undefined) return event[key];
   return event?.val?.[key];
-}
-
-function handleUnreadEvent(event) {
-  if (event.cmd === "unreads_get") {
-    setUnreads(event.unreads);
-  }
-
-  if (event.cmd === "unreads_update") {
-    setUnreads(
-      event.channel,
-      produce((channel) => {
-        if (!channel) return;
-
-        channel.last_read = event.last_read;
-        channel.unread_count = 0;
-      }),
-    );
-  }
-
-  if (event.cmd === "unreads_ack") {
-    setUnreads(
-      event.channel,
-      produce((channel) => {
-        if (!channel) return;
-
-        channel.last_read = event.message_id;
-        channel.unread_count = 0;
-      }),
-    );
-  }
 }
 
 export function createForumThreads({ channel, wsEvent, sendRequest }) {
@@ -815,12 +784,7 @@ export function createChannelMessages({
   function handleEvent(event) {
     if (!event) return;
 
-    if (
-      event.cmd === "unreads_get" ||
-      event.cmd === "unreads_update" ||
-      event.cmd === "unreads_ack"
-    ) {
-      if (serverSrc() === state.current.server?.src) handleUnreadEvent(event);
+    if (event.cmd === "unreads_get" || event.cmd === "unreads_update" || event.cmd === "unreads_ack") {
       return;
     }
 

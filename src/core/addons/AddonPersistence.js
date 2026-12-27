@@ -1,7 +1,43 @@
-import * as kv from "../storage/kv.js";
+import { getItem, setItem, removeItem } from "../storage/kv.js";
 
 const STORAGE_KEY = 'indigo-addons';
 const ADDON_DATA_KEY = 'indigo-addon-data';
+
+let addonsRaw = null;
+let addonDataRaw = null;
+let loadPromise = null;
+
+export function initAddonPersistence() {
+  loadPromise ??= Promise.all([
+    getItem(STORAGE_KEY),
+    getItem(ADDON_DATA_KEY),
+  ]).then(([addons, data]) => {
+    addonsRaw = addons;
+    addonDataRaw = data;
+  });
+  return loadPromise;
+}
+
+function parseJson(raw, fallback) {
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function writeAddons(raw) {
+  addonsRaw = raw;
+  if (raw == null) removeItem(STORAGE_KEY);
+  else setItem(STORAGE_KEY, raw);
+}
+
+function writeAddonData(raw) {
+  addonDataRaw = raw;
+  if (raw == null) removeItem(ADDON_DATA_KEY);
+  else setItem(ADDON_DATA_KEY, raw);
+}
 
 export function persistAddons(addons) {
   try {
@@ -15,20 +51,19 @@ export function persistAddons(addons) {
       timestamp: Date.now(),
     };
 
-    kv.setItem(STORAGE_KEY, JSON.stringify(state));
+    writeAddons(JSON.stringify(state));
     console.log('[Persistence] Addons saved', addonList.length);
   } catch (error) {
     console.error('[Persistence] Failed to save addons:', error);
   }
 }
 
-export function loadPersistedAddons() {
-  try {
-    const stored = kv.getItem(STORAGE_KEY);
-    if (!stored) return [];
+export async function loadPersistedAddons() {
+  await initAddonPersistence();
 
-    const state = JSON.parse(stored);
-    const addons = state.loadedAddons || [];
+  try {
+    const state = parseJson(addonsRaw, null);
+    const addons = state?.loadedAddons || [];
 
     console.log('[Persistence] Loaded', addons.length, 'addon URLs');
     return addons;
@@ -40,11 +75,7 @@ export function loadPersistedAddons() {
 
 export function saveAddonData(addonId, key, value) {
   try {
-    let allData = {};
-    const stored = kv.getItem(ADDON_DATA_KEY);
-    if (stored) {
-      allData = JSON.parse(stored);
-    }
+    const allData = parseJson(addonDataRaw, {});
 
     if (!allData[addonId]) {
       allData[addonId] = {};
@@ -52,7 +83,7 @@ export function saveAddonData(addonId, key, value) {
 
     allData[addonId][key] = value;
 
-    kv.setItem(ADDON_DATA_KEY, JSON.stringify(allData));
+    writeAddonData(JSON.stringify(allData));
     console.log(`[Persistence] Saved addon data: ${addonId}/${key}`);
   } catch (error) {
     console.error('[Persistence] Failed to save addon data:', error);
@@ -61,10 +92,7 @@ export function saveAddonData(addonId, key, value) {
 
 export function getAddonData(addonId, key, defaultValue = null) {
   try {
-    const stored = kv.getItem(ADDON_DATA_KEY);
-    if (!stored) return defaultValue;
-
-    const allData = JSON.parse(stored);
+    const allData = parseJson(addonDataRaw, {});
     const addonData = allData[addonId];
 
     if (!addonData) return defaultValue;
@@ -79,10 +107,7 @@ export function getAddonData(addonId, key, defaultValue = null) {
 
 export function getAllAddonData(addonId) {
   try {
-    const stored = kv.getItem(ADDON_DATA_KEY);
-    if (!stored) return {};
-
-    const allData = JSON.parse(stored);
+    const allData = parseJson(addonDataRaw, {});
     return allData[addonId] || {};
   } catch (error) {
     console.error('[Persistence] Failed to get addon data:', error);
@@ -92,18 +117,14 @@ export function getAllAddonData(addonId) {
 
 export function clearAddonData(addonId) {
   try {
-    let allData = {};
-    const stored = kv.getItem(ADDON_DATA_KEY);
-    if (stored) {
-      allData = JSON.parse(stored);
-    }
+    const allData = parseJson(addonDataRaw, {});
 
     delete allData[addonId];
 
     if (Object.keys(allData).length === 0) {
-      kv.removeItem(ADDON_DATA_KEY);
+      writeAddonData(null);
     } else {
-      kv.setItem(ADDON_DATA_KEY, JSON.stringify(allData));
+      writeAddonData(JSON.stringify(allData));
     }
 
     console.log(`[Persistence] Cleared data for addon: ${addonId}`);
@@ -114,8 +135,8 @@ export function clearAddonData(addonId) {
 
 export function clearAllAddonData() {
   try {
-    kv.removeItem(ADDON_DATA_KEY);
-    kv.removeItem(STORAGE_KEY);
+    writeAddonData(null);
+    writeAddons(null);
     console.log('[Persistence] Cleared all addon data');
   } catch (error) {
     console.error('[Persistence] Failed to clear all data:', error);
@@ -124,13 +145,10 @@ export function clearAllAddonData() {
 
 export function getAddonStorageInfo() {
   try {
-    const addons = kv.getItem(STORAGE_KEY);
-    const data = kv.getItem(ADDON_DATA_KEY);
-
     return {
-      addonUrls: addons ? JSON.parse(addons) : null,
-      addonData: data ? JSON.parse(data) : null,
-      storageSize: (addons?.length || 0) + (data?.length || 0),
+      addonUrls: parseJson(addonsRaw, null),
+      addonData: parseJson(addonDataRaw, null),
+      storageSize: (addonsRaw?.length || 0) + (addonDataRaw?.length || 0),
     };
   } catch (error) {
     console.error('[Persistence] Failed to get storage info:', error);
@@ -162,14 +180,9 @@ export function importAddonData(addonId, jsonInput) {
       ? parsed.data
       : parsed;
 
-  let allData = {};
-  const stored = kv.getItem(ADDON_DATA_KEY);
-  if (stored) {
-    allData = JSON.parse(stored);
-  }
-
+  const allData = parseJson(addonDataRaw, {});
   allData[addonId] = nextData;
-  kv.setItem(ADDON_DATA_KEY, JSON.stringify(allData));
+  writeAddonData(JSON.stringify(allData));
   console.log(`[Persistence] Imported data for addon: ${addonId}`);
   return nextData;
 }

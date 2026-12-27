@@ -100,6 +100,7 @@ import {
   setPreview,
   loaded,
   setLoaded,
+  isDmsServer,
   getServerUnreadTotal,
   getServerPingTotal,
   previewServer,
@@ -154,6 +155,7 @@ export {
   setPreview,
   loaded,
   setLoaded,
+  isDmsServer,
   getServerUnreadTotal,
   getServerPingTotal,
   previewServer,
@@ -287,7 +289,9 @@ function App() {
 
   createEffect(() => {
     if (showLoader()) return;
-    if (shouldOnboard()) openOnboarding();
+    shouldOnboard().then((open) => {
+      if (open) openOnboarding();
+    });
   });
 
   onMount(async () => {
@@ -717,6 +721,10 @@ function App() {
               onSelect={(server) => {
                 setActivePage(null);
                 selectServer(server);
+              }}
+              onOpenDm={(src, channel) => {
+                setActivePage(null);
+                switchToChannel(src, channel);
               }}
               onReorder={(servers) => setState("servers", servers)}
               onGroupsChange={(groups) => setState("serverGroups", groups)}

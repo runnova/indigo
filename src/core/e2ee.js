@@ -12,9 +12,9 @@ const SEEN_KEY = "oce5.seen";
 const MAX_SEEN = 5000;
 const MAX_SKEW_MS = 10 * 60 * 1000;
 
-const read = (key, fallback) => {
+const read = async (key, fallback) => {
   try {
-    const raw = getItem(key);
+    const raw = await getItem(key);
     return raw ? JSON.parse(raw) : fallback;
   } catch {
     return fallback;
@@ -123,8 +123,8 @@ const unlock = async (key, vault) => {
   }
 };
 
-const localKeys = () => {
-  const me = read(ME_KEY, null);
+const localKeys = async () => {
+  const me = await read(ME_KEY, null);
   return me ? [me, ...(me.extra ?? [])] : [];
 };
 
@@ -140,7 +140,7 @@ export async function backUp(pass) {
     const key = await vaultKey(pass, header);
     const backup = current ? await unlock(key, current.vault) : {};
     backup.keys ??= {};
-    for (const k of localKeys()) {
+    for (const k of await localKeys()) {
       backup.keys[k.publicKey] ??= { privateKey: k.privateKey, createdAt: k.createdAt };
     }
     const res = await fetch(BACKUP, {
@@ -311,14 +311,14 @@ async function publishKey() {
 const decode = (k) => ({ privateKey: oce5.b64decode(k.privateKey), publicKey: oce5.b64decode(k.publicKey) });
 
 async function loadMe() {
-  if (!read(ME_KEY, null)) {
+  if (!(await read(ME_KEY, null))) {
     const current = await readVault();
     if (!(current && (await restore(current)))) {
       await publishKey();
       await backUp().catch(console.error);
     }
   }
-  const stored = read(ME_KEY, null);
+  const stored = await read(ME_KEY, null);
   return {
     userId: stored.userId,
     ...decode(stored),
@@ -388,10 +388,10 @@ async function senderOf(content, user) {
   };
 }
 
-const knownIds = (userId) => read(TRUST_KEY, {})[userId] ?? [];
+const knownIds = async (userId) => (await read(TRUST_KEY, {}))[userId] ?? [];
 
-function remember(userId, ids) {
-  const trust = read(TRUST_KEY, {});
+async function remember(userId, ids) {
+  const trust = await read(TRUST_KEY, {});
   trust[userId] = [...new Set([...(trust[userId] ?? []), ...ids])];
   write(TRUST_KEY, trust);
 }
@@ -420,7 +420,7 @@ async function acceptOwnKeys(me) {
   const fresh = keys.filter((_, i) => !have.includes(ids[i]));
   if (!fresh.length) return me.acceptedKeys;
   if (!await window.confirm(`Your account has ${fresh.length} other encryption key(s), such as another device. Are they all yours?`)) return me.acceptedKeys;
-  const stored = read(ME_KEY, {});
+  const stored = await read(ME_KEY, {});
   stored.acceptedKeys = [...(stored.acceptedKeys ?? []), ...fresh.map((k) => oce5.b64encode(k))];
   write(ME_KEY, stored);
   mePromise = null;
@@ -459,7 +459,7 @@ export async function sealOutgoing(text, where, files = [], { canSplit = false, 
     if (keys.length === 0) throw new Error(`${name} hasn't turned on encryption`);
 
     const ids = await Promise.all(keys.map((key) => oce5.keyId(key)));
-    const known = knownIds(userId);
+    const known = await knownIds(userId);
     if (known.length > 0 && ids.some((id) => !known.includes(id))) changed.push(name);
 
     accepted.push([userId, ids]);
@@ -476,7 +476,7 @@ export async function sealOutgoing(text, where, files = [], { canSplit = false, 
       throw error;
     }
   }
-  for (const [userId, ids] of accepted) remember(userId, ids);
+  for (const [userId, ids] of accepted) await remember(userId, ids);
 
   const sentAt = Date.now();
   let count = files.length;
@@ -500,14 +500,14 @@ async function inspect(message, sender, nonce, body) {
   const warnings = [];
 
   const keyId = await oce5.keyId(sender.publicKey);
-  const known = knownIds(sender.userId);
+  const known = await knownIds(sender.userId);
   if (known.length > 0 && !known.includes(keyId)) {
     warnings.push("Sent with a key you haven't seen from this person before");
   }
-  remember(sender.userId, [keyId]);
+  await remember(sender.userId, [keyId]);
 
   const nonceText = typeof nonce === "string" ? nonce : oce5.b64encode(nonce);
-  const seen = read(SEEN_KEY, {});
+  const seen = await read(SEEN_KEY, {});
   if (seen[nonceText] && seen[nonceText] !== String(message.id)) {
     warnings.push("This is a replay of another message");
   } else {

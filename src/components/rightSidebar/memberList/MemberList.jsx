@@ -1,5 +1,5 @@
 
-import { For, createMemo, createSignal, createEffect } from "solid-js";
+import { For, createMemo, createSignal, createEffect, onMount, onCleanup } from "solid-js";
 import MemberItem from "./memberItem/MemberItem";
 import { HiOutlineArrowDown, HiOutlineArrowUp, HiOutlineMagnifyingGlass, HiOutlineXMark } from "solid-icons/hi";
 import { state } from "../../../state.js";
@@ -301,8 +301,153 @@ export default function MemberList(props) {
       .filter(section => section.users.length > 0);
   });
 
+  const ROW_GAP = 3;
+  const LABEL_HEIGHT = 24;
+  const ITEM_HEIGHT = 41.38;
+  const OVERSCAN = 200;
+
+  const rows = createMemo(() => {
+    const collapsed = collapsedSections();
+    const out = [];
+
+    for (const section of filteredSections()) {
+      const isCollapsed = collapsed.has(section.label);
+
+      out.push({
+        type: "label",
+        key: `label:${section.label}`,
+        section,
+        collapsed: isCollapsed,
+      });
+
+      if (isCollapsed) continue;
+
+      section.users.forEach((user, userIndex) => {
+        out.push({
+          type: "member",
+          key: `member:${user.username}`,
+          user,
+          userIndex,
+        });
+      });
+    }
+
+    return out;
+  });
+
+  const [heights, setHeights] = createSignal(new Map());
+
+  const layout = createMemo(() => {
+    const measured = heights();
+    const placed = new Map();
+    let y = 0;
+
+    for (const row of rows()) {
+      const h =
+        measured.get(row.key) ??
+        (row.type === "member" ? ITEM_HEIGHT : LABEL_HEIGHT);
+      placed.set(row.key, { y, h });
+      y += h + ROW_GAP;
+    }
+
+    return { placed, total: Math.max(0, y - ROW_GAP) };
+  });
+
+  let rootEl;
+  let viewportEl;
+  let measurePosition = null;
+
+  const [scrollTop, setScrollTop] = createSignal(0);
+  const [viewHeight, setViewHeight] = createSignal(800);
+  const [viewportOffset, setViewportOffset] = createSignal(0);
+
+  const visibleRows = createMemo(() => {
+    const { placed } = layout();
+    const listTop = scrollTop() - viewportOffset();
+    const top = listTop - OVERSCAN;
+    const bottom = listTop + viewHeight() + OVERSCAN;
+    const out = [];
+
+    for (const row of rows()) {
+      const pos = placed.get(row.key);
+      if (!pos) continue;
+      if (pos.y + pos.h >= top && pos.y <= bottom) out.push(row);
+    }
+
+    return out;
+  });
+
+  const resizeObserver = new ResizeObserver(entries => {
+    let next = null;
+    const measured = heights();
+
+    for (const entry of entries) {
+      const key = entry.target.dataset.rowKey;
+      const h = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+      if (!key || !(h > 0)) continue;
+
+      const estimate = key.startsWith("member:") ? ITEM_HEIGHT : LABEL_HEIGHT;
+      const current = measured.get(key) ?? estimate;
+      if (Math.abs(current - h) < 0.5) continue;
+
+      next ??= new Map(measured);
+      next.set(key, h);
+    }
+
+    if (next) setHeights(next);
+  });
+
+  onCleanup(() => resizeObserver.disconnect());
+
+  createEffect(() => {
+    searchOpen();
+    measurePosition?.();
+  });
+
+  onMount(() => {
+    const scrollerEl = rootEl?.closest(".bar") ?? rootEl;
+    if (!scrollerEl) return;
+
+    let raf = 0;
+
+    const update = () => {
+      setScrollTop(scrollerEl.scrollTop);
+      setViewHeight(scrollerEl.clientHeight);
+
+      const viewport = viewportEl?.getBoundingClientRect();
+      const scroller = scrollerEl.getBoundingClientRect();
+      if (viewport && scroller) {
+        setViewportOffset(viewport.top - scroller.top + scrollerEl.scrollTop);
+      }
+    };
+
+    measurePosition = update;
+
+    const schedule = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        update();
+      });
+    };
+
+    scrollerEl.addEventListener("scroll", schedule, { passive: true });
+
+    const observer = new ResizeObserver(schedule);
+    observer.observe(scrollerEl);
+    if (viewportEl) observer.observe(viewportEl);
+    update();
+
+    onCleanup(() => {
+      if (raf) cancelAnimationFrame(raf);
+      scrollerEl.removeEventListener("scroll", schedule);
+      observer.disconnect();
+      measurePosition = null;
+    });
+  });
+
   return (
-    <div class="members_list y">
+    <div class="members_list y" ref={rootEl}>
       <div class="members_list_header x">
         <div className="online_ball"></div>
         <span class="online_count fill">
@@ -343,74 +488,87 @@ export default function MemberList(props) {
           autofocus
         />
       )}
-      <For each={filteredSections()}>
-        {section => {
-          const isCollapsed = () => collapsedSections().has(section.label);
-          const role = () =>
-            section.roleId ? getRoleById(section.roleId) : null;
+      <div
+        class="members_viewport"
+        ref={viewportEl}
+        style={{ height: `${layout().total}px` }}
+      >
+        <For each={visibleRows()}>
+          {(row) => {
+            const position = () => layout().placed.get(row.key);
+            let node;
 
-          return (
-            <>
+            onCleanup(() => node && resizeObserver.unobserve(node));
+
+            const role = () =>
+              row.section?.roleId ? getRoleById(row.section.roleId) : null;
+
+            return (
               <div
-                class="member_section_label x"
-                classList={{ collapsed: isCollapsed() }}
-                onClick={() => toggleSection(section.label)}
-                role="button"
-                tabIndex="0"
+                class="members_row"
+                data-row-key={row.key}
+                ref={(el) => {
+                  node = el;
+                  resizeObserver.observe(el);
+                }}
+                style={{ transform: `translateY(${position()?.y ?? 0}px)` }}
               >
-                <span class="fill x">
-                  {role()?.icon && (
-                    <img
-                      src={role().icon}
-                      alt=""
-                      class="inline_emoji"
-                      loading="lazy"
-                    />
-                  )}
-
-                  {section.label} ({section.users.length})
-                </span>
-
-                <svg
-                  class="member_section_chevron"
-                  classList={{ rotated: !isCollapsed() }}
-                  width="10"
-                  height="10"
-                  viewBox="0 0 10 10"
-                >
-                  <path
-                    d="M2 3.5 L5 6.5 L8 3.5"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                    fill="none"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-              </div>
-
-              <For
-                each={isCollapsed() ? [] : section.users}
-                keyed={user => user.username}
-              >
-                {(user, index) => (
+                {row.type === "member" ? (
                   <MemberItem
-                    user={user}
-                    userIndex={index()}
-                    online={onlineUsers().has(user.username)}
-                    onlineData={onlineUsers().get(user.username)}
-                    status={user.status}
+                    user={row.user}
+                    userIndex={row.userIndex}
+                    online={onlineUsers().has(row.user.username)}
+                    onlineData={onlineUsers().get(row.user.username)}
+                    status={row.user.status}
                     roles={roles()}
                     getHoistedRole={getHoistedRole}
-                    owner={owner() === user.username}
+                    owner={owner() === row.user.username}
                     renderOverlay={renderOverlay}
                   />
+                ) : (
+                  <div
+                    class="member_section_label x"
+                    classList={{ collapsed: row.collapsed }}
+                    onClick={() => toggleSection(row.section.label)}
+                    role="button"
+                    tabIndex="0"
+                  >
+                    <span class="fill x">
+                      {role()?.icon && (
+                        <img
+                          src={role().icon}
+                          alt=""
+                          class="inline_emoji"
+                          loading="lazy"
+                        />
+                      )}
+
+                      {row.section.label} ({row.section.users.length})
+                    </span>
+
+                    <svg
+                      class="member_section_chevron"
+                      classList={{ rotated: !row.collapsed }}
+                      width="10"
+                      height="10"
+                      viewBox="0 0 10 10"
+                    >
+                      <path
+                        d="M2 3.5 L5 6.5 L8 3.5"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        fill="none"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  </div>
                 )}
-              </For>
-            </>
-          );
-        }}
-      </For>
+              </div>
+            );
+          }}
+        </For>
+      </div>
     </div>
   );
 }
