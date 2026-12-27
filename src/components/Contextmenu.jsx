@@ -38,7 +38,7 @@ function MenuList(props) {
                   class="scm-item"
                   style={action.color ? { color: action.color } : undefined}
                   onClick={() => {
-                    const el = menuState.contextElement;
+                    const el = props.contextElement ?? menuState.contextElement;
 
                     if (typeof action.fn === "function") {
                       action.fn(el);
@@ -209,7 +209,7 @@ function SubmenuItem(props) {
             .filter(Boolean)
             .join(" ")}
           actions={props.action.actions}
-          contextElement={props.contextElement}
+          contextElement={props.action.contextElement ?? props.contextElement}
           ref={setSubmenuRef}
         />
       </Show>
@@ -237,7 +237,7 @@ export default function ContextMenu() {
         ? action.label(menuState.contextElement)
         : action.label;
 
-    setStack((s) => [...s, { label, actions: action.actions }]);
+    setStack((s) => [...s, { label, actions: action.actions, contextElement: action.contextElement }]);
   };
 
   const goBack = () => setStack((s) => s.slice(0, -1));
@@ -252,7 +252,7 @@ export default function ContextMenu() {
           top: `${menuState.y}px`,
         }}
         actions={screen()?.actions ?? menuState.actions}
-        contextElement={menuState.contextElement}
+        contextElement={screen()?.contextElement ?? menuState.contextElement}
         ref={(el) => SystemContextMenu.instance.setMenuRef(el)}
         mobile={isMobile()}
         backLabel={screen()?.label}

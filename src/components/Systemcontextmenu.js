@@ -18,24 +18,51 @@ function getActiveMenu() {
   return menuStack[menuStack.length - 1] || null;
 }
 
+let activeTarget = null;
+
+function clearActiveTarget() {
+  if (activeTarget) {
+    activeTarget.classList.remove('context_menu_target');
+    activeTarget = null;
+  }
+}
+
+function setActiveTarget(el) {
+  if (el === activeTarget) return;
+  clearActiveTarget();
+  activeTarget = el || null;
+  if (activeTarget) activeTarget.classList.add('context_menu_target');
+}
+
+function disposeMenuStack() {
+  for (const menu of menuStack) {
+    if (menu?.resizeObserver) {
+      menu.resizeObserver.disconnect();
+      menu.resizeObserver = null;
+    }
+  }
+  menuStack.length = 0;
+}
+
+function clearMenuStack() {
+  disposeMenuStack();
+  clearActiveTarget();
+  setMenuState({
+    open: false,
+    actions: [],
+    contextElement: null,
+  });
+}
+
 function pushMenu(menu) {
+  // A new menu always replaces the old one instead of stacking on top of it.
+  disposeMenuStack();
   menuStack.push(menu);
   applyMenuState(menu);
 }
 
-function popMenu() {
-  menuStack.pop();
-  if (menuStack.length > 0) {
-    applyMenuState(menuStack[menuStack.length - 1]);
-  } else {
-    setMenuState({
-      open: false,
-      actions: [],
-    });
-  }
-}
-
 function applyMenuState(menu) {
+  setActiveTarget(menu.contextElement);
   setMenuState({
     open: true,
     anchorX: menu.anchorX,
@@ -134,14 +161,7 @@ class SystemContextMenu {
 
   close() {
     if (menuStack.length === 0) return;
-
-    const activeMenu = getActiveMenu();
-    if (activeMenu?.resizeObserver) {
-      activeMenu.resizeObserver.disconnect();
-      activeMenu.resizeObserver = null;
-    }
-
-    popMenu();
+    clearMenuStack();
   }
 
   setMenuRef(el) {
@@ -261,19 +281,26 @@ class SystemContextMenu {
     const innermost = matches[0];
     const restContexts = matches.slice(1);
 
+    const innermostActions = typeof innermost.actions === "function"
+      ? innermost.actions(innermost.element)
+      : innermost.actions;
+
     const nestedActions = restContexts.map((menu) => {
       const contextName = menu['data-context'];
       const label = toTitleCase(contextName);
       return {
         label,
-        actions: menu.actions,
+        contextElement: menu.element,
+        actions: typeof menu.actions === "function"
+          ? menu.actions(menu.element)
+          : menu.actions,
       };
     });
 
     return {
       ...innermost,
       actions: [
-        ...innermost.actions,
+        ...innermostActions,
         nestedActions.length > 0 ? { special: 'hr' } : null,
         ...nestedActions,
       ].filter(Boolean),

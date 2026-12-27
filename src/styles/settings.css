@@ -28,6 +28,7 @@
         }
     }
 
+
     & .settings_content {
         overflow-y: auto;
         padding-bottom: 7em !important;
@@ -37,7 +38,16 @@
         overflow-y: auto;
         position: relative;
         height: calc(100% - 5em);
+        &>*{
+            animation: fromRight .3s cubic-bezier(0.075, 0.82, 0.165, 1);}
     }
+}
+
+
+@keyframes fromRight {
+	0% {
+	    transform: translateX(1em);
+	}
 }
 
 .settings_nav .tab-icon {

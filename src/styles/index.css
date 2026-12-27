@@ -776,7 +776,7 @@ iframe#rotur-auth {
     background-color: var(--bg-two);
     z-index: 55;
     border-radius: var(--br-mid);
-    min-height: 3.2em;
+    min-height: fit-content;
 
     & img.banner {
         width: 100%;
@@ -2637,6 +2637,15 @@ img.big_emoji {
         height: 1.3em;
         width: 1.3em;
     }
+}
+
+.context_menu_target {
+    position: relative;
+    z-index: 1;
+    box-shadow: 0 6px 14px -2px #00000059;
+    backdrop-filter: brightness(1.5);
+    filter: brightness(1.2);
+    outline: 1px solid var(--diff-one);
 }
 
 .scm-menu {

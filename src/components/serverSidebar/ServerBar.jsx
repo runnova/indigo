@@ -595,6 +595,26 @@ export default function ServerBar(props) {
             <span class="server_name">Add Server</span>
           </Show>
         </div>
+
+        <div
+          class="server_single"
+          onClick={() => openFavorites()}
+          data-tooltip={"Favorite channels: CTRL + SHIFT + F"}
+          data-tooltip-position={props.expanded ? "top" : "right"}
+        >
+          <HiOutlineStar class="add_server" />
+        </div>
+        <div className="fill" style={{"min-height": "5em"}}></div>
+        <div className={`floatbox y ${props.expanded ? "expanded" : ""}`}>
+
+          <div
+          class="server_single"
+          onClick={() => showSpotlight(true)}
+          data-tooltip={"Spotlight: CTRL + /"}
+          data-tooltip-position={props.expanded ? "top" : "right"}
+        >
+          <HiOutlineMagnifyingGlass class="add_server" />
+        </div>
         <div
           class={`server_single ${props.expanded ? "server_single--expanded" : ""}`}
           onClick={() => props.onOpenManage?.()}
@@ -605,23 +625,6 @@ export default function ServerBar(props) {
           <Show when={props.expanded}>
             <span class="server_name">Manage Servers</span>
           </Show>
-        </div>
-        <div className="fill" style={{"min-height": "5em"}}></div>
-        <div className={`floatbox y ${props.expanded ? "expanded" : ""}`}>
-          <div
-            class="server_single"
-            onClick={() => openFavorites()}
-            data-tooltip={"Favorite channels: CTRL + SHIFT + F"}
-            data-tooltip-position={props.expanded ? "top" : "right"}
-          >
-            <HiOutlineStar class="add_server" />
-          </div><div
-          class="server_single"
-          onClick={() => showSpotlight(true)}
-          data-tooltip={"Spotlight: CTRL + /"}
-          data-tooltip-position={props.expanded ? "top" : "right"}
-        >
-          <HiOutlineMagnifyingGlass class="add_server" />
         </div>
         <Show when={outdated()}>
           <div

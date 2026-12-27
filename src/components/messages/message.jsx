@@ -202,7 +202,7 @@ function Attachment(props) {
         data-context="attachment"
         src={ready() ? file.url : undefined}
         class="attachment_video"
-        preload="none"
+        preload="metadata"
         controls
         onClick={open}
       />
@@ -727,6 +727,8 @@ export function Message(props) {
                   <div class="message_meta x">
                     <div
                       class={`username ${props.webhook ? "webhook" : ""}`}
+                      data-context="member_profile"
+                      data-user={props.username}
                       style={usernameStyle()}
                       onClick={(e) =>
                         !props.webhook && openPopout(props, e.currentTarget)
