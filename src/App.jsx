@@ -104,6 +104,7 @@ import {
   isDmsServer,
   getServerUnreadTotal,
   getServerPingTotal,
+  getTotalUnreadCount,
   previewServer,
   serverBarWidth,
   setServerBarWidth,
@@ -145,6 +146,7 @@ import {
   notify,
   NotificationContainer,
 } from "./components/utility/notifications/Notifications.jsx";
+import { updateFaviconUnread } from "./core/faviconBadge.js";
 
 export {
   state,
@@ -494,6 +496,11 @@ function App() {
       "prefers_reduced_motion",
       state.settings.reducedMotion,
     );
+  });
+
+  createEffect(() => {
+    // unread dot on the favicon
+    updateFaviconUnread(getTotalUnreadCount());
   });
 
   createEffect((prev) => {

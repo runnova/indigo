@@ -1,6 +1,7 @@
 import { createSignal, createEffect, createRoot } from "solid-js";
 import { setItem } from "./core/storage/kv.js";
 import { takeBootItem } from "./core/storage/bootData.js";
+import { refreshFaviconUnreadColor } from "./core/faviconBadge.js";
 
 const STORAGE_KEY = "themes";
 
@@ -52,6 +53,7 @@ function syncThemes() {
     link.rel = "stylesheet";
     link.href = href;
     link.dataset.theme = href;
+    link.addEventListener("load", refreshFaviconUnreadColor);
 
     document.head.appendChild(link);
     links.set(href, link);
@@ -74,6 +76,7 @@ createRoot((dispose) => {
   createEffect(() => {
     syncThemes();
     syncQuickCss();
+    refreshFaviconUnreadColor();
 
     setItem(
       STORAGE_KEY,
