@@ -201,11 +201,13 @@ function PaneContent(props) {
           </div>
         }
       >
-        {info()?.type === "voice" && props.tab.kind !== "chat" ? (
+        {(info()?.type === "voice" || props.tab.kind === "voice") &&
+        props.tab.kind !== "chat" ? (
           <VoiceChannelView
             channel={props.tab.channel}
             server={serverObj()}
             conn={pconn}
+            voiceTab={props.tab.kind === "voice"}
           />
         ) : info()?.type === "forum" ? (
           <ForumView

@@ -129,6 +129,7 @@ export default function MemberPopout() {
     if (!popout()) return;
     if (popupRef?.contains(e.target)) return;
     if (e.target.closest(".member_item")) return;
+    if (e.target.closest(".user_display")) return;
 
     closePopout();
   }
@@ -168,6 +169,7 @@ export default function MemberPopout() {
                 username={user.username}
                 status={data.status?.()}
                 roles={roles}
+                editable={!!data.editable}
               />
             </div>
           </Portal>

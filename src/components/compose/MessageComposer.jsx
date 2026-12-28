@@ -1,4 +1,12 @@
-import { Show, For, createSignal, createEffect, onMount, on } from "solid-js";
+import {
+  Show,
+  For,
+  createSignal,
+  createEffect,
+  onMount,
+  onCleanup,
+  on,
+} from "solid-js";
 import { twemojiUrl } from "../messages/twemoji.js";
 import { customEmojiUrl } from "../../core/emojiUrls.js";
 import EmojiPicker from "./composer/EmojiPicker";
@@ -52,13 +60,31 @@ const MIN_TEXTAREA_HEIGHT = 26;
 export default function MessageComposer(props) {
   let textarea;
   let fileInput;
+  let dropdownRef;
   let typingTimer;
   let lastTypingSent = 0;
   let waitingForUploads = false;
   const sendTypinghuh = state.settings.sendTypingStatus;
 
   const [giftOpen, setGiftOpen] = createSignal(false);
+  const [menuOpen, setMenuOpen] = createSignal(false);
   const [hasText, setHasText] = createSignal(false);
+
+  onMount(() => {
+    const onPointerDown = (e) => {
+      if (dropdownRef && !dropdownRef.contains(e.target)) setMenuOpen(false);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    onCleanup(() => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    });
+  });
 
   // the pane this composer belongs to, which may not be the focused one
   const conn = () => props.conn ?? tempState?.conn;
@@ -439,18 +465,41 @@ export default function MessageComposer(props) {
         />
       </Show>
       <div class="text_box x" style={{ "align-items": "flex-start" }}>
-        <div className="dropdown_container">
+        <div
+          className="dropdown_container"
+          classList={{ open: menuOpen() }}
+          ref={dropdownRef}
+        >
           <div className="action_buttons">
-            <button className="icon_button">
+            <button
+              className="icon_button"
+              aria-expanded={menuOpen()}
+              aria-haspopup="menu"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
               <HiOutlinePlus></HiOutlinePlus>
             </button>
           </div>
-          <div className="dropdown_content">
-            <button class="icon_button text" onClick={() => fileInput.click()}>
+          <div className="dropdown_content" role="menu">
+            <button
+              class="icon_button text"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                fileInput.click();
+              }}
+            >
               <HiOutlineArrowUpOnSquare />
               <span>Upload file</span>
             </button>
-            <button class="icon_button text" onClick={() => setGiftOpen(true)}>
+            <button
+              class="icon_button text"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                setGiftOpen(true);
+              }}
+            >
               <HiOutlineGift />
               <span>Send gift</span>
             </button>

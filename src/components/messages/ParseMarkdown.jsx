@@ -36,12 +36,15 @@ function resolveUsername(id) {
 }
 
 function resolveMention(id) {
+  const needle = String(id ?? "").toLowerCase();
   const members = tempState?.conn?.members?.() ?? [];
-  const member = members.find((m) => m.id === id || m.username === id);
+  const member = members.find(
+    (m) => m.id === id || m.username?.toLowerCase() === needle,
+  );
 
   if (!member) {
     const me = tempState?.conn?.me?.();
-    if (me?.id === id || me?.username === id) {
+    if (me?.id === id || me?.username?.toLowerCase() === needle) {
       return {
         username: me.username,
         displayName: me.nickname || me.username || id,
@@ -552,17 +555,22 @@ function renderToken(token, depth = 0) {
         url.startsWith("<") && url.endsWith(">") && url.length > 2;
       const cleanUrl = isEmbedless ? url.slice(1, -1) : url;
 
+      if (isEmbedless) {
+        return (
+          <a
+            key={key}
+            href={cleanUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {cleanUrl}
+          </a>
+        );
+      }
       const provider = getEmbedProvider(cleanUrl);
       if (provider) {
         const Custom = provider.Component;
         return <Custom key={key} url={cleanUrl} />;
-      }
-      if (isEmbedless) {
-        return (
-          <span key={key} class="embedless_link">
-            {cleanUrl}
-          </span>
-        );
       }
       return <EmbeddedLink key={key} url={cleanUrl} />;
     }
@@ -709,7 +717,9 @@ function renderToken(token, depth = 0) {
     case "mention": {
       const member = resolveMention(token.id);
       const me = tempState?.conn?.me?.();
-      const isMe = me?.id === token.id || me?.username === token.id;
+      const isMe =
+        me?.id === token.id ||
+        me?.username?.toLowerCase() === String(token.id).toLowerCase();
 
       const name = member.displayName;
       const username = member.username || name;
@@ -733,6 +743,14 @@ function renderToken(token, depth = 0) {
           />
           {name}
         </a>
+      );
+    }
+
+    case "broadcastMention": {
+      return (
+        <span key={key} class="mention broadcast_mention">
+          @{token.name}
+        </span>
       );
     }
 

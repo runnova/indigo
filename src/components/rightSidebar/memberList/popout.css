@@ -144,6 +144,12 @@
         transform: scale(2);
         margin-left: 2pt;
     }
+    & img {
+        width: 17pt;
+        height: 17pt;
+        object-fit: contain;
+        margin-left: 2pt;
+    }
 }
 
 .popup_content {
@@ -235,4 +241,70 @@
     width: 100%;
     resize: none;
     font: inherit;
+}
+
+.member_popout .status .status_text.editable {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4em;
+    padding-right: 0.8em;
+    cursor: pointer;
+    text-wrap: wrap;
+}
+
+.member_popout .status .status_text.empty {
+    opacity: 0.55;
+}
+
+.member_popout .status .status_text.editable:hover {
+    opacity: 1;
+}
+
+.status_edit_icon {
+    flex-shrink: 0;
+    opacity: 0.7;
+}
+
+.member_popout .status .status_edit {
+    position: absolute;
+    bottom: 0;
+    left: 1.6em;
+    max-width: calc(100% - 3em);
+    align-items: center;
+    gap: 0.2em;
+    padding: 0.2em;
+    background-color: var(--bg-three);
+    border: 1px solid var(--diff-three);
+    border-radius: var(--br-mid);
+}
+
+.status_edit_input {
+    flex: 1;
+    min-width: 0;
+    width: 11em;
+    background-color: var(--bg-one);
+    border-radius: var(--br-tiny);
+    padding: 0.3em 0.5em;
+    color: inherit;
+    font: inherit;
+}
+
+.status_edit_button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.3em;
+    border-radius: var(--br-tiny);
+    background-color: var(--diff-two);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.status_edit_button:hover {
+    background-color: var(--diff-three);
+}
+
+.status_edit_button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }

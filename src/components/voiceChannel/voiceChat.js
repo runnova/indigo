@@ -4,6 +4,7 @@ import {
   openTab,
   openTabBeside,
   setActive,
+  setTabKind,
 } from "../../layout/layoutStore.js";
 
 const tabData = (d, kind = null) => ({
@@ -32,17 +33,28 @@ function findTab(d, kind) {
 
 export const isVoiceChatOpen = (d) => !!findTab(d, "chat");
 
-export function openVoiceChat(d) {
+// Opens the voice view for a channel and docks its chat beside it.
+// `voice: true` is for text channels (DMs): the open chat tab becomes the call
+// view and the chat reopens on the right, the same way a voice channel does.
+export function openVoiceChat(d, { voice = false } = {}) {
   if (!d?.src || !d?.channel) return;
+  const voiceKind = voice ? "voice" : null;
 
-  let voice = findTab(d, null);
-  if (!voice) {
-    openTab(tabData(d));
-    voice = findTab(d, null);
-  } else {
-    setActive(voice.group.id, voice.tab.id);
+  let vtab = findTab(d, voiceKind);
+  if (!vtab && voice) {
+    const text = findTab(d, null);
+    if (text) {
+      setTabKind(text.tab.id, "voice");
+      vtab = findTab(d, "voice");
+    }
   }
-  if (!voice) return;
+  if (!vtab) {
+    openTab(tabData(d, voiceKind));
+    vtab = findTab(d, voiceKind);
+  } else {
+    setActive(vtab.group.id, vtab.tab.id);
+  }
+  if (!vtab) return;
 
   const chat = findTab(d, "chat");
   if (chat) {
@@ -51,7 +63,7 @@ export function openVoiceChat(d) {
   }
 
   openTabBeside(tabData(d, "chat"), {
-    groupId: voice.group.id,
+    groupId: vtab.group.id,
     side: "right",
     ratio: 0.35,
   });

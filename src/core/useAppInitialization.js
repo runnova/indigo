@@ -4,6 +4,7 @@ import { fetchBlockedUsers } from "./blocked";
 import { ROTUR_APP, ROTUR_PERMISSIONS } from "./server_connection";
 import { restoreAddons } from "./addons/AddonsSystem.jsx";
 import { refreshUserCosmetics } from "./cosmetics.js";
+import { loadProfileNotes, syncProfileNotes } from "./profileNotes.js";
 import { removeItem } from "./storage/kv.js";
 import { connectUntilReady } from "../state.js";
 import { getLatestVersion } from "../components/serverSidebar/settings/VersionUpdate.jsx";
@@ -41,8 +42,8 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
   });
   if (tempState.rotur.token) {
     fetchBlockedUsers();
+    loadProfileNotes();
   }
-  // moves on to the next server if this one doesn't come up
   connectUntilReady(server).then((connected) => {
     if (connected && connected.src !== server.src) {
       setState("current", "channel", null);
@@ -61,6 +62,9 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
   await tempState.rotur.connectSocket();
   setLoadingProgress(80);
 
+  tempState.rotur.socket.onKeyChange((key, value) => {
+    if (key === "sys.notes") syncProfileNotes(value);
+  });
   tempState.rotur.socket.on("room_state", applyRoomState);
   tempState.rotur.socket.on("watch_ok", applyRoomState);
   tempState.rotur.socket.on("member_join", applyMemberJoin);

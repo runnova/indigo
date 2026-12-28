@@ -123,6 +123,13 @@ function parseInlineContent(text, start = 0, endMarker = null) {
       continue;
     }
 
+    const atMentionMatch = tryParseAtMention(text, i);
+    if (atMentionMatch) {
+      tokens.push(atMentionMatch.token);
+      i = atMentionMatch.end;
+      continue;
+    }
+
     const customLinkMatch = tryParseChannelOrMessageLink(text, i);
     if (customLinkMatch) {
       tokens.push(customLinkMatch.token);
@@ -206,6 +213,7 @@ function isSpecialChar(text, i) {
     return true;
   }
   if (char === ':' && /^:[a-zA-Z0-9_+-]+:/.test(text.slice(i))) return true;
+  if (char === '@') return true;
   if (NATIVE_EMOJI_REGEX.test(text.slice(i))) return true;
 
   return false;
@@ -489,6 +497,30 @@ function tryParseMention(text, i) {
 
   return {
     token: { type: 'mention', id: match[1] },
+    end: i + match[0].length
+  };
+}
+
+function tryParseAtMention(text, i) {
+  if (text[i] !== '@') return null;
+
+  if (i > 0 && /[A-Za-z0-9._%+-]/.test(text[i - 1])) return null;
+
+  const match = text.slice(i).match(/^@([A-Za-z_-]+)/);
+  if (!match) return null;
+
+  const name = match[1];
+  const lower = name.toLowerCase();
+
+  if (lower === 'here' || lower === 'everyone') {
+    return {
+      token: { type: 'broadcastMention', name },
+      end: i + match[0].length
+    };
+  }
+
+  return {
+    token: { type: 'mention', id: name },
     end: i + match[0].length
   };
 }

@@ -1076,6 +1076,30 @@ function resolveWaiters(connection, packet) {
   }
 }
 
+let nextListener = 0;
+
+// Sends a packet to the DMs server and waits for the reply carrying the same
+// listener, which the server echoes on both success and error responses.
+export async function sendDmsPacket(payload, timeout = 10000) {
+  const connection = connections.get(state.settings.dmsServer);
+  if (!connection) throw new Error("Not connected to the DMs server");
+
+  const listener = `indigo-dm-${++nextListener}`;
+  const reply = waitForPacket(
+    connection,
+    (packet) => packet.listener === listener,
+    timeout,
+  );
+
+  sendOn(connection, { ...payload, listener });
+
+  const packet = await reply;
+  if (packet.cmd === "error") {
+    throw new Error(packet.val || "The DMs server refused that");
+  }
+  return packet;
+}
+
 const isLeaveReply = (packet) =>
   packet.cmd === "user_leave" &&
   (!!packet.val?.user || packet.val?.messages_deleted !== undefined);
@@ -1687,9 +1711,8 @@ function handlePacketInner(connection, packet) {
       break;
     }
     case "voice_state": {
-      const list = Array.isArray(packet.val)
-        ? packet.val
-        : packet.val?.participants ?? [];
+      const val = packet.val ?? packet;
+      const list = Array.isArray(val) ? val : (val?.participants ?? []);
       const entries = list.map((u) => ({
         id: u.id,
         username: u.username,

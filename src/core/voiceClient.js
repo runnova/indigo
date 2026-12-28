@@ -135,6 +135,39 @@ function frameChannelMatches(frame) {
   );
 }
 
+let iceRejoinTried = false;
+
+const ICE_URL =
+  /^(?:(stuns?)|(turns?)):(?:\[[\da-fA-F:.]+\]|[^\s/?@:#,<>[\]]+)(?::(\d{1,5}))?(\?transport=(?:udp|tcp))?$/;
+
+function usableIceUrl(url, hasLogin) {
+  if (typeof url !== "string") return false;
+  const match = ICE_URL.exec(url);
+  if (!match) return false;
+  const relay = match[2] !== undefined;
+  const port = Number(match[3] ?? 3478);
+  if (!(port > 0 && port <= 65535)) return false;
+  if (relay) return hasLogin;
+  return match[4] === undefined;
+}
+
+function iceServersFrom(list) {
+  if (!Array.isArray(list)) return null;
+  const servers = [];
+  for (const entry of list) {
+    if (!entry || typeof entry !== "object") continue;
+    const username = typeof entry.username === "string" ? entry.username : "";
+    const credential =
+      typeof entry.credential === "string" ? entry.credential : "";
+    const hasLogin = !!username && !!credential;
+    const raw = Array.isArray(entry.urls) ? entry.urls : [entry.urls];
+    const urls = raw.filter((url) => usableIceUrl(url, hasLogin));
+    if (!urls.length) continue;
+    servers.push(hasLogin ? { urls, username, credential } : { urls });
+  }
+  return servers.length ? servers : null;
+}
+
 function abortLocalSession() {
   clearJoinTimer();
   suppressLeaveSignal = true;
@@ -173,13 +206,32 @@ function handleVoiceFrame(frame) {
 
   switch (frame.cmd) {
     case "voice_join": {
-      const val = frame.val;
+
+      const val =
+        frame.val && typeof frame.val === "object" ? frame.val : frame;
       if (!val || typeof val !== "object") return;
       if (voiceMeta.status !== "joining") return;
       if (!voice.currentChannel) return;
       if (frame.channel != null && !frameChannelMatches(frame)) return;
       const myPeerId = client.getMyPeerId();
       if (val.peer_id && myPeerId && val.peer_id !== myPeerId) return;
+      const iceServers = iceServersFrom(val.ice_servers);
+      if (iceServers) {
+        const current = JSON.stringify(client._opts.iceServers ?? null);
+        if (JSON.stringify(iceServers) !== current) {
+          client._opts.iceServers = iceServers;
+          if (!iceRejoinTried && activeConn) {
+            const conn = activeConn;
+            const channel = voice.currentChannel;
+            const serverSrc = voiceMeta.serverSrc;
+            clearJoinTimer();
+            leaveVoiceChannel();
+            void joinVoiceChannel(conn, channel, serverSrc);
+            iceRejoinTried = true;
+            return;
+          }
+        }
+      }
       clearJoinTimer();
       client.onJoined(voice.currentChannel, val.participants ?? []);
       setVoiceMeta({ status: "joined", error: null, myPeerId });
@@ -258,6 +310,7 @@ export async function joinVoiceChannel(conn, channel, serverSrc) {
   if (!conn || !channel) return false;
   if (voiceMeta.status === "joining") return false;
 
+  iceRejoinTried = false;
   if (client.isInChannel()) leaveVoiceChannel();
 
   setVoiceMeta({

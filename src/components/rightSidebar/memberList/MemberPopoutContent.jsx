@@ -12,17 +12,25 @@ import { parseMarkdown } from "../../messages/ParseMarkdown";
 import {
   HiOutlineBanknotes,
   HiOutlineCalendar,
+  HiOutlineCheck,
   HiOutlineEllipsisVertical,
   HiOutlinePencil,
   HiOutlineUser,
   HiOutlineUserMinus,
   HiOutlineUserPlus,
+  HiOutlineXMark,
 } from "solid-icons/hi";
 import { renderICN } from "./renderICN";
 import { ActivityCard } from "./ActivityCard";
 import SystemContextMenu from "../../Systemcontextmenu";
 import { presenceStore } from "../../../state.js";
-import { getProfileNote, setProfileNote } from "../../../core/profileNotes.js";
+import {
+  getProfileNote,
+  getProfileNoteLimit,
+  setProfileNote,
+} from "../../../core/profileNotes.js";
+import { STATUS_MAX_LENGTH, setRoturStatus } from "../../../core/roturStatus.js";
+import { notify } from "../../utility/notifications/Notifications";
 
 export function formatTime(ms) {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -61,12 +69,20 @@ export default function MemberProfile(props) {
   const [noteDraft, setNoteDraft] = createSignal("");
   let noteTextarea;
 
+  const [editingStatus, setEditingStatus] = createSignal(false);
+  const [statusDraft, setStatusDraft] = createSignal("");
+  const [savingStatus, setSavingStatus] = createSignal(false);
+  let statusInput;
+
   const noteText = () => getProfileNote(props.username);
 
   createEffect(
     on(
       () => props.username,
-      () => setEditingNote(false),
+      () => {
+        setEditingNote(false);
+        setEditingStatus(false);
+      },
       { defer: true },
     ),
   );
@@ -89,9 +105,17 @@ export default function MemberProfile(props) {
     });
   };
 
-  const saveNote = () => {
-    setProfileNote(props.username, noteDraft());
+  const saveNote = async () => {
+    const value = noteDraft();
     setEditingNote(false);
+    try {
+      await setProfileNote(props.username, value);
+    } catch (error) {
+      notify({
+        icon: "error",
+        text: `Note saved locally, but not on Rotur: ${error.message}`,
+      });
+    }
   };
 
   const status = () => profile()?.status;
@@ -99,6 +123,36 @@ export default function MemberProfile(props) {
   const live = () => presenceStore?.[props.username] ?? {};
   const livePresence = () => live().presence ?? status()?.presence;
   const liveStatusText = () => live().status ?? status()?.status;
+
+  const startStatusEdit = () => {
+    if (!props.editable) return;
+    setStatusDraft(liveStatusText() ?? "");
+    setEditingStatus(true);
+    queueMicrotask(() => {
+      statusInput?.focus();
+      statusInput?.setSelectionRange(
+        statusDraft().length,
+        statusDraft().length,
+      );
+    });
+  };
+
+  const saveStatus = async (e) => {
+    e?.preventDefault();
+    if (savingStatus()) return;
+    try {
+      setSavingStatus(true);
+      await setRoturStatus({ status: statusDraft().trim() });
+      setEditingStatus(false);
+    } catch (error) {
+      notify({
+        icon: "error",
+        text: `Failed to update status: ${error.message}`,
+      });
+    } finally {
+      setSavingStatus(false);
+    }
+  };
   const displayName = () =>
     live().display_name ||
     profile()?.display_name ||
@@ -183,9 +237,68 @@ export default function MemberProfile(props) {
             alt=""
             class="banner"
           />
-          <Show when={liveStatusText()}>
+          <Show when={liveStatusText() || props.editable}>
             <div className="status">
-              <div className="status_text">{liveStatusText()}</div>
+              <Show
+                when={props.editable && editingStatus()}
+                fallback={
+                  <div
+                    className="status_text"
+                    classList={{
+                      editable: !!props.editable,
+                      empty: !liveStatusText(),
+                    }}
+                    onClick={props.editable ? startStatusEdit : undefined}
+                    title={
+                      props.editable ? "Click to edit your status" : undefined
+                    }
+                  >
+                    <span>
+                      {liveStatusText() || (props.editable ? "Set a status" : "")}
+                    </span>
+                    <Show when={props.editable}>
+                      <HiOutlinePencil className="status_edit_icon" />
+                    </Show>
+                  </div>
+                }
+              >
+                <form className="status_edit x" onSubmit={saveStatus}>
+                  <input
+                    ref={statusInput}
+                    className="status_edit_input"
+                    type="text"
+                    maxLength={STATUS_MAX_LENGTH}
+                    placeholder="Set a status"
+                    value={statusDraft()}
+                    disabled={savingStatus()}
+                    onInput={(e) => setStatusDraft(e.currentTarget.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        setEditingStatus(false);
+                      }
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    className="status_edit_button"
+                    title="Save status"
+                    aria-label="Save status"
+                    disabled={savingStatus()}
+                  >
+                    <HiOutlineCheck />
+                  </button>
+                  <button
+                    type="button"
+                    className="status_edit_button"
+                    title="Cancel"
+                    aria-label="Cancel"
+                    onClick={() => setEditingStatus(false)}
+                  >
+                    <HiOutlineXMark />
+                  </button>
+                </form>
+              </Show>
             </div>
           </Show>
 
@@ -269,13 +382,26 @@ export default function MemberProfile(props) {
           <div style={{ margin: ".3em", gap: ".3em" }} className="y">
             <Show when={profile()?.badges?.length}>
               <div class="badges x">
-                {profile().badges.map((badge) => (
-                  <span
-                    data-tooltip={badge.name + ": " + badge.description}
-                    innerHTML={renderICN(badge.icon)}
-                    data-tooltip-icon={renderICN(badge.icon)}
-                  />
-                ))}
+                {profile().badges.map((badge) => {
+                  const svg = badge.icon ? renderICN(badge.icon) : "";
+                  return (
+                    <span
+                      data-tooltip={badge.name + ": " + badge.description}
+                      data-tooltip-icon={svg || badge.image || undefined}
+                    >
+                      <Show
+                        when={svg}
+                        fallback={
+                          <Show when={badge.image}>
+                            <img src={badge.image} alt="" />
+                          </Show>
+                        }
+                      >
+                        <span innerHTML={svg} />
+                      </Show>
+                    </span>
+                  );
+                })}
               </div>
             </Show>
 
@@ -419,6 +545,7 @@ export default function MemberProfile(props) {
                 class="message_edit_textarea profile_note_input"
                 ref={noteTextarea}
                 value={noteDraft()}
+                maxLength={getProfileNoteLimit()}
                 onInput={(e) => {
                   setNoteDraft(e.currentTarget.value);
                   autoResizeNote();

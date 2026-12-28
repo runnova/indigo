@@ -1,20 +1,120 @@
-import { Show, createSignal, onCleanup, onMount } from "solid-js";
+import {
+  Show,
+  For,
+  createSignal,
+  onCleanup,
+  onMount,
+} from "solid-js";
+import { Dynamic, Portal } from "solid-js/web";
 import { conn, tempState } from "../../App";
-import { Dynamic } from "solid-js/web";
+import { presenceStore } from "../../state.js";
 
 import {
-  HiOutlineChevronDown,
-  HiOutlineChevronUp,
   HiOutlineArrowsRightLeft,
-  HiOutlineXMark
+  HiOutlineCheck,
+  HiOutlineXMark,
+  HiOutlineSignal,
+  HiOutlineMoon,
+  HiOutlineMinusCircle,
+  HiOutlineEyeSlash,
 } from "solid-icons/hi";
 
-import { getAccounts, switchAccount, removeAccount, addAccountWithSignIn } from "../../core/accounts";
+import {
+  getAccounts,
+  switchAccount,
+  removeAccount,
+} from "../../core/accounts";
+import {
+  PRESENCE_OPTIONS,
+  presenceColor,
+  presenceLabel,
+  setRoturStatus,
+} from "../../core/roturStatus.js";
+import {
+  openPopout,
+  closePopout,
+  popout,
+} from "../rightSidebar/memberList/popout.jsx";
+import { notify } from "../utility/notifications/Notifications";
 
-export default function UserDisplay(props) {
-  const [expanded, setExpanded] = createSignal(false);
+const PRESENCE_ICONS = {
+  online: HiOutlineSignal,
+  idle: HiOutlineMoon,
+  dnd: HiOutlineMinusCircle,
+  invisible: HiOutlineEyeSlash,
+};
+
+const presenceIcon = (presence) =>
+  PRESENCE_ICONS[presence] ?? PRESENCE_ICONS.online;
+
+// floating menu that lives outside the first bar, in the chat area
+function FloatingMenu(props) {
+  let menuEl;
+  const [pos, setPos] = createSignal(null);
+
+  const measure = () => {
+    if (!menuEl || !props.side) return;
+
+    const side = props.side.getBoundingClientRect();
+    const anchor = props.anchor?.getBoundingClientRect() ?? side;
+    const width = menuEl.offsetWidth;
+    const height = menuEl.offsetHeight;
+    const pad = 8;
+
+    let left = side.right + pad;
+    if (left + width > window.innerWidth - pad) {
+      left = Math.max(pad, window.innerWidth - width - pad);
+    }
+
+    let top = anchor.bottom - height;
+    if (top + height > window.innerHeight - pad) {
+      top = window.innerHeight - height - pad;
+    }
+    if (top < pad) top = pad;
+
+    setPos({ left, top });
+  };
+
+  onMount(() => {
+    measure();
+
+    const observer = new ResizeObserver(measure);
+    if (menuEl) observer.observe(menuEl);
+
+    window.addEventListener("resize", measure);
+    onCleanup(() => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    });
+  });
+
+  return (
+    <Portal>
+      <div
+        ref={menuEl}
+        class="user_menu"
+        style={{
+          position: "fixed",
+          left: `${pos()?.left ?? 0}px`,
+          top: `${pos()?.top ?? 0}px`,
+          visibility: pos() ? "visible" : "hidden",
+        }}
+      >
+        {props.children}
+      </div>
+    </Portal>
+  );
+}
+
+export default function UserDisplay() {
+  const [menu, setMenu] = createSignal(null);
   const [accounts, setAccounts] = createSignal(getAccounts());
   const [roturUser, setRoturUser] = createSignal(tempState.rotur?.user ?? null);
+  const [busyPresence, setBusyPresence] = createSignal(null);
+
+  let displayEl;
+  let accountsBtn;
+  let presenceBtn;
 
   onMount(() => {
     setRoturUser(tempState.rotur?.user ?? null);
@@ -22,35 +122,153 @@ export default function UserDisplay(props) {
       setRoturUser(user);
     });
     onCleanup(() => unsub?.());
-  });
 
-  const toggle = () => {
-    const value = !expanded();
-    if (value) setAccounts(getAccounts());
-    setExpanded(value);
-    props.onExpand?.(value);
-  };
+    const onPointerDown = (e) => {
+      if (!menu()) return;
+      if (e.target.closest(".user_menu")) return;
+      if (e.target.closest(".user_display_actions")) return;
+      setMenu(null);
+    };
+
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && menu()) setMenu(null);
+    };
+
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    onCleanup(() => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    });
+  });
 
   const currentUsername = () =>
     tempState.conn?.me?.()?.username || roturUser()?.username;
 
+  const live = () => {
+    const username = currentUsername();
+    return (username && presenceStore[username]) || {};
+  };
+
+  const myPresence = () => live().presence ?? "online";
+  const myStatusText = () => live().status ?? "";
+  const statusSummary = () => myStatusText() || presenceLabel(myPresence());
+
+  const toggleMenu = (name) => {
+    if (name === "accounts") setAccounts(getAccounts());
+    setMenu(menu() === name ? null : name);
+  };
+
+  const openProfile = () => {
+    const me = tempState.conn?.me?.();
+    if (!me || !displayEl) return;
+
+    setMenu(null);
+
+    const current = popout();
+    if (current?.editable && current.user?.username === me.username) {
+      closePopout();
+      return;
+    }
+
+    openPopout(me, displayEl, undefined, { editable: true });
+  };
+
+  const choosePresence = async (presence) => {
+    if (busyPresence()) return;
+    try {
+      setBusyPresence(presence);
+      await setRoturStatus({ presence });
+      setMenu(null);
+    } catch (error) {
+      notify({
+        icon: "error",
+        text: `Failed to update presence: ${error.message}`,
+      });
+    } finally {
+      setBusyPresence(null);
+    }
+  };
+
   return (
-    <div
-      class="user_display"
-      classList={{ expanded: expanded() }}
-    >
-      <Show when={expanded()}>
-        <div class="editor y">
-          <div class="y" style={{ "gap": ".3em", "margin-bottom": ".3em" }}>
+    <div class="user_display" ref={displayEl}>
+      <div class="header x">
+        <button
+          type="button"
+          class="user_display_me x"
+          onClick={openProfile}
+          title="View profile"
+        >
+          <div class="pfpWO">
+            <img
+              src={
+                conn.me()?.pfp ||
+                `https://avatars.rotur.dev/${conn.me()?.username}`
+              }
+              alt=""
+              class="pfp"
+              loading="lazy"
+            />
+            <img
+              src={`https://avatars.rotur.dev/.overlay/${conn.me()?.username}`}
+              alt=""
+              class="overlay"
+              loading="lazy"
+            />
+            <span
+              class="user_display_dot"
+              style={{ "background-color": presenceColor(myPresence()) }}
+              title={presenceLabel(myPresence())}
+            />
+          </div>
+
+          <div class="data y fill">
+            <span>{conn.me()?.username}</span>
+            <small>{statusSummary()}</small>
+          </div>
+        </button>
+
+        <div class="user_display_actions x">
+          <button
+            type="button"
+            ref={accountsBtn}
+            class="user_display_action"
+            classList={{ active: menu() === "accounts" }}
+            title="Switch account"
+            aria-label="Switch account"
+            onClick={() => toggleMenu("accounts")}
+          >
+            <HiOutlineArrowsRightLeft />
+          </button>
+          <button
+            type="button"
+            ref={presenceBtn}
+            class="user_display_action"
+            classList={{ active: menu() === "presence" }}
+            title="Change presence"
+            aria-label="Change presence"
+            onClick={() => toggleMenu("presence")}
+          >
+            <Dynamic
+              component={presenceIcon(myPresence())}
+              class="user_presence_icon"
+              style={{ color: presenceColor(myPresence()) }}
+            />
+          </button>
+        </div>
+      </div>
+
+      <Show when={menu() === "accounts"}>
+        <FloatingMenu side={displayEl} anchor={accountsBtn}>
+          <div class="user_menu_list y">
             <For
               each={accounts()}
-              fallback={
-                <p class="you-empty">No saved accounts yet.</p>
-              }
+              fallback={<p class="you-empty">No saved accounts yet.</p>}
             >
               {(account) => {
                 const isActive = () =>
-                  currentUsername() && account.username === currentUsername();
+                  currentUsername() &&
+                  account.username === currentUsername();
 
                 return (
                   <div class="you-account">
@@ -76,21 +294,28 @@ export default function UserDisplay(props) {
                     <div class="you-account-actions">
                       <Show when={!isActive()}>
                         <button
+                          type="button"
                           class="hl"
+                          title="Switch to this account"
+                          aria-label={`Switch to ${account.username}`}
                           onclick={async () => {
                             await switchAccount(account.data.access_token);
                             setAccounts(getAccounts());
+                            setMenu(null);
                           }}
                         >
-                          <HiOutlineArrowsRightLeft></HiOutlineArrowsRightLeft>
+                          <HiOutlineArrowsRightLeft />
                         </button>
                       </Show>
                       <button
+                        type="button"
+                        title="Remove account"
+                        aria-label={`Remove ${account.username}`}
                         onclick={() => {
                           setAccounts(removeAccount(account.data.access_token));
                         }}
                       >
-                        <HiOutlineXMark></HiOutlineXMark>
+                        <HiOutlineXMark />
                       </button>
                     </div>
                   </div>
@@ -98,38 +323,36 @@ export default function UserDisplay(props) {
               }}
             </For>
           </div>
-
-        </div>
+        </FloatingMenu>
       </Show>
-      <div class="header x" onClick={toggle}>
-        <div class="pfpWO">
-          <img
-            src={
-              conn.me()?.pfp ||
-              `https://avatars.rotur.dev/${conn.me()?.username}`
-            }
-            alt=""
-            class="pfp"
-            loading="lazy"
-          />
-          <img
-            src={`https://avatars.rotur.dev/.overlay/${conn.me()?.username}`}
-            alt=""
-            class="overlay"
-            loading="lazy"
-          />
-        </div>
 
-        <div class="data y fill">
-          <span>{conn.me()?.username}</span>
-          <small>Online</small>
-        </div>
-
-        <Dynamic
-          component={expanded() ? HiOutlineChevronDown : HiOutlineChevronUp}
-          size={18}
-        />
-      </div>
+      <Show when={menu() === "presence"}>
+        <FloatingMenu side={displayEl} anchor={presenceBtn}>
+          <div class="user_menu_list y">
+            <For each={PRESENCE_OPTIONS}>
+              {(option) => (
+                <button
+                  type="button"
+                  class="user_presence_option"
+                  classList={{ selected: myPresence() === option.id }}
+                  disabled={!!busyPresence()}
+                  onClick={() => choosePresence(option.id)}
+                >
+                  <Dynamic
+                    component={presenceIcon(option.id)}
+                    class="user_presence_icon"
+                    style={{ color: option.color }}
+                  />
+                  <span>{option.label}</span>
+                  <Show when={myPresence() === option.id}>
+                    <HiOutlineCheck class="user_presence_check" />
+                  </Show>
+                </button>
+              )}
+            </For>
+          </div>
+        </FloatingMenu>
+      </Show>
     </div>
   );
 }

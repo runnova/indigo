@@ -19,6 +19,7 @@ import {
   HiOutlineCog6Tooth,
   HiOutlineXMark,
   HiOutlineArrowsPointingOut,
+  HiOutlineChatBubbleLeftRight,
 } from "solid-icons/hi";
 import { state } from "../../state.js";
 import {
@@ -43,6 +44,7 @@ import {
 } from "../../core/voiceClient.js";
 import "./voicechannel.css";
 import { Participant } from "./Participant.jsx";
+import { openVoiceChat } from "./voiceChat.js";
 
 function StreamVideo(props) {
   let videoEl;
@@ -198,6 +200,22 @@ export function VoiceChannelView(props) {
     }
     if (joining()) return;
     await joinVoiceChannel(props.conn, props.channel, props.server?.src);
+  }
+
+  function handleOpenChat() {
+    openVoiceChat(
+      {
+        src: props.server?.src ?? props.conn?.src,
+        serverName:
+          props.conn?.serverInfo?.()?.name ??
+          props.server?.name ??
+          props.server?.src,
+        icon: props.conn?.serverInfo?.()?.icon ?? props.server?.icon ?? null,
+        channel: props.channel,
+        title: channelTitle(),
+      },
+      { voice: !!props.voiceTab },
+    );
   }
 
   const streamMuted = (peerId) => !!voice.streamMutes?.[peerId];
@@ -476,6 +494,16 @@ export function VoiceChannelView(props) {
                   ? "Switch to this channel"
                   : "Join voice"}
           </span>
+        </button>
+
+        <button
+          type="button"
+          class="voice_channel_btn icon"
+          title="Open chat"
+          aria-label="Open chat"
+          onClick={handleOpenChat}
+        >
+          <HiOutlineChatBubbleLeftRight />
         </button>
 
         <Show when={inThisChannel()}>

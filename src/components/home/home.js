@@ -1,11 +1,6 @@
 import { createSignal } from "solid-js";
-import {
-  tempState,
-  presenceStore,
-  state,
-  switchToChannel,
-  setState,
-} from "../../state.js";
+import { tempState, presenceStore } from "../../state.js";
+import { openDm } from "../../core/dmActions.js";
 
 const AVATAR_BASE = "https://avatars.rotur.dev";
 const OFFLINE_STATUSES = ["offline", "invisible"];
@@ -125,24 +120,4 @@ export function toggleSection(name) {
   setCollapsed((prev) => ({ ...prev, [name]: !prev[name] }));
 }
 
-export async function openDm(username) {
-  setState("current", {
-    channel_type: "",
-  });
-
-  const dmsServer = state.settings?.dmsServer;
-  if (!dmsServer) return;
-  const channels = tempState.conn.channels?.() ?? [];
-  const target = channels.find(
-    (ch) => ch.display_name?.toLowerCase() === username.toLowerCase(),
-  );
-
-  if (!target) {
-    tempState.notify({
-      text: `No DM channel found for ${username}`,
-    });
-    return;
-  }
-
-  await switchToChannel(dmsServer, target.name);
-}
+export { openDm };

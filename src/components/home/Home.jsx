@@ -5,6 +5,8 @@ import {
   HiOutlineChevronDown,
   HiOutlineChevronRight,
   HiOutlineChatBubbleLeft,
+  HiOutlineChatBubbleLeftRight,
+  HiOutlineUserGroup,
 } from "solid-icons/hi";
 import SearchBox from "../utility/SearchBox.jsx";
 
@@ -27,6 +29,8 @@ import {
   statusLabel,
   openDm,
 } from "./home.js";
+
+import { promptNewDm, promptNewGroup } from "../../core/dmActions.js";
 
 import "./home.css";
 
@@ -115,6 +119,20 @@ export default function Home() {
               value={query()}
               onInput={(e) => setQuery(e.currentTarget.value)}
             />
+            <button
+              title="New DM"
+              aria-label="New DM"
+              onClick={() => promptNewDm()}
+            >
+              <HiOutlineChatBubbleLeftRight />
+            </button>
+            <button
+              title="New group"
+              aria-label="New group"
+              onClick={() => promptNewGroup()}
+            >
+              <HiOutlineUserGroup />
+            </button>
             <button
               title="Refresh friends"
               disabled={loading()}

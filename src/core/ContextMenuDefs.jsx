@@ -24,11 +24,18 @@ import {
   HiOutlineLink,
   HiOutlineFlag,
   HiOutlineTag,
+  HiOutlinePhone,
+  HiOutlineUserPlus,
 } from "solid-icons/hi";
 import { isUserBlocked, blockUser, unblockUser } from "./blocked.js";
 import SystemContextMenu from "../components/Systemcontextmenu.js";
 import { setState, state, switchToChannel, tempState } from "../App.jsx";
-import { isChannelPinned, togglePinChannel, setUnreads } from "../state.js";
+import {
+  isChannelPinned,
+  togglePinChannel,
+  setUnreads,
+  isDmsServer,
+} from "../state.js";
 import { getMessageById } from "../scrolling.jsx";
 import { reconnectServer, leaveServer } from "./server_connection.jsx";
 import {
@@ -46,6 +53,15 @@ import {
   moveGroup,
 } from "../components/serverSidebar/groups.js";
 import { translateText, translateLanguageName } from "./services/translate.js";
+import {
+  deleteGroup,
+  isGroupChannel,
+  leaveChannel,
+  openDm,
+  ownsGroup,
+  promptAddMember,
+  promptRenameGroup,
+} from "./dmActions.js";
 import { openTreeDialog } from "../components/utility/treeDialog/TreeDialog.jsx";
 import { openVoiceChat } from "../components/voiceChannel/voiceChat.js";
 
@@ -118,24 +134,35 @@ const openVoiceChatAction = (el) => {
   const channelName = el?.dataset?.name;
   if (!channelName) return [];
   const channel = tempState.conn?.channels?.().find((c) => c.name === channelName);
-  if (channel?.type !== "voice") return [];
-  return [
-    {
-      label: "Open chat",
-      icon: HiOutlineChatBubbleLeftRight,
-      fn: () => {
-        const server = state.current.server;
-        if (!server) return;
-        openVoiceChat({
-          src: server.src,
-          serverName: server.name ?? server.src,
-          icon: server.icon ?? null,
-          channel: channel.name,
-          title: channel.display_name || channel.name,
-        });
+  if (!channel) return [];
+  const server = state.current.server;
+  if (!server) return [];
+  const data = {
+    src: server.src,
+    serverName: server.name ?? server.src,
+    icon: server.icon ?? null,
+    channel: channel.name,
+    title: channel.display_name || channel.name,
+  };
+  if (channel.type === "voice") {
+    return [
+      {
+        label: "Open chat",
+        icon: HiOutlineChatBubbleLeftRight,
+        fn: () => openVoiceChat(data),
       },
-    },
-  ];
+    ];
+  }
+  if (isDmsServer(server.src) && channel.type === "chat") {
+    return [
+      {
+        label: "Open voice call",
+        icon: HiOutlinePhone,
+        fn: () => openVoiceChat(data, { voice: true }),
+      },
+    ];
+  }
+  return [];
 };
 
 const markGroupAsRead = (groupId) => {
@@ -162,30 +189,53 @@ const nicknameActions = (el) => {
   ];
 };
 
-const openDM = async (username) => {
-  const server = state.settings.dmsServer;
+const dmChatActions = (el) => {
+  if (!isDmsServer(state.current.server?.src)) return [];
+  const serverSrc = state.settings.dmsServer;
+  const channel = tempState.conn?.channels?.().find((c) => c.name === el?.dataset?.name);
+  if (!channel) return [];
 
-  if (
-    state.current.server?.src !== server ||
-    tempState.conn?.status() !== "ready"
-  ) {
-    await switchToChannel(server, null);
-  }
+  const group = isGroupChannel(channel);
+  const owner = ownsGroup(channel);
 
-  const channels = tempState.conn.channels?.() ?? [];
-  const target = channels.find(
-    (ch) => ch.display_name?.toLowerCase() === username.toLowerCase(),
-  );
-
-  if (!target) {
-    tempState.notify({
-      text: `No DM channel found for ${username}`,
-    });
-    return;
-  }
-
-  await switchToChannel(server, target.name);
+  return [
+    ...nicknameActions(el),
+    ...openVoiceChatAction(el),
+    {
+      label: isChannelPinned(serverSrc, channel.name) ? "Unpin DM" : "Pin DM",
+      icon: HiOutlineMapPin,
+      fn: () => togglePinChannel(serverSrc, channel.name),
+    },
+    {
+      label: "Mark as read",
+      icon: HiOutlineCheckCircle,
+      fn: () => markChannelAsRead(serverSrc, channel.name),
+    },
+    group && {
+      label: "Add member",
+      icon: HiOutlineUserPlus,
+      fn: () => promptAddMember(channel),
+    },
+    owner && {
+      label: "Rename group",
+      icon: HiOutlinePencil,
+      fn: () => promptRenameGroup(channel),
+    },
+    owner && {
+      label: "Delete group",
+      color: "#ff99a3",
+      icon: HiOutlineTrash,
+      fn: () => deleteGroup(channel),
+    },
+    !owner && {
+      label: group ? "Leave group" : "Leave DM",
+      color: "#ff99a3",
+      icon: HiOutlineXMark,
+      fn: () => leaveChannel(channel),
+    },
+  ].filter(Boolean);
 };
+
 const getSelectedText = () =>
   window.getSelection()?.toString().trim() ?? "";
 
@@ -338,52 +388,11 @@ SystemContextMenu.init([
   },
   {
     "data-context": "type_chat",
-    actions: (el) => [
-      ...nicknameActions(el),
-      {
-        label: "Mark as read",
-        icon: HiOutlineCheckCircle,
-        fn: (el) => {
-          const serverSrc = state.settings.dmsServer;
-          const channelName = el?.dataset?.name;
-          if (!serverSrc || !channelName) return;
-          markChannelAsRead(serverSrc, channelName);
-        },
-      },
-      {
-        label: "Remove",
-        color: "#ff99a3",
-        icon: HiOutlineTrash,
-        fn: (el) => {
-          tempState.notify({
-            text: "Use cmds channel to edit DMs."
-          });
-        },
-      },
-    ],
+    actions: dmChatActions,
   },
   {
     "data-context": "dm_pinned",
-    actions: [
-      {
-        label: "Mark as read",
-        icon: HiOutlineCheckCircle,
-        fn: (el) => {
-          const serverSrc = state.settings.dmsServer;
-          const channelName = el?.dataset?.name;
-          if (!serverSrc || !channelName) return;
-          markChannelAsRead(serverSrc, channelName);
-        },
-      },
-      {
-        label: "Unpin DM",
-        color: "#ff99a3",
-        icon: HiOutlineXMark,
-        fn: (el) => {
-          //
-        },
-      },
-    ],
+    actions: dmChatActions,
   },
   {
     "data-context": "member_profile",
@@ -391,7 +400,7 @@ SystemContextMenu.init([
       {
         label: "Open DM",
         icon: HiOutlineChatBubbleLeftRight,
-        fn: (el) => openDM(el.dataset.username),
+        fn: (el) => openDm(el.dataset.username),
       },
       {
         label: "View profile",

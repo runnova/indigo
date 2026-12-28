@@ -232,7 +232,7 @@ export const [state, setState] = createStore({
   },
   pinnedChannels: savedState.pinnedChannels ?? {},
     channelNicknames: savedState.channelNicknames ?? {},
-  profileNotes: savedState.profileNotes ?? {},
+  profileNotes: savedUserState.profileNotes ?? savedState.profileNotes ?? {},
   savedEmojis: Array.isArray(savedState.savedEmojis)
     ? savedState.savedEmojis
     : [],

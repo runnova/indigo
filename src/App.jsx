@@ -25,6 +25,10 @@ import {
   HiOutlineChevronLeft,
   HiOutlineUserMinus,
   HiOutlineUserPlus,
+  HiOutlinePhone,
+  HiOutlinePencil,
+  HiOutlineTrash,
+  HiOutlineArrowRightOnRectangle,
 } from "solid-icons/hi";
 
 import { Workspace, TabBarToggle } from "./layout/Workspace.jsx";
@@ -73,6 +77,15 @@ import "./styles/fun.css";
 import Home from "./components/home/Home.jsx";
 
 import { VoiceChannelView } from "./components/voiceChannel/VoiceChannelView.jsx";
+import { openVoiceChat } from "./components/voiceChannel/voiceChat.js";
+import {
+  deleteGroup,
+  isGroupChannel,
+  leaveChannel,
+  ownsGroup,
+  promptAddMember,
+  promptRenameGroup,
+} from "./core/dmActions.js";
 
 import ContextMenu from "./components/Contextmenu.jsx";
 import { AnimatedPanel } from "./components/AnimatedPanel.jsx";
@@ -386,6 +399,33 @@ function App() {
     return unreads.servers?.[src]?.[channelName]?.ping_count ?? 0;
   });
 
+  const dmCallAvailable = () =>
+    isDmsServer(state.current.server?.src) &&
+    !!currentChannel() &&
+    (conn.serverInfo()?.capabilities ?? []).includes("voice_join");
+
+  const dmChannel = createMemo(() =>
+    isDmsServer(state.current.server?.src) && currentChannel()?.type === "chat"
+      ? currentChannel()
+      : null,
+  );
+
+  function openDmVoiceCall() {
+    const server = state.current.server;
+    const channel = currentChannel();
+    if (!server || !channel) return;
+    openVoiceChat(
+      {
+        src: server.src,
+        serverName: conn.serverInfo()?.name ?? server.name ?? server.src,
+        icon: conn.serverInfo()?.icon ?? server.icon ?? null,
+        channel: channel.name,
+        title: channel.display_name || channel.name,
+      },
+      { voice: true },
+    );
+  }
+
   createEffect(() => {
     if (urlDeepLinkActive()) return;
 
@@ -421,7 +461,6 @@ function App() {
       channelNicknames: state.channelNicknames,
       pinnedChannels: state.pinnedChannels,
       savedEmojis: state.savedEmojis,
-      profileNotes: state.profileNotes,
     };
   }
   createEffect(() => {
@@ -433,6 +472,7 @@ function App() {
         JSON.stringify({
           servers: state.servers,
           serverGroups: state.serverGroups,
+          profileNotes: state.profileNotes,
         }),
       );
     }
@@ -985,6 +1025,54 @@ function App() {
                           state.current?.thread?.name ||
                           ""}
                       </div>
+                      <Show when={dmCallAvailable()}>
+                        <button
+                          class="icon_button"
+                          title="Open voice call"
+                          aria-label="Open voice call"
+                          onClick={openDmVoiceCall}
+                        >
+                          <HiOutlinePhone />
+                        </button>
+                      </Show>
+                      <Show when={isGroupChannel(dmChannel())}>
+                        <button
+                          class="icon_button"
+                          title="Add member"
+                          aria-label="Add member"
+                          onClick={() => promptAddMember(dmChannel())}
+                        >
+                          <HiOutlineUserPlus />
+                        </button>
+                      </Show>
+                      <Show when={ownsGroup(dmChannel())}>
+                        <button
+                          class="icon_button"
+                          title="Rename group"
+                          aria-label="Rename group"
+                          onClick={() => promptRenameGroup(dmChannel())}
+                        >
+                          <HiOutlinePencil />
+                        </button>
+                        <button
+                          class="icon_button"
+                          title="Delete group"
+                          aria-label="Delete group"
+                          onClick={() => deleteGroup(dmChannel())}
+                        >
+                          <HiOutlineTrash />
+                        </button>
+                      </Show>
+                      <Show when={dmChannel() && !ownsGroup(dmChannel())}>
+                        <button
+                          class="icon_button"
+                          title={isGroupChannel(dmChannel()) ? "Leave group" : "Leave DM"}
+                          aria-label={isGroupChannel(dmChannel()) ? "Leave group" : "Leave DM"}
+                          onClick={() => leaveChannel(dmChannel())}
+                        >
+                          <HiOutlineArrowRightOnRectangle />
+                        </button>
+                      </Show>
                       <div className="mobile_only">
                         <button
                           class="icon_button"

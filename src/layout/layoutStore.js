@@ -132,6 +132,19 @@ export function setActive(groupId, tabId) {
   );
 }
 
+export function setTabKind(tabId, kind) {
+  setLayout(
+    produce((s) => {
+      for (const g of listGroups(s.root)) {
+        const t = g.tabs.find((t) => t.id === tabId);
+        if (!t) continue;
+        t.kind = kind ?? null;
+        return;
+      }
+    }),
+  );
+}
+
 export function openTab(data, { groupId, replaceActive = false } = {}) {
   setLayout(
     produce((s) => {
