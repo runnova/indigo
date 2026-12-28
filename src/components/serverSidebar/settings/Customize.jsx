@@ -1,63 +1,92 @@
-import { createSignal, onMount } from "solid-js";
+import { createSignal } from "solid-js";
+import hljs from "highlight.js";
+import "highlight.js/styles/atom-one-dark.css";
 
-import { quickCss, setQuickCss } from "../../../themeManager";
 import { mountDomSelector } from "../../utility/Dom-selector.jsx";
-import ThemeCustomizer from "./customizer/ThemeCustomizer";
 
-export default function QuickCssSettings() {
-  const [css, setCss] = createSignal("");
+function highlightCss(code) {
+  if (!code) return "";
+  try {
+    // keep the last empty line visible when the css ends with a newline
+    const source = code.endsWith("\n") ? `${code} ` : code;
+    return hljs.highlight(source, { language: "css" }).value;
+  } catch {
+    return code.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  }
+}
 
-  onMount(async () => {
-    setCss(await quickCss());
-  });
+export default function QuickCssPanel(props) {
+  const [copied, setCopied] = createSignal(false);
 
-  const saveQuickCss = async () => {
-    await setQuickCss(css());
+  let preRef;
+  let textareaRef;
+
+  const syncScroll = () => {
+    if (!preRef || !textareaRef) return;
+    preRef.scrollTop = textareaRef.scrollTop;
+    preRef.scrollLeft = textareaRef.scrollLeft;
   };
 
-  const resetQuickCss = async () => {
-    setCss("");
-    await setQuickCss("");
+  const copyCss = async () => {
+    await navigator.clipboard.writeText(props.css());
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const selectElement = () => {
+    mountDomSelector({
+      onSelect: (selector) => {
+        const current = props.css();
+        const prefix = current && !current.endsWith("\n") ? `${current}\n` : current;
+        props.onInput(`${prefix}${selector} {\n  \n}\n`);
+      },
+      onCancel: () => {},
+    });
   };
 
   return (
-    <>
-      <h2 class="settings_title">Quick CSS</h2>
-
-      <p class="settings_subt">
-        Use CSS to restyle Indigo into looking however you want it to.
-      </p>
-
-      <textarea
-        style={{ "font-family": "monospace", resize: "vertical" }}
-        class="quickcss"
-        value={css()}
-        rows={5}
-        onInput={(e) => setCss(e.currentTarget.value)}
-      />
-
-      <div class="theme-actions">
-        <button class="hl" onClick={saveQuickCss}>
-          Save
-        </button>
-        <button
-          onClick={() => {
-            mountDomSelector({
-              onSelect: (selector, el) => {
-                console.log("Selected:", selector, el);
-                setCss((prev) => `${prev}\n${selector} {\n  \n}\n`);
-              },
-              onCancel: () => {
-                console.log("Selection cancelled");
-              },
-            });
-          }}
-        >
-          Select element
-        </button>
-        <button onClick={resetQuickCss}>Reset</button>
+    <div class="code_block_container quickcss_container">
+      <div class="code_block_header">
+        <span class="code_block_language">
+          <span class="code_block_language_code">CS</span>
+          <span>css</span>
+        </span>
+        <div class="quickcss_header_actions">
+          <button
+            class="code_block_copy"
+            onClick={selectElement}
+            title="Pick an element to style"
+          >
+            Select element
+          </button>
+          <button
+            class="code_block_copy"
+            onClick={() => props.onInput("")}
+            title="Clear all quick CSS"
+          >
+            Clear
+          </button>
+          <button class="code_block_copy" onClick={copyCss} title="Copy code">
+            {copied() ? "Copied" : "Copy"}
+          </button>
+        </div>
       </div>
-      <ThemeCustomizer></ThemeCustomizer>
-    </>
+
+      <div class="quickcss_editor">
+        <pre class="code_block_content quickcss_pre" ref={preRef} aria-hidden="true">
+          <code class="hljs lang-css" innerHTML={highlightCss(props.css())} />
+        </pre>
+        <textarea
+          ref={textareaRef}
+          class="quickcss_input"
+          value={props.css()}
+          spellcheck={false}
+          wrap="off"
+          aria-label="Quick CSS"
+          onInput={(e) => props.onInput(e.currentTarget.value)}
+          onScroll={syncScroll}
+        />
+      </div>
+    </div>
   );
 }

@@ -706,14 +706,14 @@ nav button.active {
             z-index: 33;
         }
 
-        & .channel_talkers {
+        & .channel_yappers {
             display: flex;
             align-items: center;
             margin-left: auto;
             margin: 0;
         }
 
-        .channel_talker_avatar {
+        .channel_yapper_avatar {
             width: 16pt;
             height: 16pt;
             border-radius: 50%;
@@ -722,7 +722,7 @@ nav button.active {
             box-sizing: content-box;
         }
 
-        .channel_talker_avatar + .channel_talker_avatar {
+        .channel_yapper_avatar + .channel_yapper_avatar {
             margin-left: -6px;
         }
     }

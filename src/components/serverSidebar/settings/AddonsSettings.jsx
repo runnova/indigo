@@ -15,6 +15,7 @@ import {
 import "../../../core/addons/addons.css";
 import { HiOutlineXCircle, HiOutlineChevronDown } from "solid-icons/hi";
 import { notify } from "../../utility/notifications/Notifications";
+import { SettingIcon } from "./settingsIcons.jsx";
 
 export function AddonsSettings() {
   const [addonUrl, setAddonUrl] = createSignal("");
@@ -155,181 +156,191 @@ export function AddonsSettings() {
 
   return (
     <>
-      <div class="addon-manager-modal">
-        <h2 class="settings_title">Addon Manager</h2>
+      <h2 class="settings_title">Addons</h2>
 
-        <div class="addon-manager-section">
-          <h3 class="settings_title">Load Addon</h3>
-          <div class="searchbox">
-            <input
-              type="text"
-              placeholder="https://example.com/addon.js"
-              value={addonUrl()}
-              onInput={(e) => setAddonUrl(e.currentTarget.value)}
-              class="addon-manager-input"
-              disabled={isLoading()}
-            />
-            <button
-              onClick={handleLoadAddon}
-              class="addon-manager-button addon-manager-button-primary"
-              disabled={isLoading()}
-            >
+      <p class="settings_subt">
+        Addons extend Indigo with extra features. Load one from a URL or pick
+        one from the list below.
+      </p>
+
+      <h3 class="theme-section-head x">Load from URL</h3>
+
+      <div class="settings_item x">
+        <SettingIcon page="addons" />
+        <div class="settings_section_label y">
+          <span>Addon URL</span>
+          <small>Link to an addon .js file.</small>
+        </div>
+        <form
+          class="settings_inline_form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleLoadAddon();
+          }}
+        >
+          <input
+            type="url"
+            placeholder="https://example.com/addon.js"
+            value={addonUrl()}
+            onInput={(e) => setAddonUrl(e.currentTarget.value)}
+            class="settings_input"
+            disabled={isLoading()}
+          />
+          <div class="theme-actions" style={{ "margin-top": 0 }}>
+            <button type="submit" class="hl" disabled={isLoading()}>
               {isLoading() ? "Loading..." : "Load"}
             </button>
           </div>
-          <div class="addon-manager-section">
-            <h3 class="settings_title">Available Addons</h3>
-            <Show
-              when={availableAddons().length > 0}
-              fallback={
-                <p class="addon-manager-empty">
-                  {indexError()
-                    ? `Couldn't load addon list (${indexError()})`
-                    : "No addons available"}
-                </p>
-              }
-            >
-              <div class="addon-manager-list">
-                <For each={availableAddons()}>
-                  {(item) => {
-                    const installed = () => findLoadedBySrc(item.name);
-                    return (
-                      <div class="addon-manager-item y">
-                        <div class="addon-manager-item-header x">
-                          <div class="addon-manager-item-info">
-                            <strong>{item.name}</strong>
-                            <div class="addon-manager-item-url">
-                              {item.desc}
-                            </div>
-                          </div>
-
-                          <div class="theme-actions">
-                            <Show
-                              when={installed()}
-                              fallback={
-                                <button
-                                  class="addon-manager-button addon-manager-button-primary"
-                                  disabled={isLoading()}
-                                  onClick={() =>
-                                    installAddon(getAddonSrc(item.name))
-                                  }
-                                >
-                                  Load
-                                </button>
-                              }
-                            >
-                              {(addon) => (
-                                <button
-                                  class="button addon-unload-button"
-                                  disabled={isLoading()}
-                                  onClick={() => handleUnloadAddon(addon().id)}
-                                >
-                                  <HiOutlineXCircle />
-                                  <span>Unload</span>
-                                </button>
-                              )}
-                            </Show>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  }}
-                </For>
-              </div>
-            </Show>
-          </div>
-        </div>
-
-        <div class="addon-manager-section">
-          <h3 class="settings_title">
-            Loaded Addons
-            <Show when={loadedAddons().length > 0}>
-              <span class="addon-count"> ({loadedAddons().length})</span>
-            </Show>
-          </h3>
-          <Show
-            when={loadedAddons().length > 0}
-            fallback={<p class="addon-manager-empty">No addons loaded</p>}
-          >
-            <div class="addon-manager-list">
-              <For each={loadedAddons()}>
-                {(addon) => {
-                  const isExpanded = () => expandedAddon() === addon.id;
-                  const panel = () => getAddonUIPanel(addon.id);
-                  const hasUI = () => !!panel();
-
-                  return (
-                    <div class="addon-manager-item y" data-addon-id={addon.id}>
-                      <div class="addon-manager-item-header x">
-                        <div class="addon-manager-item-info">
-                          <small class="addon-manager-item-id">
-                            {addon.id}
-                          </small>
-                          <div class="addon-manager-item-url">{addon.url}</div>
-                        </div>
-
-                        <div class="theme-actions">
-                          <button
-                            onClick={() => handleExportAddonSettings(addon.id)}
-                            class="addon-manager-button"
-                            title="Export addon settings as JSON"
-                            disabled={isLoading()}
-                          >
-                            Export
-                          </button>
-                          <button
-                            onClick={() => handleImportAddonSettings(addon)}
-                            class="addon-manager-button"
-                            title="Import addon settings from JSON"
-                            disabled={isLoading()}
-                          >
-                            Import
-                          </button>
-                          <Show when={hasUI()}>
-                            <button
-                              onClick={() =>
-                                setExpandedAddon(isExpanded() ? null : addon.id)
-                              }
-                              class={`addon-expand-button ${
-                                isExpanded() ? "expanded" : ""
-                              }`}
-                              title={isExpanded() ? "Collapse" : "Expand"}
-                            >
-                              <HiOutlineChevronDown />
-                            </button>
-                          </Show>
-                          <button
-                            onClick={() => handleUnloadAddon(addon.id)}
-                            class="button addon-unload-button"
-                            title="Unload addon"
-                            disabled={isLoading()}
-                          >
-                            <HiOutlineXCircle />
-                            <span>Unload</span>
-                          </button>
-                        </div>
-                      </div>
-                      <Show when={isExpanded() && panel()}>
-                        {(panelData) => (
-                          <div class="addon-manager-item-content">
-                            <div class="addon-panel-inline">
-                              <div class="addon-panel-inline-content">
-                                <For each={panelData().elements}>
-                                  {(element) => renderAddonUIElement(element)}
-                                </For>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </Show>
-                    </div>
-                  );
-                }}
-              </For>
-            </div>
-          </Show>
-        </div>
+        </form>
       </div>
+
+      <h3 class="theme-section-head x">
+        Available
+        <span class="theme-section-count">{availableAddons().length}</span>
+      </h3>
+
+      <Show
+        when={availableAddons().length > 0}
+        fallback={
+          <p class="settings_subt">
+            {indexError()
+              ? `Couldn't load addon list (${indexError()})`
+              : "No addons available."}
+          </p>
+        }
+      >
+        <For each={availableAddons()}>
+          {(item) => {
+            const installed = () => findLoadedBySrc(item.name);
+            return (
+              <div class="settings_item x">
+                <SettingIcon page="addons" />
+                <div class="settings_section_label y">
+                  <span>{item.name}</span>
+                  <Show when={item.desc}>
+                    <small>{item.desc}</small>
+                  </Show>
+                </div>
+
+                <div class="theme-actions" style={{ "margin-top": 0 }}>
+                  <Show
+                    when={installed()}
+                    fallback={
+                      <button
+                        type="button"
+                        class="hl"
+                        disabled={isLoading()}
+                        onClick={() => installAddon(getAddonSrc(item.name))}
+                      >
+                        Load
+                      </button>
+                    }
+                  >
+                    {(addon) => (
+                      <button
+                        type="button"
+                        class="addon-unload-button"
+                        disabled={isLoading()}
+                        onClick={() => handleUnloadAddon(addon().id)}
+                      >
+                        <HiOutlineXCircle />
+                        <span>Unload</span>
+                      </button>
+                    )}
+                  </Show>
+                </div>
+              </div>
+            );
+          }}
+        </For>
+      </Show>
+
+      <h3 class="theme-section-head x">
+        Loaded
+        <span class="theme-section-count">{loadedAddons().length}</span>
+      </h3>
+
+      <Show
+        when={loadedAddons().length > 0}
+        fallback={<p class="settings_subt">No addons loaded.</p>}
+      >
+        <For each={loadedAddons()}>
+          {(addon) => {
+            const isExpanded = () => expandedAddon() === addon.id;
+            const panel = () => getAddonUIPanel(addon.id);
+            const hasUI = () => !!panel();
+
+            return (
+              <div class="addon-item" data-addon-id={addon.id}>
+                <div class="settings_item x">
+                  <SettingIcon page="addons" />
+                  <div class="settings_section_label y">
+                    <span>{addon.id}</span>
+                    <small class="addon-item-url">{addon.url}</small>
+                  </div>
+
+                  <div class="theme-actions" style={{ "margin-top": 0 }}>
+                    <button
+                      type="button"
+                      onClick={() => handleExportAddonSettings(addon.id)}
+                      title="Export addon settings as JSON"
+                      disabled={isLoading()}
+                    >
+                      Export
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleImportAddonSettings(addon)}
+                      title="Import addon settings from JSON"
+                      disabled={isLoading()}
+                    >
+                      Import
+                    </button>
+                    <Show when={hasUI()}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedAddon(isExpanded() ? null : addon.id)
+                        }
+                        class="addon-expand-button"
+                        classList={{ expanded: isExpanded() }}
+                        title={isExpanded() ? "Collapse" : "Expand"}
+                        aria-label={isExpanded() ? "Collapse" : "Expand"}
+                      >
+                        <HiOutlineChevronDown />
+                      </button>
+                    </Show>
+                    <button
+                      type="button"
+                      class="addon-unload-button"
+                      title="Unload addon"
+                      disabled={isLoading()}
+                      onClick={() => handleUnloadAddon(addon.id)}
+                    >
+                      <HiOutlineXCircle />
+                      <span>Unload</span>
+                    </button>
+                  </div>
+                </div>
+
+                <Show when={isExpanded() && panel()}>
+                  {(panelData) => (
+                    <div class="addon-manager-item-content">
+                      <div class="addon-panel-inline">
+                        <div class="addon-panel-inline-content">
+                          <For each={panelData().elements}>
+                            {(element) => renderAddonUIElement(element)}
+                          </For>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </Show>
+              </div>
+            );
+          }}
+        </For>
+      </Show>
     </>
   );
 }

@@ -55,9 +55,9 @@
 }
 
 .settings_title {
-    margin: 0.5em 0.3em;
+    padding: 0.5em 0.3em;
     border-bottom: var(--br-thicc) solid var(--diff-three);
-    padding-bottom: 0.5em;
+    padding-top: 0;
     color: var(--fg-dim);
     background-color: var(--bg-one);
     z-index: 5;

@@ -152,6 +152,29 @@
     font-weight: 500;
 }
 
+.theme-section-head .theme-clear-btn {
+    margin-left: auto;
+    background: transparent;
+    color: var(--fg-two);
+    font-size: small;
+    font-weight: 400;
+    padding: 0.2em 0.6em;
+    border-radius: var(--br-tiny);
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease;
+}
+
+.theme-section-head .theme-clear-btn:hover {
+    color: var(--danger);
+    background: var(--diff-one);
+}
+
+.quickcss_header_actions {
+    display: flex;
+    align-items: center;
+    gap: 0.3em;
+}
+
 .theme-browser-head {
     align-items: center;
     gap: 0.5em;
@@ -240,16 +263,69 @@
     padding: 1em 0.2em;
 }
 
-.quickcss {
-    box-shadow: var(--border);
-    border-radius: var(--br-mid);
-    width: calc(100% - 1.4em);
+.quickcss_container {
+    width: 100%;
+    max-width: 100%;
+    margin-bottom: .5em;
+}
+
+.quickcss_editor {
+    position: relative;
     background-color: var(--bg-two);
-    padding: 0.7em;
+}
+
+.quickcss_pre {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: .5em;
+    overflow: hidden;
+    min-width: 0;
+    box-sizing: border-box;
+    white-space: pre;
+    tab-size: 2;
+    font-family: "Menlo", "Monaco", "Courier New", monospace;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.quickcss_pre code {
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    background: transparent;
+    padding: 0;
+}
+
+.quickcss_input {
+    position: relative;
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
     height: 150px;
+    margin: 0;
+    padding: .5em;
+    resize: none;
+    overflow: auto;
+    color: transparent;
+    caret-color: var(--fg-one);
+    background: transparent;
+    white-space: pre;
+    tab-size: 2;
+    font-family: "Menlo", "Monaco", "Courier New", monospace;
+    font-size: 13px;
+    line-height: 1.5;
     transition: height .5s cubic-bezier(0.05, 0.7, 0.1, 1.0);
-    &:focus {
-        height: 50vh;
+    height: 400px;
+
+    &::selection {
+        background-color: var(--hl-four);
+        color: transparent;
+    }
+    &::-webkit-scrollbar {
+        width: 0;
+        height: 0;
     }
 }
 
@@ -269,6 +345,16 @@
 
         &.hl {
             background-color: var(--hl-four);
+        }
+
+        &:hover {
+            filter: brightness(1.1);
+        }
+
+        &:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            filter: none;
         }
     }
 }

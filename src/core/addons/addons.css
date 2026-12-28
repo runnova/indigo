@@ -1,44 +1,31 @@
-.addon-manager-list {
+.addon-item {
     display: flex;
     flex-direction: column;
-    gap: .3em;
 }
 
-.addon-manager-item {
-    display: flex;
-    background-color: var(--bg-two);
-    padding: 0.5em;
-    border-radius: var(--br-mid);
+.addon-item-url {
+    word-break: break-all;
 }
 
-.addon-manager-item-header {
-    display: flex;
-    flex-direction: row;
-    justify-content: space-between;
+.theme-actions .addon-unload-button:hover {
+    background-color: var(--danger);
+}
 
-    & button {
-        padding: 0.5em;
-        display: flex;
-        flex-direction: row;
-        gap: 0.3em;
-        align-items: center;
-        background-color: var(--diff-one);
-        border-radius: var(--br-tiny);
-        cursor: pointer;
-        &:hover {
-            background-color: var(--diff-two);
-        }
-    }
+.addon-expand-button svg {
+    transition: transform 0.15s ease;
 }
-.addon-manager-item-id {
-    opacity: 0.5;
+
+.addon-expand-button.expanded svg {
+    transform: rotate(180deg);
 }
+
 .addon-manager-item-content {
-    padding: .5em;
+    padding: .6em;
     border: 1px solid var(--diff-three);
-    border-radius: var(--br-tiny);
+    border-radius: var(--br-mid);
+    background-color: var(--bg-two);
     user-select: text;
-    margin-top: .5em;
+    margin-top: .2em;
 
     & h1, h2, h3, h4, h5 {
         margin: .3em 0;
@@ -66,11 +53,14 @@
     & .addon-ui-input {
         display: flex;
         justify-content: space-between;
+        align-items: center;
+        gap: .5em;
         margin-bottom: .2em;
         & input {
             background-color: var(--bg-one);
-            padding: .3em;
+            padding: .3em .5em;
             border-radius: var(--br-tiny);
+            border: 1px solid var(--diff-three);
         }
     }
 
@@ -82,6 +72,7 @@
         flex-direction: row;
         align-items: center;
         gap: .3em;
+        cursor: pointer;
     }
 
     & .addon-ui-list-items {

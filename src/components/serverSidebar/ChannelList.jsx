@@ -340,11 +340,11 @@ export default function ChannelList(props) {
                 </div>
 
                 <Show when={talkers().length > 0}>
-                  <span class="channel_talkers">
+                  <span class="channel_yappers">
                     <For each={talkers()}>
                       {(t) => (
                         <img
-                          class="channel_talker_avatar"
+                          class="channel_yapper_avatar"
                           src={"https://avatars.rotur.dev/" + t.id}
                           title={t.user}
                           alt=""

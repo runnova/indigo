@@ -1,5 +1,6 @@
-import { createSignal, onMount, For } from "solid-js";
+import { createSignal, onMount, For, Show } from "solid-js";
 import { quickCss, setQuickCss } from "../../../../themeManager";
+import QuickCssPanel from "../Customize.jsx";
 import "./style.css";
 
 const START_MARKER = "/* @indigo-custom-theme start */";
@@ -92,18 +93,67 @@ const GROUPS = [
   }
 ];
 
+const GAP_VARS = [
+  { key: "--gap-big", label: "Gap Big", default: "1em" },
+  { key: "--gap-mid", label: "Gap Mid", default: ".5em" },
+  { key: "--gap-tiny", label: "Gap Tiny", default: ".3em" },
+  { key: "--gap-min", label: "Gap Min", default: ".2em" }
+];
+
+const GAP_PRESETS = [
+  {
+    id: "compact",
+    label: "Compact",
+    values: {
+      "--gap-big": ".5em",
+      "--gap-mid": ".3em",
+      "--gap-tiny": ".2em",
+      "--gap-min": ".1em"
+    }
+  },
+  {
+    id: "medium",
+    label: "Medium",
+    values: {
+      "--gap-big": "1em",
+      "--gap-mid": ".5em",
+      "--gap-tiny": ".3em",
+      "--gap-min": ".2em"
+    }
+  },
+  {
+    id: "spacious",
+    label: "Spacious",
+    values: {
+      "--gap-big": "1.5em",
+      "--gap-mid": ".75em",
+      "--gap-tiny": ".45em",
+      "--gap-min": ".3em"
+    }
+  }
+];
+
+function gapValuesMatch(current, preset) {
+  return GAP_VARS.every((v) => {
+    const a = parseFloat(current[v.key]);
+    const b = parseFloat(preset.values[v.key]);
+    return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < 0.001;
+  });
+}
+
 function clamp255(n) {
   return Math.min(255, Math.max(0, n));
 }
 
 function hexToRgb(hex) {
-  let h = hex.replace("#", "");
-  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+  let h = String(hex).trim().replace("#", "");
+  if (h.length === 3 || h.length === 4) h = h.split("").map((c) => c + c).join("");
+  if (!/^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(h)) return null;
   const r = parseInt(h.slice(0, 2), 16);
   const g = parseInt(h.slice(2, 4), 16);
   const b = parseInt(h.slice(4, 6), 16);
   let a = 1;
-  if (h.length >= 8) a = parseInt(h.slice(6, 8), 16) / 255;
+  if (h.length === 8) a = parseInt(h.slice(6, 8), 16) / 255;
   return { r, g, b, a };
 }
 
@@ -113,22 +163,45 @@ function rgbToHex(r, g, b) {
 }
 
 function parseColorValue(value) {
-  if (!value) return { hex: "#000000", alpha: 1 };
+  if (!value) return null;
   const v = value.trim();
 
   if (v.startsWith("#")) {
-    const { r, g, b, a } = hexToRgb(v);
-    return { hex: rgbToHex(r, g, b), alpha: a };
+    const rgb = hexToRgb(v);
+    if (!rgb) return null;
+    return { hex: rgbToHex(rgb.r, rgb.g, rgb.b), alpha: rgb.a };
   }
 
-  const match = v.match(/rgba?\(([^)]+)\)/i);
+  const match = v.match(/^rgba?\(([^)]+)\)$/i);
   if (match) {
-    const parts = match[1].split(/[\s,\/]+/).filter(Boolean).map((p) => p.trim());
+    const parts = match[1].split(/[\s,\/]+/).filter(Boolean);
+    if (parts.length < 3) return null;
     const [r, g, b, a] = parts;
-    return {
-      hex: rgbToHex(parseFloat(r), parseFloat(g), parseFloat(b)),
-      alpha: a !== undefined ? parseFloat(a) : 1
-    };
+    const rgb = { r: parseFloat(r), g: parseFloat(g), b: parseFloat(b) };
+    if ([rgb.r, rgb.g, rgb.b].some((n) => !Number.isFinite(n))) return null;
+    let alpha = 1;
+    if (a !== undefined) alpha = a.endsWith("%") ? parseFloat(a) / 100 : parseFloat(a);
+    if (!Number.isFinite(alpha)) return null;
+    return { hex: rgbToHex(rgb.r, rgb.g, rgb.b), alpha };
+  }
+
+  return null;
+}
+
+// resolve any css color (named, hsl, oklch, color-mix...) to hex + alpha
+function resolveColorValue(value) {
+  const parsed = parseColorValue(value);
+  if (parsed) return parsed;
+
+  if (typeof document !== "undefined" && value) {
+    const probe = document.createElement("span");
+    probe.style.cssText = "position:absolute;left:-9999px;visibility:hidden";
+    probe.style.color = value;
+    document.body.appendChild(probe);
+    const computed = getComputedStyle(probe).color;
+    probe.remove();
+    const resolved = parseColorValue(computed);
+    if (resolved) return resolved;
   }
 
   return { hex: "#000000", alpha: 1 };
@@ -142,10 +215,11 @@ function serializeColorValue(hex, alpha) {
 
 function buildThemeBlock(values) {
   const lines = [START_MARKER, ":root {"];
-  GROUPS.forEach((group, i) => {
+  const groups = allGroups();
+  groups.forEach((group, i) => {
     lines.push(`  /* ${group.comment} */`);
     group.vars.forEach((v) => lines.push(`  ${v.key}: ${values[v.key]};`));
-    if (i < GROUPS.length - 1) lines.push("");
+    if (i < groups.length - 1) lines.push("");
   });
   lines.push("}", END_MARKER);
   return lines.join("\n");
@@ -177,9 +251,13 @@ function spliceBlockIntoCss(fullCss, newBlock, marker) {
   return `${trimmed}\n\n${newBlock}\n`;
 }
 
+function allGroups() {
+  return [...GROUPS, { id: "gaps", label: "Gaps", comment: "Gaps", vars: GAP_VARS }];
+}
+
 function hardcodedDefaultValues() {
   const values = {};
-  GROUPS.forEach((group) => group.vars.forEach((v) => (values[v.key] = v.default)));
+  allGroups().forEach((group) => group.vars.forEach((v) => (values[v.key] = v.default)));
   return values;
 }
 
@@ -189,7 +267,7 @@ function currentComputedValues() {
     return hardcodedDefaultValues();
   }
   const styles = getComputedStyle(document.documentElement);
-  GROUPS.forEach((group) => {
+  allGroups().forEach((group) => {
     group.vars.forEach((v) => {
       const raw = styles.getPropertyValue(v.key)?.trim();
       values[v.key] = raw && raw.length > 0 ? raw : v.default;
@@ -286,16 +364,24 @@ function parseFontSizePx(value) {
   return Number.isFinite(n) ? n : 16;
 }
 
+const TABS = [
+  { id: "colors", label: "Colors" },
+  { id: "font", label: "Font" },
+  { id: "gaps", label: "Gaps" },
+  { id: "css", label: "Quick CSS" }
+];
+
 export default function ThemeCustomizer() {
   const [values, setValues] = createSignal(hardcodedDefaultValues());
-  const [fullCss, setFullCss] = createSignal("");
+  const [cssText, setCssText] = createSignal("");
   const [fontId, setFontId] = createSignal(SYSTEM_FONT_VALUE);
   const [fontSize, setFontSize] = createSignal(DEFAULT_FONT_SIZE);
   const [saved, setSaved] = createSignal(true);
+  const [tab, setTab] = createSignal("colors");
 
   onMount(async () => {
     const css = (await quickCss()) ?? "";
-    setFullCss(css);
+    setCssText(css);
 
     const startIdx = css.indexOf(START_MARKER);
     const endIdx = css.indexOf(END_MARKER);
@@ -319,12 +405,12 @@ export default function ThemeCustomizer() {
   };
 
   const onHexInput = (key, hex) => {
-    const current = parseColorValue(values()[key]);
+    const current = resolveColorValue(values()[key]);
     updateVar(key, serializeColorValue(hex, current.alpha));
   };
 
   const onAlphaInput = (key, alpha) => {
-    const current = parseColorValue(values()[key]);
+    const current = resolveColorValue(values()[key]);
     updateVar(key, serializeColorValue(current.hex, alpha));
   };
 
@@ -338,15 +424,20 @@ export default function ThemeCustomizer() {
     setSaved(false);
   };
 
+  const onCssInput = (value) => {
+    setCssText(value);
+    setSaved(false);
+  };
+
   const saveAll = async () => {
     const themeBlock = buildThemeBlock(values());
-    let spliced = spliceBlockIntoCss(fullCss(), themeBlock, [START_MARKER, END_MARKER]);
+    let spliced = spliceBlockIntoCss(cssText(), themeBlock, [START_MARKER, END_MARKER]);
 
     const fontBlock = buildFontBlock(fontId(), fontSize());
     spliced = spliceFontBlockIntoCss(spliced, fontBlock);
 
     await setQuickCss(spliced);
-    setFullCss(spliced);
+    setCssText(spliced);
     setSaved(true);
   };
 
@@ -359,6 +450,13 @@ export default function ThemeCustomizer() {
     setSaved(false);
   };
 
+  const resetGaps = () => resetGroup({ vars: GAP_VARS });
+
+  const applyGapPreset = (preset) => {
+    setValues((prev) => ({ ...prev, ...preset.values }));
+    setSaved(false);
+  };
+
   const resetAll = () => {
     setValues(hardcodedDefaultValues());
     setFontId(SYSTEM_FONT_VALUE);
@@ -367,55 +465,26 @@ export default function ThemeCustomizer() {
   };
 
   return (
-    <>
-      <h2 class="settings_title">Customize Indigo</h2>
-      <p class="settings_subt">
-        Edit below inputs to match what you think indigo should look like.
-      </p>
-
-      <div class="tc-group">
-        <div class="tc-group-header">
-          <h3>Font</h3>
-        </div>
-
-        <div class="tc-row">
-          <div class="tc-row-info">
-            <span class="tc-row-name">Interface Font</span>
-            <span class="tc-row-key">.main</span>
-          </div>
-
-          <select
-            class="settings_input"
-            value={fontId()}
-            onChange={(e) => onFontChange(e.currentTarget.value)}
-          >
-            <For each={FONT_OPTIONS}>
-              {(font) => <option value={font.id}>{font.label}</option>}
-            </For>
-          </select>
-        </div>
-
-        <div class="tc-row">
-          <div class="tc-row-info">
-            <span class="tc-row-name">Font Size</span>
-            <span class="tc-row-key">.main</span>
-          </div>
-
-          <div class="tc-alpha">
-            <input
-              type="range"
-              min="10"
-              max="24"
-              step="1"
-              value={parseFontSizePx(fontSize())}
-              onInput={(e) => onFontSizeChange(e.currentTarget.value)}
-            />
-            <span class="tc-alpha-value">{fontSize()}</span>
-          </div>
-        </div>
+    <div class="tc-customizer">
+      <div class="tc-tabs" role="tablist">
+        <For each={TABS}>
+          {(t) => (
+            <button
+              type="button"
+              role="tab"
+              class="tc-tab"
+              classList={{ active: tab() === t.id }}
+              aria-selected={tab() === t.id}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
+          )}
+        </For>
       </div>
 
-      <For each={GROUPS}>
+      <Show when={tab() === "colors"}>
+        <For each={GROUPS}>
         {(group) => (
           <div class="tc-group">
             <div class="tc-group-header">
@@ -427,59 +496,147 @@ export default function ThemeCustomizer() {
 
             <For each={group.vars}>
               {(v) => {
-                const parsed = () => parseColorValue(values()[v.key]);
+                const parsed = () => resolveColorValue(values()[v.key]);
                 return (
-                  <div class="tc-row">
-                    <button class="tc-swatch-btn" title={`Choose ${v.label}`}>
+                  <div class="settings_item x">
+                    <label class="tc-color-swatch" title={`Choose ${v.label}`}>
                       <span
-                        class="tc-swatch-fill"
-                        style={{
-                          background: values()[v.key],
-                          opacity: 1
-                        }}
+                        class="tc-color-swatch-fill"
+                        style={{ background: values()[v.key] }}
                       />
                       <input
                         type="color"
                         value={parsed().hex}
                         onInput={(e) => onHexInput(v.key, e.currentTarget.value)}
                       />
-                    </button>
+                    </label>
 
-                    <div class="tc-row-info">
-                      <span class="tc-row-name">{v.label}</span>
-                      <span class="tc-row-key">{v.key}</span>
+                    <div class="settings_section_label y tc-item-label">
+                      <span>{v.label}</span>
+                      <small>{v.key}</small>
                     </div>
 
-                    <div class="tc-alpha">
+                    <div class="x tc-item-controls">
                       <input
-                        type="range"
-                        min="0"
-                        max="1"
-                        step="0.01"
-                        value={parsed().alpha}
-                        onInput={(e) =>
-                          onAlphaInput(v.key, parseFloat(e.currentTarget.value))
-                        }
+                        type="text"
+                        class="settings_input tc-color-code"
+                        value={values()[v.key]}
+                        onChange={(e) => updateVar(v.key, e.currentTarget.value.trim())}
+                        spellcheck={false}
+                        aria-label={`${v.label} value`}
                       />
-                      <span class="tc-alpha-value">
-                        {Math.round(parsed().alpha * 100)}%
-                      </span>
-                    </div>
 
-                    <input
-                      type="text"
-                      class="tc-value-input"
-                      value={values()[v.key]}
-                      onChange={(e) => updateVar(v.key, e.currentTarget.value)}
-                      spellcheck={false}
-                    />
+                      <label class="x tc-slider-field" title="Opacity">
+                        <input
+                          type="range"
+                          min="0"
+                          max="1"
+                          step="0.01"
+                          value={parsed().alpha}
+                          onInput={(e) =>
+                            onAlphaInput(v.key, parseFloat(e.currentTarget.value))
+                          }
+                        />
+                        <span class="tc-alpha-value">
+                          {Math.round(parsed().alpha * 100)}%
+                        </span>
+                      </label>
+                    </div>
                   </div>
                 );
               }}
             </For>
           </div>
         )}
-      </For>
+        </For>
+      </Show>
+
+      <Show when={tab() === "font"}>
+        <div class="tc-group">
+          <div class="settings_item x">
+            <div class="settings_section_label y tc-item-label">
+              <span>Interface Font</span>
+              <small>.main</small>
+            </div>
+
+            <select
+              class="settings_input"
+              value={fontId()}
+              onChange={(e) => onFontChange(e.currentTarget.value)}
+            >
+              <For each={FONT_OPTIONS}>
+                {(font) => <option value={font.id}>{font.label}</option>}
+              </For>
+            </select>
+          </div>
+
+          <div class="settings_item x">
+            <div class="settings_section_label y tc-item-label">
+              <span>Font Size</span>
+              <small>.main</small>
+            </div>
+
+            <label class="x tc-slider-field" title="Font size">
+              <input
+                type="range"
+                min="10"
+                max="24"
+                step="1"
+                value={parseFontSizePx(fontSize())}
+                onInput={(e) => onFontSizeChange(e.currentTarget.value)}
+              />
+              <span class="tc-alpha-value">{fontSize()}</span>
+            </label>
+          </div>
+        </div>
+      </Show>
+
+      <Show when={tab() === "gaps"}>
+        <div class="tc-group">
+          <div class="tc-gap-cards">
+          <For each={GAP_PRESETS}>
+            {(preset) => {
+              const active = () => gapValuesMatch(values(), preset);
+              return (
+                <button
+                  class="tc-gap-card"
+                  classList={{ active: active() }}
+                  onClick={() => applyGapPreset(preset)}
+                >
+                  <div
+                    class="tc-gap-preview"
+                    style={{
+                      gap: preset.values["--gap-big"]
+                    }}
+                  >
+                    <span class="tc-gap-block" />
+                    <span class="tc-gap-block" />
+                    <span class="tc-gap-block" />
+                  </div>
+
+                  <span class="tc-gap-label">{preset.label}</span>
+                </button>
+              );
+            }}
+          </For>
+          </div>
+
+          <div class="x tc-gap-footer">
+            <small>Theme variables: --gap-big, --gap-mid, --gap-tiny, --gap-min</small>
+            <button class="tc-reset" onClick={resetGaps}>
+              Reset gaps
+            </button>
+          </div>
+        </div>
+      </Show>
+
+      <Show when={tab() === "css"}>
+        <div class="tc-css-help settings_subt">
+          Use CSS to restyle Indigo into looking however you want it to. Runs after
+          themes and the options above.
+        </div>
+        <QuickCssPanel css={cssText} onInput={onCssInput} />
+      </Show>
 
       {!saved() && (
         <div class="tc-actions">
@@ -492,6 +649,6 @@ export default function ThemeCustomizer() {
           <span class="tc-unsaved-dot" title="Unsaved changes" />
         </div>
       )}
-    </>
+    </div>
   );
 }
