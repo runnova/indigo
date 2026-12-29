@@ -168,10 +168,11 @@ export default function MessageComposer(props) {
   );
 
   const handleSlashSend = async () => {
-    const result = sendSlash(textarea);
+    const result = sendSlash(null, textarea);
     if (result?.command && result?.args) {
       await sendSlashCall(result.command, result.args, props.channel, src(), props.thread?.id ?? "");
     }
+    textarea?.focus();
   };
 
   const flush = () => flushQueue();
@@ -232,6 +233,7 @@ export default function MessageComposer(props) {
     setHasText(false);
     setChannelDraft(src(), props.channel, "");
     autoResize();
+    textarea.focus();
   };
 
   let slashNav = {
@@ -356,7 +358,10 @@ export default function MessageComposer(props) {
       <Show when={state.replying}>
         <div class="reply_bar x">
           <span>Replying to @{state.replying.user}</span>
-          <button onClick={() => setState("replying", null)}>
+          <button
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => setState("replying", null)}
+          >
             <HiOutlineXMark />
           </button>
         </div>
@@ -374,7 +379,10 @@ export default function MessageComposer(props) {
                       <HiOutlinePencil />
                     </button>
 
-                    <button onClick={() => removeAttachment(attachment.id)}>
+                    <button
+                      onPointerDown={(e) => e.preventDefault()}
+                      onClick={() => removeAttachment(attachment.id)}
+                    >
                       <HiOutlineXMark />
                     </button>
                   </div>
@@ -511,6 +519,7 @@ export default function MessageComposer(props) {
               className="icon_button"
               aria-expanded={menuOpen()}
               aria-haspopup="menu"
+              onPointerDown={(e) => e.preventDefault()}
               onClick={() => setMenuOpen((open) => !open)}
             >
               <HiOutlinePlus></HiOutlinePlus>
@@ -520,6 +529,7 @@ export default function MessageComposer(props) {
             <button
               class="icon_button text"
               role="menuitem"
+              onPointerDown={(e) => e.preventDefault()}
               onClick={() => {
                 setMenuOpen(false);
                 fileInput.click();
@@ -531,6 +541,7 @@ export default function MessageComposer(props) {
             <button
               class="icon_button text"
               role="menuitem"
+              onPointerDown={(e) => e.preventDefault()}
               onClick={() => {
                 setMenuOpen(false);
                 setGiftOpen(true);
@@ -841,6 +852,7 @@ export default function MessageComposer(props) {
           <Show when={!slashState.command && state.settings.showSendButton}>
             <button
               class="icon_button send_message_button"
+              onPointerDown={(e) => e.preventDefault()}
               onClick={handleSend}
               disabled={!hasText() && ownAttachments().length === 0}
               style={{ opacity: hasText() || ownAttachments().length > 0 ? 1 : 0.5 }}

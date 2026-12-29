@@ -2,7 +2,13 @@ import { createSignal } from "solid-js";
 
 import { state, setState, setUnreads, setLoaded, unreads, isDmsServer } from "../App";
 import { createStore, reconcile, produce } from "solid-js/store";
-import { getAccounts, switchAccount } from "./accounts";
+import {
+  getAccounts,
+  switchAccount,
+  startCodeLogin,
+  waitForCodeLogin,
+  signInWithTokens,
+} from "./accounts";
 import { avatarUrl } from "./avatars.js";
 import { readServerCache, writeServerCache } from "./storage/serverCache.js";
 import { isMessagePing } from "./messagePings.js";
@@ -157,6 +163,12 @@ function showSigninDialog() {
           <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
         </svg>
         </button>
+        <button type="button" class="rotur-code-login-button">Login by Code</button>
+        <div class="rotur-code-login" hidden>
+          <p class="rotur-code-hint">Open <a href="https://rotur.dev/link" target="_blank" rel="noreferrer">rotur.dev/link</a> and enter this code:</p>
+          <div class="rotur-code" hidden></div>
+          <p class="rotur-code-status"></p>
+        </div>
         <small>Rotur is a third party service, <br>please read their policy before use.</small>
       </form>
     `;
@@ -200,12 +212,90 @@ function showSigninDialog() {
 
     document.body.appendChild(dialog);
 
+    const signInButton = dialog.querySelector(".rotur-signin-button");
+    const codeButton = dialog.querySelector(".rotur-code-login-button");
+    const codePanel = dialog.querySelector(".rotur-code-login");
+    const codeLink = dialog.querySelector(".rotur-code-hint a");
+    const codeEl = dialog.querySelector(".rotur-code");
+    const codeStatus = dialog.querySelector(".rotur-code-status");
+    let codeController = null;
+    let tokenFromCode = null;
+
+    const resetCodeLogin = () => {
+      codeController?.abort();
+      codeController = null;
+      codePanel.hidden = true;
+      codeEl.hidden = true;
+      codeEl.textContent = "";
+      codeButton.textContent = "Login by Code";
+      signInButton.disabled = false;
+    };
+
+    codeButton.addEventListener("click", async () => {
+      if (codeController) {
+        resetCodeLogin();
+        return;
+      }
+
+      const controller = new AbortController();
+      codeController = controller;
+      codeButton.textContent = "Cancel Login by Code";
+      signInButton.disabled = true;
+      codePanel.hidden = false;
+      codeEl.hidden = true;
+      codeEl.textContent = "";
+      codeLink.href = "https://rotur.dev/link";
+      codeStatus.textContent = "Getting a code...";
+      codeStatus.classList.remove("rotur-code-error");
+
+      try {
+        const started = await startCodeLogin();
+        if (codeController !== controller) return;
+
+        codeLink.href =
+          started.verification_uri_complete ||
+          started.verification_uri ||
+          "https://rotur.dev/link";
+        codeEl.textContent = started.code;
+        codeEl.hidden = false;
+        codeStatus.textContent = "Waiting for approval...";
+
+        const tokens = await waitForCodeLogin(started.code, started.secret, {
+          signal: controller.signal,
+        });
+        if (codeController !== controller) return;
+
+        codeStatus.textContent = "Signing in...";
+        await signInWithTokens(tokens);
+        if (codeController !== controller) return;
+
+        tokenFromCode = tokens.access_token;
+        codeController = null;
+        dialog.close("signin");
+      } catch (err) {
+        if (err?.name === "AbortError" || controller.signal.aborted) return;
+        if (codeController !== controller) return;
+        codeController = null;
+        codeButton.textContent = "Login by Code";
+        signInButton.disabled = false;
+        codeStatus.textContent = err?.message || "Code sign-in failed";
+        codeStatus.classList.add("rotur-code-error");
+      }
+    });
+
     dialog.addEventListener("close", async () => {
       const action = dialog.returnValue;
+      codeController?.abort();
+      codeController = null;
       dialog.remove();
 
       if (action !== "signin") {
         reject(new Error("Sign-in cancelled"));
+        return;
+      }
+
+      if (tokenFromCode) {
+        resolve(tokenFromCode);
         return;
       }
 

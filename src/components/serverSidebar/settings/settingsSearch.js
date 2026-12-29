@@ -154,6 +154,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   { page: "you", title: "Switch accounts", desc: "Switch between saved Rotur accounts.", keywords: ["account", "rotur", "login"] },
   { page: "you", title: "Add Account", desc: "Sign in with another Rotur account.", keywords: ["account", "rotur", "login"] },
   { page: "you", title: "Add by Token", desc: "Add an account using a Rotur token.", keywords: ["account", "token", "login"] },
+  { page: "you", title: "Login by Code", desc: "Sign in to another Rotur account by entering a code at rotur.dev/link.", keywords: ["account", "rotur", "login", "code", "link", "device"] },
   { page: "you", title: "Edit Profile", desc: "Open your Rotur profile settings.", keywords: ["profile", "avatar", "account"] },
   { page: "you", title: "Log Out", desc: "Log out of the current account.", keywords: ["logout", "account"] },
 

@@ -3197,6 +3197,66 @@ hr.channelPageList {
         }
     }
 
+    & .rotur-code-login-button {
+        background-color: var(--diff-two);
+        padding: 0.6em 1em;
+        font-size: 1em;
+        border-radius: 0.5em;
+        color: inherit;
+        width: 200px;
+        cursor: pointer;
+
+        &:hover {
+            filter: brightness(1.1);
+        }
+
+        &:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            filter: none;
+        }
+    }
+
+    & .rotur-code-login {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.4em;
+
+        &[hidden] {
+            display: none;
+        }
+
+        & p {
+            margin: 0;
+        }
+
+        & a {
+            color: inherit;
+        }
+    }
+
+    & .rotur-code {
+        font-family: monospace;
+        font-size: 2em;
+        font-weight: bold;
+        letter-spacing: 0.25em;
+        user-select: all;
+
+        &[hidden] {
+            display: none;
+        }
+    }
+
+    & .rotur-code-status {
+        opacity: 0.75;
+
+        &.rotur-code-error {
+            opacity: 1;
+            color: #ff7b7b;
+        }
+    }
+
     & .rotur-login-icon {
         width: 100px;
     }

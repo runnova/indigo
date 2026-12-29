@@ -12,6 +12,7 @@ import { takeBootItem } from "./storage/bootData.js";
 
 const ACCOUNTS_KEY = "indigo_accounts";
 const SDK_STORAGE_KEY = "rotur:app_8e2233f6e4b5a577";
+const API_ORIGIN = "https://api.rotur.dev";
 
 let switchingAccount = false;
 let accountsCache = null;
@@ -344,4 +345,137 @@ export async function addAccountWithToken(rawToken) {
   });
 
   switchAccount(token);
+}
+
+function abortError() {
+  const err = new Error("Cancelled");
+  err.name = "AbortError";
+  return err;
+}
+
+function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(abortError());
+    const timer = setTimeout(() => {
+      cleanup();
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      cleanup();
+      reject(abortError());
+    };
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+export async function startCodeLogin() {
+  const rotur = tempState.rotur;
+  if (!rotur?.clientId) throw new Error("Sign in with Rotur is unavailable");
+
+  const params = new URLSearchParams({
+    client_id: rotur.clientId,
+    scope: rotur.scopeFor ? rotur.scopeFor([]) : rotur.permissions?.join(" ") || "",
+  });
+  const res = await fetch(`${API_ORIGIN}/v3/link/code?${params}`);
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data?.code || !data?.secret) {
+    throw new Error(
+      data?.error_description ||
+        data?.error ||
+        `Couldn't get a sign-in code (${res.status})`,
+    );
+  }
+  return data;
+}
+
+export async function waitForCodeLogin(code, secret, { signal, intervalMs = 3000 } = {}) {
+  const params = new URLSearchParams({ code, secret });
+  for (;;) {
+    if (signal?.aborted) throw abortError();
+    const res = await fetch(`${API_ORIGIN}/v3/link/user?${params}`, { signal });
+    const data = await res.json().catch(() => null);
+
+    if (res.ok && data?.linked && data?.access_token) {
+      return {
+        ...data,
+        expires_at: Date.now() + (data.expires_in ?? 3600) * 1000,
+      };
+    }
+
+    if (res.status === 404 && data?.code === "authorization_pending") {
+      await sleep(intervalMs, signal);
+      continue;
+    }
+    if (res.status === 404) throw new Error("The code expired, try again");
+    if (res.status === 403 && data?.code === "access_denied") {
+      throw new Error("Sign-in was denied");
+    }
+    if (res.status === 401) throw new Error("Rotur refused this sign-in");
+    throw new Error(
+      data?.error_description || data?.error || `Sign-in failed (${res.status})`,
+    );
+  }
+}
+
+export async function signInWithTokens(tokens) {
+  if (!tempState.rotur || !tokens?.access_token) return null;
+
+  const res = await fetch(`${API_ORIGIN}/oauth/userinfo`, {
+    headers: { Authorization: `Bearer ${tokens.access_token}` },
+  });
+  const info = await res.json().catch(() => null);
+  if (!res.ok || !info) throw new Error("Couldn't load the Rotur account");
+  const user = {
+    ...info,
+    id: info.sub,
+    name: info.name || info.username,
+    avatar: info.picture,
+  };
+
+  await tempState.rotur.session.set({ ...tokens, user });
+
+  const data = getActiveAccountData();
+  if (data?.access_token) {
+    saveAccount({
+      username: user.username || data.user?.username || "Account",
+      pfp: user.avatar || data.user?.avatar,
+      data,
+    });
+  }
+
+  return user;
+}
+
+export async function addAccountWithTokens(tokens) {
+  if (!tempState.rotur || !tokens?.access_token) return null;
+
+  const prevData = getActiveAccountData();
+  switchingAccount = true;
+
+  try {
+    syncActiveAccountData();
+
+    const user = await signInWithTokens(tokens);
+    const data = getActiveAccountData();
+    if (data?.access_token) {
+      await switchAccount(data.access_token);
+    }
+
+    return user;
+  } catch (err) {
+    if (prevData) {
+      setActiveAccountData(prevData);
+      await flushStorage();
+      window.location.reload();
+    }
+    throw err;
+  } finally {
+    setTimeout(() => {
+      switchingAccount = false;
+    }, 1000);
+  }
 }

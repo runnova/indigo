@@ -87,8 +87,10 @@
     }
 
     .first_bar_container {
+        padding-top: env(safe-area-inset-top);
         padding-left: env(safe-area-inset-left);
         padding-right: env(safe-area-inset-right);
+        box-sizing: border-box;
     }
 
     .server_content {
@@ -112,6 +114,8 @@
         width: calc(100dvw - 73px);
         position: absolute;
         right: 0;
+        padding-top: env(safe-area-inset-top);
+        box-sizing: border-box;
 
         & .icon_button {
             min-width: 0;
@@ -181,7 +185,8 @@
 
     .topbar {
         flex-shrink: 0;
-        padding: 0;
+
+        padding: env(safe-area-inset-top) 0 0;
     }
 
     .channelbar {
@@ -220,7 +225,8 @@
         border-left: none;
         display: flex;
         flex-direction: column;
-        padding: 0;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        box-sizing: border-box;
         animation: slideInRight 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
@@ -243,6 +249,8 @@
         top: 0 !important;
         right: 0 !important;
         left: 0 !important;
+        padding-top: env(safe-area-inset-top);
+        box-sizing: border-box;
 
         & nav {
             min-width: fit-content !important;

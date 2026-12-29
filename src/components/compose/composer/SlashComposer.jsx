@@ -408,6 +408,7 @@ export function SlashCloseButton(props) {
     <Show when={props.slashState.command}>
       <button
         class="icon_button"
+        onPointerDown={(e) => e.preventDefault()}
         onClick={props.onClose}
       >
         <HiOutlineXMark />
@@ -421,6 +422,7 @@ export function SlashSendButton(props) {
     <Show when={props.slashState.command}>
       <button
         class="icon_button"
+        onPointerDown={(e) => e.preventDefault()}
         onClick={props.onSend}
       >
         <HiOutlinePaperAirplane />

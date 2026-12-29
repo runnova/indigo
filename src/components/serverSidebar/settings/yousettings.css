@@ -85,3 +85,40 @@
 .you-token-input input {
     flex: 1;
 }
+
+.you-code-login-actions {
+    margin-top: 0.5em;
+}
+
+.you-code-login {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4em;
+    margin-top: 0.5em;
+    padding: 0.8em;
+    border-radius: var(--br-mid);
+    background: var(--bg-two);
+}
+
+.you-code-hint,
+.you-code-status,
+.you-code-error {
+    margin: 0;
+}
+
+.you-code-status {
+    opacity: 0.75;
+}
+
+.you-code-error {
+    color: #ff7b7b;
+}
+
+.you-code {
+    font-family: monospace;
+    font-size: 2em;
+    font-weight: bold;
+    letter-spacing: 0.25em;
+    user-select: all;
+}
