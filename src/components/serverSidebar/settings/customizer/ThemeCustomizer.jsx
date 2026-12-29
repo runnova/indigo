@@ -315,6 +315,32 @@ function buildFontBlock(fontId, fontSize) {
   return lines.join("\n");
 }
 
+function updateThemeBlockVar(fullCss, key, value, fallbackValues) {
+  const startIdx = fullCss.indexOf(START_MARKER);
+  const endIdx = fullCss.indexOf(END_MARKER);
+
+  if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) {
+    return spliceBlockIntoCss(fullCss, buildThemeBlock(fallbackValues), [START_MARKER, END_MARKER]);
+  }
+
+  const blockEnd = endIdx + END_MARKER.length;
+  const block = fullCss.slice(startIdx, blockEnd);
+  const declaration = new RegExp(`(${key}\\s*:\\s*)[^;]*;`);
+  let nextBlock;
+
+  if (declaration.test(block)) {
+    nextBlock = block.replace(declaration, (_, head) => `${head}${value};`);
+  } else {
+    const closeIdx = block.lastIndexOf("}");
+    if (closeIdx === -1) {
+      return spliceBlockIntoCss(fullCss, buildThemeBlock(fallbackValues), [START_MARKER, END_MARKER]);
+    }
+    nextBlock = `${block.slice(0, closeIdx)}  ${key}: ${value};\n${block.slice(closeIdx)}`;
+  }
+
+  return `${fullCss.slice(0, startIdx)}${nextBlock}${fullCss.slice(blockEnd)}`;
+}
+
 function spliceFontBlockIntoCss(fullCss, newBlock) {
   const startIdx = fullCss.indexOf(FONT_START_MARKER);
   const endIdx = fullCss.indexOf(FONT_END_MARKER);
@@ -399,9 +425,39 @@ export default function ThemeCustomizer() {
     setFontSize(savedFontSize ?? currentComputedFontSize());
   });
 
+  const applyVarsToCss = (keys) => {
+    const current = values();
+    setCssText((css) =>
+      keys.reduce((acc, key) => updateThemeBlockVar(acc, key, current[key], current), css),
+    );
+    setSaved(false);
+  };
+
+  const applyFontToCss = (id, size) => {
+    const block = buildFontBlock(id, size);
+    setCssText((css) => spliceFontBlockIntoCss(css, block));
+    setSaved(false);
+  };
+
+  const syncFromCss = (css) => {
+    const startIdx = css.indexOf(START_MARKER);
+    const endIdx = css.indexOf(END_MARKER);
+
+    if (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {
+      const block = css.slice(startIdx, endIdx + END_MARKER.length);
+      setValues((prev) => ({ ...prev, ...extractValuesFromBlock(block) }));
+    }
+
+    if (css.includes(FONT_START_MARKER) && css.includes(FONT_END_MARKER)) {
+      setFontId(extractFontIdFromCss(css));
+      const size = extractFontSizeFromCss(css);
+      if (size) setFontSize(size);
+    }
+  };
+
   const updateVar = (key, cssValue) => {
     setValues((prev) => ({ ...prev, [key]: cssValue }));
-    setSaved(false);
+    applyVarsToCss([key]);
   };
 
   const onHexInput = (key, hex) => {
@@ -416,28 +472,23 @@ export default function ThemeCustomizer() {
 
   const onFontChange = (id) => {
     setFontId(id);
-    setSaved(false);
+    applyFontToCss(id, fontSize());
   };
 
   const onFontSizeChange = (px) => {
-    setFontSize(`${px}px`);
-    setSaved(false);
+    const size = `${px}px`;
+    setFontSize(size);
+    applyFontToCss(fontId(), size);
   };
 
   const onCssInput = (value) => {
     setCssText(value);
+    syncFromCss(value);
     setSaved(false);
   };
 
   const saveAll = async () => {
-    const themeBlock = buildThemeBlock(values());
-    let spliced = spliceBlockIntoCss(cssText(), themeBlock, [START_MARKER, END_MARKER]);
-
-    const fontBlock = buildFontBlock(fontId(), fontSize());
-    spliced = spliceFontBlockIntoCss(spliced, fontBlock);
-
-    await setQuickCss(spliced);
-    setCssText(spliced);
+    await setQuickCss(cssText());
     setSaved(true);
   };
 
@@ -447,20 +498,26 @@ export default function ThemeCustomizer() {
       group.vars.forEach((v) => (next[v.key] = v.default));
       return next;
     });
-    setSaved(false);
+    applyVarsToCss(group.vars.map((v) => v.key));
   };
 
   const resetGaps = () => resetGroup({ vars: GAP_VARS });
 
   const applyGapPreset = (preset) => {
     setValues((prev) => ({ ...prev, ...preset.values }));
-    setSaved(false);
+    applyVarsToCss(Object.keys(preset.values));
   };
 
   const resetAll = () => {
-    setValues(hardcodedDefaultValues());
+    const defaults = hardcodedDefaultValues();
+    setValues(defaults);
     setFontId(SYSTEM_FONT_VALUE);
     setFontSize(DEFAULT_FONT_SIZE);
+    setCssText((css) => {
+      let next = spliceBlockIntoCss(css, buildThemeBlock(defaults), [START_MARKER, END_MARKER]);
+      next = spliceFontBlockIntoCss(next, buildFontBlock(SYSTEM_FONT_VALUE, DEFAULT_FONT_SIZE));
+      return next;
+    });
     setSaved(false);
   };
 

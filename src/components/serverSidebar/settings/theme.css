@@ -290,12 +290,17 @@
     line-height: 1.5;
 }
 
-.quickcss_pre code {
+.quickcss_pre code,
+.quickcss_pre code.hljs {
+    display: block;
     font-family: inherit;
     font-size: inherit;
     line-height: inherit;
-    background: transparent;
+    white-space: pre;
+    background: transparent !important;
     padding: 0;
+    margin: 0;
+    overflow: visible;
 }
 
 .quickcss_input {
