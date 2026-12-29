@@ -307,8 +307,9 @@ export function getMe() {
 
 const knownIds = async (userId) => (await read(TRUST_KEY, {}))[userId] ?? [];
 
-async function remember(userId, ids) {
+async function remember(userId, ids, signal) {
   const trust = await read(TRUST_KEY, {});
+  signal.throwIfAborted();
   trust[userId] = [...new Set([...(trust[userId] ?? []), ...ids])];
   write(TRUST_KEY, trust);
 }
@@ -352,7 +353,7 @@ export async function sealOutgoing(text, where, files = [], { canSplit = false, 
   const to = channelParticipants(where?.channel, conn);
   if (!to.length) throw new Error("No DM recipients");
   for (const name of to) {
-    const { userId, active: keys } = await tempState.rotur.e2ee.keys(name);
+    const { userId, active: keys } = await tempState.rotur.e2ee.keys(name, { signal: me.signal });
     if (keys.length === 0) throw new Error(`${name} hasn't turned on encryption`);
 
     const ids = keys.map((key) => key.keyId);
@@ -373,7 +374,8 @@ export async function sealOutgoing(text, where, files = [], { canSplit = false, 
       throw error;
     }
   }
-  for (const [userId, ids] of accepted) await remember(userId, ids);
+  me.signal.throwIfAborted();
+  for (const [userId, ids] of accepted) await remember(userId, ids, me.signal);
 
   const sentAt = Date.now();
   let count = files.length;
@@ -395,17 +397,18 @@ export async function sealOutgoing(text, where, files = [], { canSplit = false, 
   return { content, embeds, count };
 }
 
-async function inspect(message, { senderUserId, senderKeyId, sentAt }) {
+async function inspect(message, { senderUserId, senderKeyId, sentAt }, signal) {
   const warnings = [];
   const known = await knownIds(senderUserId);
   if (known.length > 0 && !known.includes(senderKeyId)) {
     warnings.push("Sent with a key you haven't seen from this person before");
   }
-  await remember(senderUserId, [senderKeyId]);
+  await remember(senderUserId, [senderKeyId], signal);
 
   // The oce5 envelope carries the 12-byte nonce just after its version and sender reference.
   const nonceText = oce5.b64encode(oce5.parse(message.content).subarray(13, 25));
   const seen = await read(SEEN_KEY, {});
+  signal.throwIfAborted();
   if (seen[nonceText] && seen[nonceText] !== String(message.id)) {
     warnings.push("This is a replay of another message");
   } else {
@@ -443,7 +446,7 @@ export async function openIncoming(message, { servers, ...where }, signed) {
     const { decryptDM } = tempState.rotur.e2ee;
     let body, failure;
     for (const server of servers) {
-      const context = { sender: message.user, server, ...where };
+      const context = { sender: message.user, signal: me.signal, server, ...where };
       try {
         body = await decryptDM(me, message, context);
       } catch (error) {
@@ -461,7 +464,7 @@ export async function openIncoming(message, { servers, ...where }, signed) {
     if (!body) throw failure;
     if (signed === "verified" || signed === "not-needed") {
       // Only a trusted message may add to the known keys and the replay log.
-      const warnings = await inspect(message, body);
+      const warnings = await inspect(message, body, me.signal);
       me.signal.throwIfAborted();
       const byUrl = new Map(body.files.map((f) => [f.url, f]));
       const attachments = (message.attachments ?? [])

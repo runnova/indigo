@@ -36,15 +36,13 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
     await tempState.rotur.useToken(tempState.rotur.token, false);
   }
 
-  let accountId = tempState.rotur.user?.id;
-  const signedIn = !!tempState.rotur.user;
+  const accountId = tempState.rotur.user?.id;
   tempState.rotur.onChange((user) => {
     if (user?.id !== accountId || !tempState.rotur.session.current?.scope?.split(" ").includes("encryption:keys")) lockDMs();
-    accountId = user?.id;
     if (isSwitchingAccount()) return;
     syncActiveAccountData();
     void initPushNotifications();
-    if (!!user !== signedIn) location.reload();
+    if (user?.id !== accountId) location.reload();
   });
   void initPushNotifications();
   if (tempState.rotur.token) {
