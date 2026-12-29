@@ -1,5 +1,5 @@
 import { x25519 } from "@noble/curves/ed25519.js";
-import * as oce5 from "./oce5";
+import { e2ee as oce5 } from "rotur-sdk";
 import { tempState } from "../App";
 import { argon2id } from "hash-wasm";
 import { getItem, setItem } from "./storage/kv.js";
@@ -125,7 +125,7 @@ const unlock = async (key, vault) => {
 
 const localKeys = async () => {
   const me = await read(ME_KEY, null);
-  return me ? [me, ...(me.extra ?? [])] : [];
+  return me && me.userId === tempState.rotur.user?.id ? [me, ...(me.extra ?? [])] : [];
 };
 
 export async function backUp(pass) {
@@ -160,7 +160,7 @@ export async function backUp(pass) {
   throw new Error("The backup keeps changing: try again");
 }
 
-async function restore({ vault }) {
+async function restore({ vault }, userId) {
   const pass = await ask("Encryption passphrase (only enter one you chose yourself)");
   const backup = await unlock(await vaultKey(pass, vault), vault);
   const entries = Object.entries(backup.keys ?? {}).flatMap(([publicKey, entry]) => {
@@ -174,16 +174,12 @@ async function restore({ vault }) {
     }
   });
 
-  const { userId, keys: listed } = await keysOf(tempState.conn.me().username);
-  const listedIds = new Set(await Promise.all(listed.map((k) => oce5.keyId(k))));
+  const { all } = await tempState.rotur.e2ee.keys(userId);
+  const listedIds = new Set(all.filter((k) => k.revokedAt == null).map((k) => k.keyId));
   const flags = await Promise.all(
     entries.map(async (k) => listedIds.has(await oce5.keyId(oce5.b64decode(k.publicKey)))),
   );
-  const [main, ...extra] = entries.filter((_, i) => flags[i]).sort((a, b) => a.createdAt - b.createdAt);
-  if (!main) return false;
-
-  write(ME_KEY, { userId, ...main, acceptedKeys: extra.map((k) => k.publicKey), extra });
-  return true;
+  return entries.filter((_, i) => flags[i]);
 }
 
 window.e2eeBackup = backUp;
@@ -209,32 +205,11 @@ function rememberSealed(url, record) {
 
 /** Encrypts a file and uploads that. The server is only told "file", and its padded size. */
 export async function encryptFile(file, upload, max = Infinity) {
-  if (file.size + 16 > max) throw new Error("File too large");
-  const plain = new Uint8Array(await file.arrayBuffer());
-  const padded = new Uint8Array(Math.max(plain.length, Math.min(oce5.padme(plain.length, 256), max - 16)));
-  padded.set(plain);
-  const key = crypto.getRandomValues(new Uint8Array(32));
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const aes = await crypto.subtle.importKey("raw", key, "AES-GCM", false, ["encrypt"]);
-  const bytes = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aes, padded));
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  const record = await upload(new File([bytes], "file", { type: "application/octet-stream" }));
+  const { ciphertext, details } = await oce5.encryptFile(file, { maxBytes: max });
+  const record = await upload(new File([ciphertext], "file", { type: "application/octet-stream" }));
   if (sealedUploads.has(record.url)) throw new Error("The server gave two files the same address");
-  const bitmap = file.type.startsWith("image/") ? await createImageBitmap(file).catch(() => null) : null;
-  const _file = {
-    url: record.url,
-    key,
-    iv,
-    hash,
-    name: file.name,
-    type: file.type || "application/octet-stream",
-    size: plain.length,
-    width: bitmap?.width ?? 0,
-    height: bitmap?.height ?? 0,
-  };
-  bitmap?.close();
-  rememberSealed(record.url, { file, key });
-  return { ...record, _file };
+  rememberSealed(record.url, { file, key: details.key });
+  return { ...record, _file: { ...details, url: record.url } };
 }
 
 /** A new message's attachments for sending unencrypted: sealed files are uploaded again as they are. */
@@ -277,121 +252,64 @@ export async function openFile(entry) {
     }
     chunks.push(value);
   }
-  const bytes = oce5.concat(...chunks);
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  if (oce5.b64encode(hash) !== oce5.b64encode(entry.hash)) throw new Error("File was changed on the server");
-  const aes = await crypto.subtle.importKey("raw", entry.key, "AES-GCM", false, ["decrypt"]);
-  const plain = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: entry.iv }, aes, bytes));
-  if (entry.size > plain.length) throw new Error("File entry is wrong");
+  const plain = await oce5.decryptFile(oce5.concat(...chunks), entry);
   const type = safeType(entry.type);
-  return { url: URL.createObjectURL(new Blob([plain.slice(0, entry.size)], { type })), type };
+  return { url: URL.createObjectURL(new Blob([plain], { type })), type };
 }
 
-async function publishKey() {
-  if (!tempState?.rotur?.token) throw new Error("Not signed in to Rotur");
-
-  const privateKey = x25519.utils.randomSecretKey();
-  const publicKey = x25519.getPublicKey(privateKey);
-
-  const { user_id, created_at } = await tempState.rotur._http.request(
-    "POST",
-    "/me/encryption-keys",
-    { public_key: oce5.b64encode(publicKey), name: "originChats web" },
-  );
-
-  write(ME_KEY, {
-    userId: user_id,
-    privateKey: oce5.b64encode(privateKey),
-    publicKey: oce5.b64encode(publicKey),
-    createdAt: created_at,
-    acceptedKeys: [],
-  });
-}
-
-const decode = (k) => ({ privateKey: oce5.b64decode(k.privateKey), publicKey: oce5.b64decode(k.publicKey) });
-
-async function loadMe() {
-  if (!(await read(ME_KEY, null))) {
+// Only old messages can need Indigo's pre-account device keys.
+async function historyKeys({ userId, signal }) {
+  let keys = await localKeys();
+  if (!keys.length) {
     const current = await readVault();
-    if (!(current && (await restore(current)))) {
-      await publishKey();
-      await backUp().catch(console.error);
-    }
+    signal.throwIfAborted();
+    if (current) keys = await restore(current, userId);
   }
-  const stored = await read(ME_KEY, null);
-  return {
-    userId: stored.userId,
-    ...decode(stored),
-    createdAt: stored.createdAt,
-    acceptedKeys: (stored.acceptedKeys ?? []).map((key) => oce5.b64decode(key)),
-    keys: [stored, ...(stored.extra ?? [])].map(decode),
-  };
+  signal.throwIfAborted();
+  return keys.map((k) => ({ privateKey: oce5.b64decode(k.privateKey), publicKey: oce5.b64decode(k.publicKey) }));
 }
 
 let mePromise = null;
+let session = new AbortController();
+
+export function lockDMs() {
+  mePromise = null;
+  session.abort(Object.assign(new Error("Messages locked"), { cancelled: true }));
+  session = new AbortController();
+}
+
+async function loadMe(signal) {
+  const rotur = tempState.rotur;
+  const id = rotur.user?.id;
+  const approved = await window.sure({
+    title: "Unlock encrypted DMs",
+    description: "Allow Indigo to read messages encrypted to your Rotur account, including those from other apps.",
+    confirm: "Unlock with Rotur",
+  });
+  if (!approved || !id || rotur.user?.id !== id)
+    throw Object.assign(new Error("Messages locked"), { cancelled: true });
+  const me = await rotur.e2ee.unlock(signal);
+  signal.addEventListener("abort", () => {
+    me.privateKey.fill(0);
+    me.pqSeed.fill(0);
+    me.history?.then((keys) => keys.forEach((k) => k.privateKey.fill(0)), () => {});
+  });
+  return Object.assign(me, { signal });
+}
 
 export function getMe() {
-  mePromise ??= loadMe().catch((error) => {
-    setTimeout(() => (mePromise = null), 30000);
-    throw error;
+  const { signal } = session;
+  return mePromise ??= loadMe(signal).catch((error) => {
+    if (!signal.aborted) mePromise = null;
+    throw Object.assign(error, { locked: true });
   });
-  return mePromise;
-}
-async function keysOf(username) {
-  const res = await fetch(`${API}/v2/users/${encodeURIComponent(username)}/encryption-keys`);
-  if (!res.ok) throw new Error(`Rotur couldn't list ${username}'s keys`);
-
-  const list = await res.json();
-  if (list.username.toLowerCase() !== username.toLowerCase()) throw new Error("Not who we asked for");
-
-  const keys = [];
-  for (const key of list.keys) {
-    try {
-      const publicKey = oce5.b64decode(key.public_key);
-      if (oce5.usable(publicKey) && (await oce5.keyId(publicKey)) === key.key_id) keys.push(publicKey);
-    } catch {}
-  }
-  return { userId: list.user_id, keys };
-}
-
-async function senderOf(content, user) {
-  const id = oce5.senderKeyId(content);
-
-  const res = await fetch(
-    `${API}/v2/users/${encodeURIComponent(user)}/encryption-keys/${encodeURIComponent(id)}`
-  );
-
-  if (res.status === 410) {
-    throw new Error("The key it was sent with was revoked");
-  }
-
-  if (!res.ok) {
-    throw new Error("Rotur doesn't know the key it was sent with");
-  }
-
-  const key = await res.json();
-  const publicKey = oce5.b64decode(key.public_key);
-
-  if (
-    (await oce5.keyId(publicKey)) !== id ||
-    !key.user_id ||
-    key.revoked_at ||
-    !oce5.usable(publicKey)
-  ) {
-    throw new Error("Rotur's answer isn't the key it was sent with");
-  }
-
-  return {
-    userId: key.user_id,
-    username: key.username,
-    publicKey
-  };
 }
 
 const knownIds = async (userId) => (await read(TRUST_KEY, {}))[userId] ?? [];
 
-async function remember(userId, ids) {
+async function remember(userId, ids, signal) {
   const trust = await read(TRUST_KEY, {});
+  signal.throwIfAborted();
   trust[userId] = [...new Set([...(trust[userId] ?? []), ...ids])];
   write(TRUST_KEY, trust);
 }
@@ -401,30 +319,8 @@ function channelParticipants(channelName, conn = tempState?.conn) {
   const channels = conn?.channels?.() ?? [];
   const channel = channels.find((c) => c.name === channelName);
 
-  if (channel?.display_name) {
-    const name = channel.display_name.trim();
-    if (name.toLowerCase() !== myName) return [name];
-  }
-
-  return (conn?.members?.() ?? [])
-    .map((member) => member.username)
-    .filter((name) => name && name.toLowerCase() !== myName);
-}
-
-async function acceptOwnKeys(me) {
-  const name = tempState?.conn?.me?.()?.username;
-  if (!name) return me.acceptedKeys;
-  const { keys } = await keysOf(name);
-  const have = await Promise.all([me.publicKey, ...me.acceptedKeys].map((k) => oce5.keyId(k)));
-  const ids = await Promise.all(keys.map((k) => oce5.keyId(k)));
-  const fresh = keys.filter((_, i) => !have.includes(ids[i]));
-  if (!fresh.length) return me.acceptedKeys;
-  if (!await window.confirm(`Your account has ${fresh.length} other encryption key(s), such as another device. Are they all yours?`)) return me.acceptedKeys;
-  const stored = await read(ME_KEY, {});
-  stored.acceptedKeys = [...(stored.acceptedKeys ?? []), ...fresh.map((k) => oce5.b64encode(k))];
-  write(ME_KEY, stored);
-  mePromise = null;
-  return [...me.acceptedKeys, ...fresh];
+  const names = channel?.owner ? channel.members : [channel?.display_name];
+  return (names ?? []).filter((name) => name && name.toLowerCase() !== myName);
 }
 
 const MAX_SEALED_LENGTH = 2000;
@@ -450,15 +346,17 @@ const tooLong = (message) => Object.assign(new Error(message), { tooLong: true }
  */
 export async function sealOutgoing(text, where, files = [], { canSplit = false, continued = false, conn = tempState?.conn } = {}) {
   const me = await getMe();
-  const readers = [me.publicKey, ...(await acceptOwnKeys(me))];
+  const readers = [];
   const changed = [];
   const accepted = [];
 
-  for (const name of channelParticipants(where?.channel, conn)) {
-    const { userId, keys } = await keysOf(name);
+  const to = channelParticipants(where?.channel, conn);
+  if (!to.length) throw new Error("No DM recipients");
+  for (const name of to) {
+    const { userId, active: keys } = await tempState.rotur.e2ee.keys(name, { signal: me.signal });
     if (keys.length === 0) throw new Error(`${name} hasn't turned on encryption`);
 
-    const ids = await Promise.all(keys.map((key) => oce5.keyId(key)));
+    const ids = keys.map((key) => key.keyId);
     const known = await knownIds(userId);
     if (known.length > 0 && ids.some((id) => !known.includes(id))) changed.push(name);
 
@@ -476,12 +374,13 @@ export async function sealOutgoing(text, where, files = [], { canSplit = false, 
       throw error;
     }
   }
-  for (const [userId, ids] of accepted) await remember(userId, ids);
+  me.signal.throwIfAborted();
+  for (const [userId, ids] of accepted) await remember(userId, ids, me.signal);
 
   const sentAt = Date.now();
   let count = files.length;
+  const readerCount = new Set([me.keyId, ...readers.map((key) => key.keyId)]).size;
   if (canSplit) {
-    const readerCount = new Set(await Promise.all(readers.map((key) => oce5.keyId(key)))).size;
     count = filesThatFit(text, sentAt, files, readerCount);
     const next = files[count];
     if (next && ((continued && count === 0) || !filesThatFit("", sentAt, [next], readerCount))) {
@@ -490,24 +389,26 @@ export async function sealOutgoing(text, where, files = [], { canSplit = false, 
   }
 
   const body = { text, sentAt, files: files.slice(0, count) };
-  const context = { sender: me.userId, ...where };
-  const content = await oce5.seal(body, me.privateKey, me.publicKey, readers, context);
-  if ([...content].length > MAX_SEALED_LENGTH) throw tooLong("too long to encrypt, shorten or split it");
-  return { content, count };
+  if (oce5.sealedLength(readerCount, oce5.encodeBody(body).length) > MAX_SEALED_LENGTH)
+    throw tooLong("too long to encrypt, shorten or split it");
+  me.signal.throwIfAborted();
+  const { content, embeds } = await tempState.rotur.e2ee.encryptDM(me, { ...where, ...body, to, readers });
+  me.signal.throwIfAborted();
+  return { content, embeds, count };
 }
 
-async function inspect(message, sender, nonce, body) {
+async function inspect(message, { senderUserId, senderKeyId, sentAt }, signal) {
   const warnings = [];
-
-  const keyId = await oce5.keyId(sender.publicKey);
-  const known = await knownIds(sender.userId);
-  if (known.length > 0 && !known.includes(keyId)) {
+  const known = await knownIds(senderUserId);
+  if (known.length > 0 && !known.includes(senderKeyId)) {
     warnings.push("Sent with a key you haven't seen from this person before");
   }
-  await remember(sender.userId, [keyId]);
+  await remember(senderUserId, [senderKeyId], signal);
 
-  const nonceText = typeof nonce === "string" ? nonce : oce5.b64encode(nonce);
+  // The oce5 envelope carries the 12-byte nonce just after its version and sender reference.
+  const nonceText = oce5.b64encode(oce5.parse(message.content).subarray(13, 25));
   const seen = await read(SEEN_KEY, {});
+  signal.throwIfAborted();
   if (seen[nonceText] && seen[nonceText] !== String(message.id)) {
     warnings.push("This is a replay of another message");
   } else {
@@ -519,7 +420,7 @@ async function inspect(message, sender, nonce, body) {
 
   const raw = Number(message.edited_at ?? message.timestamp);
   const serverMs = raw < 1e12 ? raw * 1000 : raw;
-  if (Number.isFinite(serverMs) && Math.abs(body.sentAt - serverMs) > MAX_SKEW_MS) {
+  if (Number.isFinite(serverMs) && Math.abs(sentAt - serverMs) > MAX_SKEW_MS) {
     warnings.push("Its sent time is far from the server's time");
   }
 
@@ -542,39 +443,36 @@ export async function openIncoming(message, { servers, ...where }, signed) {
 
   try {
     const me = await getMe();
-    const sender = await senderOf(sealed, message.author_id ?? message.user.toLowerCase());
-    if (message.author_id && message.author_id !== sender.userId) {
-      throw new Error("Sent with someone else's key");
-    }
-
-    let opened;
-    let failure = new Error("not sealed for this key");
+    const { decryptDM } = tempState.rotur.e2ee;
+    let body, failure;
     for (const server of servers) {
-      const context = { sender: sender.userId, server, ...where };
-      for (const k of me.keys) {
-        if (opened) break;
-        try {
-          opened = await oce5.open(sealed, k.privateKey, k.publicKey, sender.publicKey, context);
-        } catch (error) {
-          if (error.message !== "not sealed for this key") failure = error;
+      const context = { sender: message.user, signal: me.signal, server, ...where };
+      try {
+        body = await decryptDM(me, message, context);
+      } catch (error) {
+        if (error.message !== "Not encrypted for this reader" || message._pq || message.embeds?.some((e) => e?.metadata?.oce6)) {
+          failure = error;
+          continue;
         }
+        me.signal.throwIfAborted();
+        me.history ??= historyKeys(me).catch((err) => { me.history = null; throw err; });
+        body = await decryptDM(await me.history, message, context).catch((err) => { failure = err; });
       }
+      if (body) break;
     }
-    if (!opened) throw failure;
-    const { body, nonce } = opened;
-    const theirs = sender.username.toLowerCase() === message.user.toLowerCase();
-    if (theirs && (signed === "verified" || signed === "not-needed")) {
+    me.signal.throwIfAborted();
+    if (!body) throw failure;
+    if (signed === "verified" || signed === "not-needed") {
       // Only a trusted message may add to the known keys and the replay log.
-      const warnings = await inspect(message, sender, nonce, body);
+      const warnings = await inspect(message, body, me.signal);
+      me.signal.throwIfAborted();
       const byUrl = new Map(body.files.map((f) => [f.url, f]));
       const attachments = (message.attachments ?? [])
         .filter((a) => byUrl.has(a.url))
         .map((a) => ({ ...a, _file: byUrl.get(a.url) }));
       return { ...message, sealed, signed, attachments, embeds: [], content: body.text, e2ee: { state: "ok", warnings } };
     }
-    const reason = theirs
-      ? HIDDEN[signed] ?? HIDDEN.invalid
-      : `its key is ${sender.username}'s, not ${message.user}'s as the server shows`;
+    const reason = HIDDEN[signed] ?? HIDDEN.invalid;
     return {
       ...message,
       sealed,
