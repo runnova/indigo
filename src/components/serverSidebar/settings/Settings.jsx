@@ -32,6 +32,7 @@ import { YouSettings } from "./YouSettings.jsx";
 import { RichPresenceSettings } from "./RichPresenceSettings.jsx";
 import SettingsSearchResults from "./SettingsSearchResults.jsx";
 import SearchBox from "../../utility/SearchBox.jsx";
+import { lockDMs } from "../../../core/e2ee.js";
 import { removeItem } from "../../../core/storage/kv.js";
 import { notify } from "../../utility/notifications/Notifications";
 import { migrateLegacyStorage } from "../../../core/storage/migrateLegacy.js";
@@ -112,6 +113,7 @@ export function openSettings(id) {
 }
 
 function clearE2EEState() {
+  lockDMs();
   ["oce5.me", "oce5.trust", "oce5.seen"].forEach((k) => removeItem(k));
   notify({ text: "E2EE state cleared." });
 }

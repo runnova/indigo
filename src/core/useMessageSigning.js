@@ -116,7 +116,7 @@ async function protect(payload, src, { thread, replyTo, mustSeal = false, isNew 
   } catch (error) {
     if (error.cancelled) throw error;
     checkStillOn(src);
-    if (mustSeal || error.tooLong) {
+    if (mustSeal || error.tooLong || error.locked) {
       window.alert(`This message couldn't be encrypted: ${error.message}`);
       throw Object.assign(new Error("Couldn't be encrypted, so it wasn't sent"), { cancelled: true });
     }
@@ -127,11 +127,12 @@ async function protect(payload, src, { thread, replyTo, mustSeal = false, isNew 
     return asPlain();
   }
 
-  const { content, count } = sealed;
+  const { content, embeds, count } = sealed;
   if (count < attachments.length) onSplit(attachments.slice(0, count), attachments.slice(count));
   return {
     ...payload,
     content,
+    embeds,
     attachments: attachments.slice(0, count).map(({ _file, ...a }) => a),
   };
 }

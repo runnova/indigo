@@ -1,5 +1,6 @@
 import { setSocketReady, applyRoomState, applyStatusUpdate, applyProfileUpdate, applyMemberJoin } from "../App";
 import { isSwitchingAccount, syncActiveAccountData } from "./accounts";
+import { lockDMs } from "./e2ee.js";
 import { fetchBlockedUsers } from "./blocked";
 import { ROTUR_APP, ROTUR_PERMISSIONS } from "./server_connection";
 import { restoreAddons } from "./addons/AddonsSystem.jsx";
@@ -35,8 +36,11 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
     await tempState.rotur.useToken(tempState.rotur.token, false);
   }
 
+  let accountId = tempState.rotur.user?.id;
   const signedIn = !!tempState.rotur.user;
   tempState.rotur.onChange((user) => {
+    if (user?.id !== accountId || !tempState.rotur.session.current?.scope?.split(" ").includes("encryption:keys")) lockDMs();
+    accountId = user?.id;
     if (isSwitchingAccount()) return;
     syncActiveAccountData();
     void initPushNotifications();
