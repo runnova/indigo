@@ -179,11 +179,7 @@ async function restore({ vault }, userId) {
   const flags = await Promise.all(
     entries.map(async (k) => listedIds.has(await oce5.keyId(oce5.b64decode(k.publicKey)))),
   );
-  const [main, ...extra] = entries.filter((_, i) => flags[i]).sort((a, b) => a.createdAt - b.createdAt);
-  if (!main || tempState.rotur.user?.id !== userId) return false;
-
-  write(ME_KEY, { userId, ...main, acceptedKeys: extra.map((k) => k.publicKey), extra });
-  return true;
+  return entries.filter((_, i) => flags[i]);
 }
 
 window.e2eeBackup = backUp;
@@ -262,12 +258,14 @@ export async function openFile(entry) {
 }
 
 // Only old messages can need Indigo's pre-account device keys.
-async function historyKeys(userId) {
+async function historyKeys({ userId, signal }) {
   let keys = await localKeys();
   if (!keys.length) {
     const current = await readVault();
-    if (current && await restore(current, userId)) keys = await localKeys();
+    signal.throwIfAborted();
+    if (current) keys = await restore(current, userId);
   }
+  signal.throwIfAborted();
   return keys.map((k) => ({ privateKey: oce5.b64decode(k.privateKey), publicKey: oce5.b64decode(k.publicKey) }));
 }
 
@@ -454,7 +452,7 @@ export async function openIncoming(message, { servers, ...where }, signed) {
           continue;
         }
         me.signal.throwIfAborted();
-        me.history ??= historyKeys(me.userId).catch((err) => { me.history = null; throw err; });
+        me.history ??= historyKeys(me).catch((err) => { me.history = null; throw err; });
         body = await decryptDM(await me.history, message, context).catch((err) => { failure = err; });
       }
       if (body) break;
@@ -464,6 +462,7 @@ export async function openIncoming(message, { servers, ...where }, signed) {
     if (signed === "verified" || signed === "not-needed") {
       // Only a trusted message may add to the known keys and the replay log.
       const warnings = await inspect(message, body);
+      me.signal.throwIfAborted();
       const byUrl = new Map(body.files.map((f) => [f.url, f]));
       const attachments = (message.attachments ?? [])
         .filter((a) => byUrl.has(a.url))
