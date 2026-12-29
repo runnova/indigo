@@ -231,11 +231,11 @@ body::after {
     color: var(--fg-one);
 }
 
-.add_server {
+.server_bar_button {
     transition: color .15s ease, background-color .15s ease;
 }
 
-.add_server:hover,
+.server_bar_button:hover,
 .legit_add_server:hover {
     color: var(--hl-one);
     background-image: linear-gradient(rgb(255 92 168 / 14%), rgb(117 7 135 / 10%));

@@ -9,6 +9,7 @@ import { render } from "solid-js/web";
 import { customEmojiUrl } from "../../../core/emojiUrls.js";
 import { twemojiUrl } from "../../messages/twemoji.js";
 import { state } from "../../../state.js";
+import { avatarUrl } from "../../../core/avatars.js";
 import "./style.css";
 
 const PICTOGRAPHIC = /\p{Extended_Pictographic}/u;
@@ -161,7 +162,7 @@ function VotersDialog(props) {
                   <div class="voters-dialog-voter">
                     <img
                       class="pfp"
-                      src={`https://avatars.rotur.dev/${username}`}
+                      src={avatarUrl(username)}
                       alt=""
                       draggable={false}
                       loading="lazy"

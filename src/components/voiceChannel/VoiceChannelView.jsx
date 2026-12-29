@@ -45,6 +45,8 @@ import {
 import "./voicechannel.css";
 import { Participant } from "./Participant.jsx";
 import { openVoiceChat } from "./voiceChat.js";
+import { avatarUrl, overlayUrl } from "../../core/avatars.js";
+import AvatarImage from "../AvatarImage.jsx";
 
 function StreamVideo(props) {
   let videoEl;
@@ -301,23 +303,29 @@ export function VoiceChannelView(props) {
                     {(u) => (
                       <div class="voice_lobby_avatar y" title={u.username}>
                         <div class="pfpWO">
-                          <img
-                            src={`https://avatars.rotur.dev/${u.username}`}
-                            alt=""
+                          <AvatarImage
+                            src={avatarUrl(u.username, {
+                              serverSrc: props.server?.src ?? props.conn?.src,
+                            })}
                             class={
                               "pfp " +
                               (!state.settings.profileOverlays
                                 ? "overlayless"
                                 : "")
                             }
-                            loading="lazy"
+                            row={null}
                           />
-                          <Show when={state.settings.profileOverlays}>
-                            <img
-                              src={`https://avatars.rotur.dev/.overlay/${u.username}`}
-                              alt=""
+                          <Show
+                            when={
+                              state.settings.profileOverlays &&
+                              overlayUrl(u.username)
+                            }
+                          >
+                            <AvatarImage
+                              src={overlayUrl(u.username)}
                               class="overlay"
-                              loading="lazy"
+                              kind="overlay"
+                              row={null}
                             />
                           </Show>
                         </div>

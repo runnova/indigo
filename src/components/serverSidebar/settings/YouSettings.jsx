@@ -8,6 +8,7 @@ import {
   addAccountWithToken,
 } from "../../../core/accounts";
 import { tempState, logout } from "../../../state";
+import { avatarUrl } from "../../../core/avatars.js";
 import "./yousettings.css";
 import { HiOutlineArrowsRightLeft, HiOutlineXMark } from "solid-icons/hi";
 
@@ -39,10 +40,9 @@ export function YouSettings() {
       <div class="you-header">
         <Show when={currentUsername()}>
           <img
-            src={
-              tempState.conn?.me?.()?.pfp ||
-              `https://avatars.rotur.dev/${currentUsername()}`
-            }
+            src={avatarUrl(currentUsername(), {
+              pfp: tempState.conn?.me?.()?.pfp,
+            })}
             alt={currentUsername()}
             class="you-avatar"
           />
@@ -95,10 +95,7 @@ export function YouSettings() {
               <div class="you-account">
                 <div class="you-account-info">
                   <img
-                    src={
-                      account.pfp ||
-                      `https://avatars.rotur.dev/${account.username}`
-                    }
+                    src={avatarUrl(account.username, { pfp: account.pfp })}
                     alt={account.username}
                     class="you-account-avatar"
                   />

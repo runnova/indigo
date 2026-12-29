@@ -20,6 +20,7 @@ const Dialog = (props) => {
   let select;
   let check;
   let ok;
+  let cancelBtn;
 
   const end = (value) => {
     props.resolve(
@@ -35,20 +36,34 @@ const Dialog = (props) => {
 
   const o = () => ents(props.options);
 
-  const button = (label, fn, primary) => (
-    <button
-      ref={primary ? ok : undefined}
-      type="button"
-      classList={{ pos: !!primary }}
-      onClick={fn}
-    >
-      {label}
-    </button>
-  );
+  let primaryDone = false;
+
+  const button = (label, fn, primary) => {
+    // the first button is the default; `cancelBtn` is the first one after it
+    let ref;
+    if (primary) ref = ok;
+    else if (!primaryDone) ref = cancelBtn;
+    primaryDone = primaryDone || !!primary;
+
+    return (
+      <button
+        ref={ref}
+        type="button"
+        classList={{
+          pos: !!primary,
+          danger: !!primary && !!props.danger,
+        }}
+        onClick={fn}
+      >
+        {label}
+      </button>
+    );
+  };
 
   onMount(() => {
     dialog.showModal();
-    (input || select || ok)?.focus();
+    // destructive dialogs start on Cancel, so a stray Enter doesn't confirm
+    (props.danger ? cancelBtn : input || select || ok)?.focus();
   });
 
   return (
@@ -162,6 +177,27 @@ window.confirm = (a, b) => {
 
     return o.options ? r : r == "ok";
   });
+};
+
+// A destructive yes/no: `makesure({ title, description, confirm: "Delete" })`
+// or `makesure("Are you sure?")`. Resolves true only when confirmed.
+window.makesure = (a, b) => {
+  const o = args(a, b);
+  return show({
+    ...o,
+    danger: true,
+    options: [{ ok: o.confirm ?? "Delete" }, { cancel: o.cancel ?? "Cancel" }],
+  }).then((r) => r === "ok");
+};
+
+// A plain yes/no with a normal (not destructive) primary button:
+// `sure({ title, description, confirm: "Enable" })` resolves true when confirmed.
+window.sure = (a, b) => {
+  const o = args(a, b);
+  return show({
+    ...o,
+    options: [{ ok: o.confirm ?? "OK" }, { cancel: o.cancel ?? "Cancel" }],
+  }).then((r) => r === "ok");
 };
 
 window.ask = (a, v) => {

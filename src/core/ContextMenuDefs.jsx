@@ -42,6 +42,8 @@ import {
   generateQuoteImage,
   canvasToBlob,
 } from "../components/utility/quote-maker.js";
+import { avatarUrl, homeServerHost } from "./avatars.js";
+import { homeProfileUrl } from "./homeServers.js";
 import { addAttachment } from "../components/compose/attachmentStore.js";
 import {
   removeGroup,
@@ -64,6 +66,83 @@ import {
 } from "./dmActions.js";
 import { openTreeDialog } from "../components/utility/treeDialog/TreeDialog.jsx";
 import { openVoiceChat } from "../components/voiceChannel/voiceChat.js";
+import {
+  getServerSlashCommands,
+  requestSlashCommand,
+} from "./slashCommands.js";
+
+const usernameFromEl = (el) => el?.dataset?.username ?? el?.dataset?.user ?? "";
+
+const isAppProvider = (registeredBy) =>
+  typeof registeredBy === "string" &&
+  registeredBy.length > 0 &&
+  registeredBy.toLowerCase() !== "originchats";
+
+const isUsernameOption = (option) =>
+  option?.type === "user" || option?.type === "username";
+
+const composerForTarget = (el) => {
+  const pane = el?.closest?.(".ws-pane-inner");
+  if (pane) return pane.querySelector(".text_box_wrapper");
+  return document.querySelector(".ws-pane-inner.ws-active .text_box_wrapper");
+};
+
+const appCommandIcon = (registeredBy, serverSrc) => {
+  if (registeredBy.startsWith("plugin:")) return HiOutlineCommandLine;
+  return () => (
+    <img
+      src={avatarUrl(registeredBy, { serverSrc })}
+      alt=""
+      style={{
+        width: "1.2em",
+        height: "1.2em",
+        "border-radius": "50%",
+        "object-fit": "cover",
+      }}
+    />
+  );
+};
+
+// Commands apps provide that take just the clicked person's username.
+const memberAppsActions = (el, username) => {
+  const composer = composerForTarget(el);
+  if (!composer) return [];
+
+  const serverSrc = composer.dataset.serverSrc ?? state.current?.server?.src;
+  const commands = getServerSlashCommands(serverSrc)
+    .filter((command) => isAppProvider(command.registeredBy))
+    .filter(
+      (command) =>
+        (command.options ?? []).length === 1 &&
+        isUsernameOption(command.options[0]),
+    )
+    .sort(
+      (a, b) =>
+        a.registeredBy.localeCompare(b.registeredBy) ||
+        a.name.localeCompare(b.name),
+    );
+
+  if (commands.length === 0) return [];
+
+  return [
+    {
+      label: "Apps",
+      icon: HiOutlineCommandLine,
+      actions: commands.map((command) => ({
+        label: `/${command.name} (${command.registeredBy.replace(/^plugin:/, "")})`,
+        icon: appCommandIcon(command.registeredBy, serverSrc),
+        fn: () => {
+          requestSlashCommand({
+            target: composer,
+            src: serverSrc,
+            command,
+            values: { [command.options[0].name]: username },
+          });
+        },
+      })),
+    },
+  ];
+};
 
 const removeServer = (src) => {
   setState("servers", (servers) =>
@@ -309,7 +388,14 @@ SystemContextMenu.init([
             label: "Silent leave",
             icon: HiOutlineTrash,
             color: "#ff99a3",
-            fn: (el) => {
+            fn: async (el) => {
+              const sure = await window.makesure({
+                title: "Leave silently?",
+                description: "Removes the server from your list without telling the server. You'll stay joined on it.",
+                confirm: "Leave",
+              });
+              if (!sure) return;
+
               removeServer(el.dataset.src);
             },
           },
@@ -396,41 +482,61 @@ SystemContextMenu.init([
   },
   {
     "data-context": "member_profile",
-    actions: [
-      {
-        label: "Open DM",
-        icon: HiOutlineChatBubbleLeftRight,
-        fn: (el) => openDm(el.dataset.username),
-      },
-      {
-        label: "View profile",
-        icon: HiOutlineUser,
-        fn: (el) =>
-          window.open("https://rotur.dev/profile/" + el.dataset.username, "_blank"),
-      },
-      {
-        label: "View Raw",
-        icon: HiOutlineInformationCircle,
-        fn: (el) => openTreeDialog("User Information", <HiOutlineUser />,
-          tempState.conn.members().find(c => c.username === el.dataset.username)
-        ),
-      },
-      {
-        label: (el) =>
-          isUserBlocked(el?.dataset?.username) ? "Unblock" : "Block",
-        icon: HiOutlineNoSymbol,
-        color: "#ff99a3",
-        fn: async (el) => {
-          const username = el?.dataset?.username;
-          if (!username) return;
-          if (isUserBlocked(username)) {
-            await unblockUser(username);
-          } else {
-            await blockUser(username);
-          }
+    actions: (el) => {
+      const clickedUsername = usernameFromEl(el);
+      const actions = [
+        {
+          label: "Open DM",
+          icon: HiOutlineChatBubbleLeftRight,
+          fn: (el) => openDm(usernameFromEl(el)),
         },
-      },
-    ],
+        {
+          label: "View profile",
+          icon: HiOutlineUser,
+          fn: (el) => {
+            const username = usernameFromEl(el);
+            if (!username) return;
+            let link;
+            if (homeServerHost(username)) {
+              const member = tempState.conn
+                ?.members?.()
+                ?.find((m) => m.username === username);
+              link = homeProfileUrl(member, username);
+            } else {
+              link = `https://rotur.dev/profile/${encodeURIComponent(username)}`;
+            }
+            if (link) window.open(link, "_blank");
+          },
+        },
+        {
+          label: "View Raw",
+          icon: HiOutlineInformationCircle,
+          fn: (el) => {
+            const username = usernameFromEl(el);
+            openTreeDialog("User Information", <HiOutlineUser />,
+              tempState.conn.members().find(c => c.username === username)
+            );
+          },
+        },
+        ...memberAppsActions(el, clickedUsername),
+        {
+          label: (el) =>
+            isUserBlocked(usernameFromEl(el)) ? "Unblock" : "Block",
+          icon: HiOutlineNoSymbol,
+          color: "#ff99a3",
+          fn: async (el) => {
+            const username = usernameFromEl(el);
+            if (!username) return;
+            if (isUserBlocked(username)) {
+              await unblockUser(username);
+            } else {
+              await blockUser(username);
+            }
+          },
+        },
+      ];
+      return actions;
+    },
   },
   {
     "data-context": "role",
@@ -593,8 +699,15 @@ SystemContextMenu.init([
               if (!msg) return;
 
               try {
+                const member = tempState?.conn
+                  ?.members?.()
+                  ?.find((m) => m.username === msg.user);
+                const pfp = avatarUrl(msg.user, {
+                  pfp: member?.pfp,
+                  serverSrc: state.current?.server?.src,
+                });
                 const canvas = await generateQuoteImage({
-                  pfpUrl: `https://wsrv.nl/?url=https://avatars.rotur.dev/${msg.user}`,
+                  pfpUrl: `https://wsrv.nl/?url=${encodeURIComponent(pfp)}`,
                   content: msg.content,
                   author: msg.user,
                   watermarkText: "Indigo client",
@@ -711,7 +824,14 @@ SystemContextMenu.init([
         label: "Delete message",
         color: "#ff99a3",
         icon: HiOutlineTrash,
-        fn: (el) => {
+        fn: async (el) => {
+          const sure = await window.makesure({
+            title: "Delete message",
+            description: "This message will be deleted for everyone. This can't be undone.",
+            confirm: "Delete",
+          });
+          if (!sure) return;
+
           tempState.conn.send({
             cmd: "message_delete",
             id: el.dataset.id,

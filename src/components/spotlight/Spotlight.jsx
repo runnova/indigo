@@ -5,20 +5,28 @@ import {
   onMount,
   onCleanup,
   For,
-  Show,
-  batch
+  Show
 } from "solid-js";
+import { Dynamic } from "solid-js/web";
 
 import {
   HiOutlineMagnifyingGlass,
   HiOutlineHashtag,
   HiOutlineSpeakerWave,
   HiOutlineChatBubbleLeftRight,
-  HiOutlineServerStack
+  HiOutlineServerStack,
+  HiOutlineCommandLine,
+  HiOutlineCog6Tooth,
+  HiOutlineStar,
+  HiOutlineUser
 } from "solid-icons/hi";
 
 import { state, switchToChannel } from "../../App";
-import { connections, ensureConnected } from "../../core/server_connection.jsx";
+import { connections } from "../../core/server_connection.jsx";
+import { openDm } from "../../core/dmActions.js";
+import { openFavorites } from "../../core/favorites.js";
+import { openSearchPanel } from "../rightSidebar/SearchResultsList.jsx";
+import { openHotkeysDialog } from "../utility/hotkeysDialog/HotkeysDialog.jsx";
 import "./style.css";
 import { buildResults } from "./buildResults.jsx";
 
@@ -59,6 +67,57 @@ function channelIcon(type) {
   if (type === "voice") return HiOutlineSpeakerWave;
   if (type === "forum") return HiOutlineChatBubbleLeftRight;
   return HiOutlineHashtag;
+}
+
+function resultInfo(result) {
+  switch (result.kind) {
+    case "action": {
+      const icon =
+        result.id === "hotkeys"
+          ? HiOutlineCommandLine
+          : result.id === "settings"
+            ? HiOutlineCog6Tooth
+            : result.id === "favorites"
+              ? HiOutlineStar
+              : HiOutlineMagnifyingGlass;
+      return { icon, title: result.title, subtitle: result.subtitle };
+    }
+    case "setting":
+      return {
+        icon: HiOutlineCog6Tooth,
+        title: result.title,
+        subtitle: result.subtitle
+      };
+    case "dm":
+      return {
+        icon: HiOutlineChatBubbleLeftRight,
+        title: result.channel.display_name || result.channel.name,
+        subtitle: result.isGroup ? "Group direct message" : "Direct message"
+      };
+    case "person":
+      return {
+        icon: HiOutlineUser,
+        title: result.user.display_name || result.user.username,
+        subtitle: result.user.display_name
+          ? `@${result.user.username}`
+          : result.server.name || result.server.src
+      };
+    case "channel":
+      return {
+        icon: channelIcon(result.channel.type),
+        title: result.channel.display_name || result.channel.name,
+        subtitle: result.server.name || result.server.src
+      };
+    case "server":
+      return {
+        icon: HiOutlineServerStack,
+        title: result.server.name || result.server.src,
+        subtitle: result.server.src,
+        avatar: result.server.icon || null
+      };
+    default:
+      return { icon: HiOutlineMagnifyingGlass, title: "", subtitle: "" };
+  }
 }
 
 export function collectServerEntries() {
@@ -103,17 +162,6 @@ export default function Spotlight(props) {
     setOpen(true);
     setActiveIndex(0);
     queueMicrotask(() => inputRef?.focus());
-
-    for (const server of state.servers) {
-      if (connections.has(server.src)) continue;
-
-      ensureConnected(
-        server,
-        tempState.rotur?.token
-          ? { roturToken: tempState.rotur.token }
-          : { crackedUser: { username: "guest", password: "guest" } }
-      );
-    }
   }
 
   openSpotlight = show;
@@ -144,15 +192,46 @@ export default function Spotlight(props) {
 
   const results = createMemo(() => buildResults(query().trim()));
 
+  const sections = createMemo(() => {
+    const r = results();
+    return [
+      { title: "Actions", items: r.actionResults },
+      { title: "Settings", items: r.settingResults },
+      { title: "Direct messages", items: r.dmResults },
+      { title: "People", items: r.peopleResults },
+      { title: "Channels", items: r.channelResults },
+      { title: "Servers", items: r.serverResults }
+    ].filter((section) => section.items.length > 0);
+  });
+
   const flatResults = createMemo(() => {
-    const { serverResults, channelResults } = results();
-    return [...channelResults, ...serverResults];
+    const r = results();
+    return [
+      ...r.actionResults,
+      ...r.settingResults,
+      ...r.dmResults,
+      ...r.peopleResults,
+      ...r.channelResults,
+      ...r.serverResults
+    ];
   });
 
   createEffect(() => {
     flatResults();
     setActiveIndex(0);
   });
+
+  function runAction(id) {
+    if (id === "hotkeys") {
+      openHotkeysDialog();
+    } else if (id === "settings") {
+      props.onOpenSettings?.("general");
+    } else if (id === "search") {
+      openSearchPanel();
+    } else if (id === "favorites") {
+      openFavorites();
+    }
+  }
 
   function selectResult(result) {
     if (!result) return;
@@ -163,13 +242,32 @@ export default function Spotlight(props) {
       return;
     }
 
-    if (result.kind === "channel") {
-      switchToChannel(result.server, result.channel.name);
-    } else {
-      switchToChannel(result.server, null);
-    }
-
     close();
+
+    switch (result.kind) {
+      case "action":
+        runAction(result.id);
+        break;
+      case "setting":
+        props.onOpenSettings?.(result.page);
+        break;
+      case "dm":
+        switchToChannel(result.server.src, result.channel.name);
+        break;
+      case "person":
+        void openDm(result.user.username);
+        break;
+      case "server":
+        switchToChannel(result.server.src, null);
+        break;
+      default:
+        if (result.channel) {
+          switchToChannel(result.server.src, result.channel.name);
+        } else {
+          switchToChannel(result.server.src, null);
+        }
+        break;
+    }
   }
 
   function onKeyDown(e) {
@@ -193,6 +291,36 @@ export default function Spotlight(props) {
     el?.scrollIntoView({ block: "nearest" });
   });
 
+  function ResultRow(rowProps) {
+    const result = () => rowProps.result;
+    const index = () => flatResults().indexOf(result());
+    const info = () => resultInfo(result());
+
+    return (
+      <button
+        class={`spotlight_result ${activeIndex() === index() ? "active" : ""}`}
+        data-index={index()}
+        onMouseEnter={() => setActiveIndex(index())}
+        onClick={() => selectResult(result())}
+      >
+        <Show
+          when={info().avatar}
+          fallback={
+            <Dynamic component={info().icon} class="spotlight_result_icon" />
+          }
+        >
+          <img src={info().avatar} alt="" class="spotlight_result_avatar" />
+        </Show>
+        <div class="spotlight_result_text">
+          <span class="spotlight_result_title">{info().title}</span>
+          <Show when={info().subtitle}>
+            <span class="spotlight_result_sub">{info().subtitle}</span>
+          </Show>
+        </div>
+      </button>
+    );
+  }
+
   return (
     <Show when={open()}>
       <div class="spotlight_overlay" onClick={close}>
@@ -206,7 +334,7 @@ export default function Spotlight(props) {
               ref={inputRef}
               type="text"
               class="spotlight_input"
-              placeholder="Search servers and channels…"
+              placeholder="Search servers, channels, people and settings…"
               value={query()}
               onInput={(e) => setQuery(e.currentTarget.value)}
               onKeyDown={onKeyDown}
@@ -225,69 +353,16 @@ export default function Spotlight(props) {
                 </div>
               }
             >
-              <Show when={results().channelResults.length > 0}>
-                <div class="spotlight_sectionlabel">Channels</div>
-                <For each={results().channelResults}>
-                  {(result) => {
-                    const index = () => flatResults().indexOf(result);
-                    const Icon = channelIcon(result.channel.type);
-
-                    return (
-                      <button
-                        class={`spotlight_result ${activeIndex() === index() ? "active" : ""}`}
-                        data-index={index()}
-                        onMouseEnter={() => setActiveIndex(index())}
-                        onClick={() => selectResult(result)}
-                      >
-                        <Icon class="spotlight_result_icon" />
-                        <div class="spotlight_result_text">
-                          <span class="spotlight_result_title">
-                            {result.channel.display_name || result.channel.name}
-                          </span>
-                          <span class="spotlight_result_sub">
-                            {result.server.name || result.server.src}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  }}
-                </For>
-              </Show>
-
-              <Show when={results().serverResults.length > 0}>
-                <div class="spotlight_sectionlabel">Servers</div>
-                <For each={results().serverResults}>
-                  {(result) => {
-                    const index = () => flatResults().indexOf(result);
-
-                    return (
-                      <button
-                        class={`spotlight_result ${activeIndex() === index() ? "active" : ""}`}
-                        data-index={index()}
-                        onMouseEnter={() => setActiveIndex(index())}
-                        onClick={() => selectResult(result)}
-                      >
-                        <Show
-                          when={result.server.icon}
-                          fallback={<HiOutlineServerStack class="spotlight_result_icon" />}
-                        >
-                          <img
-                            src={result.server.icon}
-                            alt=""
-                            class="spotlight_result_avatar"
-                          />
-                        </Show>
-                        <div class="spotlight_result_text">
-                          <span class="spotlight_result_title">
-                            {result.server.name || result.server.src}
-                          </span>
-                          <span class="spotlight_result_sub">{result.server.src}</span>
-                        </div>
-                      </button>
-                    );
-                  }}
-                </For>
-              </Show>
+              <For each={sections()}>
+                {(section) => (
+                  <>
+                    <div class="spotlight_sectionlabel">{section.title}</div>
+                    <For each={section.items}>
+                      {(result) => <ResultRow result={result} />}
+                    </For>
+                  </>
+                )}
+              </For>
             </Show>
           </div>
         </div>

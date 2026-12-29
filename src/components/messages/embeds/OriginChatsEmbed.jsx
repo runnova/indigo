@@ -3,6 +3,7 @@ import { createResource, Show } from "solid-js";
 import { Message } from "../message";
 import { formatDateTime } from "../../../core/formatTimestamp.js";
 import { state } from "../../../App";
+import { avatarUrl } from "../../../core/avatars.js";
 
 const MESSAGE_URL =
   /^https?:\/\/originchats\.com\/message\/([^/]+)\/([^/]+)\/([^/?#]+)\/?$/;
@@ -49,7 +50,10 @@ export function OriginChatsEmbed(props) {
           const username = m?.user ?? m?.author?.username ?? m?.author?.user ?? "Unknown";
           const content = m?.content ?? m?.text ?? "";
           const timestamp = m?.timestamp ?? m?.created_at ?? m?.date ?? Date.now() / 1000;
-          const avatar = m?.avatar ?? `https://avatars.rotur.dev/${username}`;
+          const avatar = avatarUrl(username, {
+            pfp: m?.avatar,
+            serverSrc: match()?.[1],
+          });
 
           return (
             <div class="originchats_embed_message">
@@ -57,6 +61,7 @@ export function OriginChatsEmbed(props) {
                 id={messageId}
                 username={username}
                 avatar={avatar}
+                serverSrc={match()?.[1]}
                 content={content}
                 timeRaw={timestamp * 1000}
                 time={formatDateTime(timestamp * 1000)}

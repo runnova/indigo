@@ -1,6 +1,7 @@
 import { createSignal, createEffect, createMemo, For, Show } from "solid-js";
 import { Message } from "../messages/message";
 import { formatTime } from "../../core/formatTimestamp.js";
+import { avatarUrl } from "../../core/avatars.js";
 import { HiOutlineXMark } from "solid-icons/hi";
 import SearchBox from "../utility/SearchBox.jsx";
 import {
@@ -335,7 +336,7 @@ export default function SearchResultsList(props) {
                 }
               }}
               username={msg.user}
-              avatar={`https://avatars.rotur.dev/${msg.user}`}
+              avatar={avatarUrl(msg.user, { serverSrc: props.conn?.src })}
               content={msg.content}
               edited={msg.edited}
               edited_at={msg.edited_at}

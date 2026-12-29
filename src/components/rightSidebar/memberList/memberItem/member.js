@@ -8,6 +8,7 @@ import {
 import { tempState, presenceStore } from "../../../../App";
 import { parseMarkdown } from "../../../messages/ParseMarkdown";
 import openable from "../../../../lib/openable.json";
+import { avatarUrl, overlayUrl } from "../../../../core/avatars.js";
 
 export function createMember(props) {
   const member = () => props.user;
@@ -67,16 +68,11 @@ export function createMember(props) {
 
   const avatar = () =>
     withPfpVersion(
-      member()?.pfp ||
-        `https://avatars.rotur.dev/${member().username}`
+      avatarUrl(member(), { serverSrc: props.serverSrc })
     );
 
-  const overlay = () => {
-    const value = member()?.overlay;
-    return typeof value === "string" && /^https?:\/\//.test(value)
-      ? value
-      : `https://avatars.rotur.dev/.overlay/${member().username}`;
-  };
+  const overlay = () =>
+    overlayUrl(member()?.username ?? member()?.name, member()?.overlay);
 
   const clients = () =>
     (props.user.clients ?? []).map((item) => {

@@ -6,7 +6,9 @@ import {
   HiOutlineVideoCamera,
 } from "solid-icons/hi";
 import { setUserMuted, setUserVolume } from "../../core/voiceClient";
+import { avatarUrl, overlayUrl } from "../../core/avatars.js";
 import { StatusDot } from "./VoiceChannelView";
+import AvatarImage from "../AvatarImage.jsx";
 
 export function Participant(props) {
   const p = () => props.participant ?? {};
@@ -49,18 +51,17 @@ export function Participant(props) {
     >
       <div class="voice_participant_card y">
         <div class="pfpWO">
-          <img
-            src={`https://avatars.rotur.dev/${username()}`}
-            alt=""
+          <AvatarImage
+            src={avatarUrl(username())}
             class={"pfp " + (!props.renderOverlay ? "overlayless" : "")}
-            loading="lazy"
+            row={null}
           />
-          <Show when={props.renderOverlay}>
-            <img
-              src={`https://avatars.rotur.dev/.overlay/${username()}`}
-              alt=""
+          <Show when={props.renderOverlay && overlayUrl(username())}>
+            <AvatarImage
+              src={overlayUrl(username())}
               class="overlay"
-              loading="lazy"
+              kind="overlay"
+              row={null}
             />
           </Show>
         </div>

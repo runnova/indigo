@@ -7,6 +7,7 @@ import {
   serverEmojis,
   patchConnectionMembers,
 } from "./core/server_connection.jsx";
+import { setActiveServerSrcResolver } from "./core/avatars.js";
 
 export const [emojiPicker, setEmojiPicker] = createStore({
   open: false,
@@ -67,12 +68,15 @@ export const defaultState = {
     richPresence: false,
     showSendButton: true,
     pingSound: "triangle",
+    osNotifications: true,
     quickReactions: "👍, ❤️, 😂, 🎉, 👎",
     autoReplyOnPing: false,
     showUnreadAmounts: true,
     autoApplyUpdates: false,
     disableClientCache: false,
     smoothMessageActions: false,
+    animatedAvatars: "hover",
+    animatedOverlays: "hover",
     parsemdinstatuses: false,
     blocklists: []
   },
@@ -296,6 +300,8 @@ const dispose = createRoot((dispose) => {
 
 window.tempState = tempState;
 window.state = state;
+
+setActiveServerSrcResolver(() => state.current?.server?.src);
 
 export const [socketReady, setSocketReady] = createSignal(false);
 export const [presenceStore, setPresenceStore] = createStore({});

@@ -20,6 +20,7 @@ import { switchToChannel, openMessageLink } from "../../state.js";
 import { customEmojiUrl, customStickerUrl } from "../../core/emojiUrls.js";
 import { openEmojiContextMenu } from "../../core/emojiContextMenu.js";
 import { HiOutlineHashtag } from "solid-icons/hi";
+import { avatarUrl } from "../../core/avatars.js";
 
 const markdownCache = new Map();
 
@@ -60,6 +61,12 @@ function resolveMention(id) {
     username: member.username,
     displayName: member.nickname || member.username || id,
   };
+}
+
+function resolveMentionAvatar(username) {
+  const members = tempState?.conn?.members?.() ?? [];
+  const pfp = members.find((m) => m.username === username)?.pfp;
+  return avatarUrl(username, { pfp });
 }
 
 export function Embed(props) {
@@ -736,7 +743,7 @@ function renderToken(token, depth = 0) {
         >
           @
           <img
-            src={`https://avatars.rotur.dev/${username}`}
+            src={resolveMentionAvatar(username)}
             alt=""
             class="pfp"
             loading="lazy"

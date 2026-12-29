@@ -216,7 +216,7 @@
 
     &.expanded {
         flex-direction: row !important;
-        & > *:has(.add_server) {
+        & > *:has(.server_bar_button) {
             height: 53px;
         }
     }
@@ -277,7 +277,7 @@
             background-color: var(--bg-three);
         }
 
-        &:has(.add_server) {
+        &:has(.server_bar_button) {
             background-color: var(--bg-three);
             height: auto;
         }
@@ -336,7 +336,7 @@
         height: 18px;
     }
 
-    &:has(.add_server) {
+    &:has(.server_bar_button) {
         background-color: var(--bg-three);
     }
     &:has(.legit_add_server) {
@@ -354,7 +354,7 @@
         border-radius: var(--br-mid);
         transition: border-radius 0.3s cubic-bezier(0.075, 0.82, 0.165, 1);
 
-        &.add_server {
+        &.server_bar_button {
             transform: scale(0.5);
         }
     }
@@ -2682,14 +2682,17 @@ img.big_emoji {
         position: absolute;
         top: -11px;
         right: -7px;
-        background-color: var(--hl-one);
-        padding: 4px;
+        background-color: var(--danger);
+        color: #fff;
+        padding: 0 5px;
         border-radius: var(--br-big);
         display: flex;
-        height: 1em;
-        width: 1em;
+        height: 1.2em;
+        min-width: 1.2em;
+        line-height: 1;
         align-items: center;
         font-size: small;
+        font-weight: 600;
         justify-content: center;
     }
 

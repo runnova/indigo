@@ -1,3 +1,5 @@
+importScripts('notification-sw.js');
+
 const CACHE_NAME = 'app-cache-v1';
 
 const STRATEGY = 'cache-first';
@@ -20,7 +22,12 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        Promise.all(
+          keys
+            // notification-sw.js keeps its push state in its own cache.
+            .filter((k) => k !== CACHE_NAME && k !== 'indigo-push')
+            .map((k) => caches.delete(k))
+        )
       )
       .then(() => self.clients.claim())
   );

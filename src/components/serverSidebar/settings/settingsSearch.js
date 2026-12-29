@@ -41,12 +41,18 @@ const select = (page, setting, title, desc, options, keywords = []) => ({
 });
 
 export const SETTINGS_SEARCH_ITEMS = [
+  // General: Notifications
+  select("general", "pingSound", "Ping sound", "Choose what plays when you're mentioned or pinged.", PING_SOUND_OPTIONS.map((option) => ({ value: option.value, label: option.label })), ["notification", "sound", "ping"]),
+  checkbox("general", "osNotifications", "Desktop notifications", "Show desktop notifications for mentions and direct messages.", ["notification", "notifications", "os", "desktop", "push", "alerts"]),
+  checkbox("general", "showUnreadAmounts", "Show unread counts in channel list", "Show the unread message count instead of a dot.", ["unread", "badge"]),
+
   // General: Chat
-  checkbox("general", "showSendButton", "Show a send button", "Shows a button you can click to send messages.", ["composer"]),
   checkbox("general", "sendTypingStatus", "Send typing", "Turn this off and nobody knows you are typing.", ["typing"]),
+
+  // General: Cosmetics
+  checkbox("general", "showSendButton", "Show a send button", "Shows a button you can click to send messages.", ["composer"]),
   checkbox("general", "twemoji", "Twemoji", "Use twemoji instead of system emojis.", ["emoji", "emojis"]),
   input("general", "quickReactions", "Quick reactions", "Emojis to show as quick reactions (comma-separated).", ["reactions", "emoji"]),
-  select("general", "pingSound", "Ping sound", "Choose what plays when you're mentioned or pinged.", PING_SOUND_OPTIONS.map((option) => ({ value: option.value, label: option.label })), ["notification", "sound", "ping"]),
   checkbox("general", "parseMarkdown", "Parse markdown in messages", "Control all markdown rendering (emojis and inline attachments too).", ["markdown", "embeds", "formatting"]),
   checkbox("general", "parsemdinstatuses", "Parse markdown in status texts", "Let statuses use rich markdown (allows videos and images).", ["status", "markdown"]),
   checkbox("general", "messageLogger", "Message logger", "Display deleted messages in red instead of removing them.", ["deleted", "logs"]),
@@ -67,7 +73,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     { value: "utc", label: "UTC (12-hour)" },
     { value: "unix", label: "Unix timestamp" },
   ], ["time", "clock", "date"]),
-  checkbox("general", "showUnreadAmounts", "Show unread counts in channel list", "Show the unread message count instead of a dot.", ["unread", "badge"]),
   { ...select("general", "showNicknames", "Show Nicknames", "How nicknames are displayed.", [
     { value: "nickname", label: "Nickname" },
     { value: "nickname_username", label: "Nickname (Username)" },
@@ -78,6 +83,16 @@ export const SETTINGS_SEARCH_ITEMS = [
 
   // General: Animations
   checkbox("general", "smoothMessageActions", "Animate the message actions bar", "Smooth the action bar moving on message hover.", ["actions", "hover"]),
+  select("general", "animatedAvatars", "Animated avatars", "Play moving avatars always, once then while their row is hovered, or never.", [
+    { value: "always", label: "Always" },
+    { value: "hover", label: "When row is hovered" },
+    { value: "off", label: "Off" },
+  ], ["avatar", "avatars", "gif", "animations", "hover"]),
+  select("general", "animatedOverlays", "Animated overlays", "Play moving avatar overlays always, once then while their row is hovered, or never.", [
+    { value: "always", label: "Always" },
+    { value: "hover", label: "When row is hovered" },
+    { value: "off", label: "Off" },
+  ], ["overlay", "overlays", "avatar", "gif", "animations", "hover"]),
   checkbox("general", "reducedMotion", "Disable animations", "Turn off all transitions and animations.", ["motion", "animations"]),
 
   // Client

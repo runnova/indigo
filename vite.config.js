@@ -15,7 +15,8 @@ export default defineConfig(({ command }) => {
         registerType: "autoUpdate",
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          globIgnores: ["**/version.json"]
+          globIgnores: ["**/version.json"],
+          importScripts: ["notification-sw.js"]
         },
         manifest: {
           id: base,

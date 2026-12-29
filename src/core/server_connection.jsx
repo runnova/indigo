@@ -3,9 +3,12 @@ import { createSignal } from "solid-js";
 import { state, setState, setUnreads, setLoaded, unreads, isDmsServer } from "../App";
 import { createStore, reconcile, produce } from "solid-js/store";
 import { getAccounts, switchAccount } from "./accounts";
+import { avatarUrl } from "./avatars.js";
 import { readServerCache, writeServerCache } from "./storage/serverCache.js";
 import { isMessagePing } from "./messagePings.js";
 import { playPingSound } from "./pingSound.js";
+import { notifyForMessage } from "./osNotifications.js";
+import { syncPushOwners } from "./pushNotifications.js";
 
 export const [serverEmojis, setServerEmojis] = createStore({});
 export const [serverStickers, setServerStickers] = createStore({});
@@ -29,6 +32,7 @@ export const ROTUR_PERMISSIONS = [
   "friends:cancel",
   "status:update",
   "notifications:view",
+  "notifications:receive",
   "validators:generate",
   "signing:keys",
   "signing:private",
@@ -179,8 +183,7 @@ function showSigninDialog() {
 
         const avatar = document.createElement("img");
         avatar.className = "rotur-account-avatar";
-        avatar.src =
-          account.pfp || `https://avatars.rotur.dev/${account.username}`;
+        avatar.src = avatarUrl(account.username, { pfp: account.pfp });
         avatar.alt = account.username || "Account";
 
         const name = document.createElement("span");
@@ -1212,11 +1215,13 @@ function handlePacketInner(connection, packet) {
             src: info.src,
             name: info.name,
             icon: info.icon,
+            owner: info.owner,
             unreads_http: unreadsHttp,
           },
         ]);
       } else {
         setState("servers", serverIdx, "unreads_http", unreadsHttp);
+        setState("servers", serverIdx, "owner", info.owner);
       }
 
       connection.state.serverInfo = {
@@ -1231,6 +1236,9 @@ function handlePacketInner(connection, packet) {
       };
 
       connection.state.status = "authenticating";
+
+      // A server's owner is who Rotur lets push for it, so tell push about new owners.
+      void syncPushOwners();
 
       syncActive(connection);
 
@@ -1552,6 +1560,11 @@ function handlePacketInner(connection, packet) {
         connection.mode === "active" &&
         connection.src === state.current.server?.src &&
         channelName === state.current.channel;
+
+      const pinged =
+        isDmsServer(connection.src) ||
+        isMessagePing(message, me, connection.state.roles);
+
       if (openHere) {
         sendOn(connection, { cmd: "unreads_ack", channel: channelName });
         if (unreads.servers?.[connection.src]?.[channelName]) {
@@ -1561,14 +1574,28 @@ function handlePacketInner(connection, packet) {
             ping_count: 0,
           }));
         }
+        if (document.hidden && pinged) {
+          notifyForMessage(message, {
+            src: connection.src,
+            channel: channelName,
+            me,
+            roles: connection.state.roles,
+            channels: connection.state.channels,
+          });
+        }
         break;
       }
 
-      const pinged =
-        isDmsServer(connection.src) ||
-        isMessagePing(message, me, connection.state.roles);
-
-      if (pinged) playPingSound();
+      if (pinged) {
+        playPingSound();
+        notifyForMessage(message, {
+          src: connection.src,
+          channel: channelName,
+          me,
+          roles: connection.state.roles,
+          channels: connection.state.channels,
+        });
+      }
 
       if (!unreads.servers?.[connection.src]) {
         setUnreads("servers", connection.src, {});

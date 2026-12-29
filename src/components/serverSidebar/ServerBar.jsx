@@ -589,7 +589,7 @@ export default function ServerBar(props) {
         >
           <img
             src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' height='24px' viewBox='0 -960 960 960' width='24px' fill='%233DA35D'%3E%3Cpath d='M440-440H240q-17 0-28.5-11.5T200-480q0-17 11.5-28.5T240-520h200v-200q0-17 11.5-28.5T480-760q17 0 28.5 11.5T520-720v200h200q17 0 28.5 11.5T760-480q0 17-11.5 28.5T720-440H520v200q0 17-11.5 28.5T480-200q-17 0-28.5-11.5T440-240v-200Z'/%3E%3C/svg%3E"
-            class="server_icon add_server legit_add_server"
+            class="server_icon server_bar_button legit_add_server"
           />
           <Show when={props.expanded}>
             <span class="server_name">Add Server</span>
@@ -597,12 +597,16 @@ export default function ServerBar(props) {
         </div>
 
         <div
-          class="server_single"
+          class={`server_single ${props.expanded ? "server_single--expanded" : ""}`}
           onClick={() => openFavorites()}
           data-tooltip={"Favorite channels: CTRL + SHIFT + F"}
-          data-tooltip-position={props.expanded ? "top" : "right"}
+          data-tooltip-position="right"
         >
-          <HiOutlineStar class="add_server" />
+          <HiOutlineStar class="server_bar_button" />
+
+          <Show when={props.expanded}>
+            <span class="server_name">Favorite channels</span>
+          </Show>
         </div>
         <div className="fill" style={{"min-height": "5em"}}></div>
         <div className={`floatbox y ${props.expanded ? "expanded" : ""}`}>
@@ -613,28 +617,25 @@ export default function ServerBar(props) {
           data-tooltip={"Spotlight: CTRL + /"}
           data-tooltip-position={props.expanded ? "top" : "right"}
         >
-          <HiOutlineMagnifyingGlass class="add_server" />
+          <HiOutlineMagnifyingGlass class="server_bar_button" />
         </div>
         <div
-          class={`server_single ${props.expanded ? "server_single--expanded" : ""}`}
+          class="server_single"
           onClick={() => props.onOpenManage?.()}
-          data-tooltip="Manage Servers"
-          data-tooltip-position="right"
+          data-tooltip={"Manage servers"}
+          data-tooltip-position={props.expanded ? "top" : "right"}
         >
-          <HiOutlineServerStack class="add_server manage_server_btn" />
-          <Show when={props.expanded}>
-            <span class="server_name">Manage Servers</span>
-          </Show>
+          <HiOutlineServerStack class="server_bar_button" />
         </div>
         <Show when={outdated()}>
           <div
             class="server_single"
             onClick={() => showSettings("about")}
-            style={{ "margin-top": "auto", color: "var(--danger)" }}
+            style={{color: "var(--danger)" }}
             data-tooltip={"OLD INDIGO VERSION: Im old and I need updates."}
             data-tooltip-position={props.expanded ? "top" : "right"}
           >
-            <HiOutlineExclamationTriangle class="add_server" />
+            <HiOutlineExclamationTriangle class="server_bar_button" />
           </div>
         </Show>
         <div
@@ -643,7 +644,7 @@ export default function ServerBar(props) {
           data-tooltip-position={props.expanded ? "top" : "right"}
           onClick={() => showSettings("general")}
         >
-          <HiOutlineAdjustmentsHorizontal class="add_server" />
+          <HiOutlineAdjustmentsHorizontal class="server_bar_button" />
         </div>
       </div>
         </div>

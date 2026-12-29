@@ -2,6 +2,8 @@ import { createSignal, createEffect, on, onCleanup, batch } from "solid-js";
 import { state, tempState } from "../App";
 import { playPingSound } from "./pingSound.js";
 import { isMessagePing } from "./messagePings.js";
+import { notifyForMessage } from "./osNotifications.js";
+import { isDmsServer } from "../state.js";
 import { verifyMessage, signingUrlsFor, serverSignsMessages } from "./useMessageSigning.js";
 import { executeHook } from "./addons/AddonsSystem.jsx";
 import { isEncryptedServer, isSealedMessage, openIncoming } from "./e2ee.js";
@@ -626,11 +628,24 @@ export function createChannelMessages({
     if (!incomingMessage || incomingMessage.id == null) return;
 
     const myName = me();
-    if (myName) {
-      const myMe = { ...tempState?.conn?.me?.(), username: myName };
-      if (isMessagePing(incomingMessage, myMe, tempState?.conn?.roles?.())) {
-        playPingSound();
-      }
+    const myMe = myName
+      ? { ...tempState?.conn?.me?.(), username: myName }
+      : null;
+    const pinged = !!(
+      myMe && isMessagePing(incomingMessage, myMe, tempState?.conn?.roles?.())
+    );
+    if (pinged) playPingSound();
+
+    // The channel is open but the window is in the background.
+    const src = serverSrc();
+    if (document.hidden && (pinged || isDmsServer(src))) {
+      notifyForMessage(incomingMessage, {
+        src,
+        channel: channel(),
+        me: myMe,
+        roles: tempState?.conn?.roles?.(),
+        channels: tempState?.conn?.channels?.(),
+      });
     }
 
     // The newest page on its way carries this message, in its own place.

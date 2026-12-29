@@ -3,6 +3,7 @@ import { executeHook } from "./addons/AddonsSystem.jsx";
 import { getConnectionView } from "./server_connection.jsx";
 import { isEncryptedServer, sealOutgoing, withPlainUploads } from "./e2ee.js";
 import { uploadFile } from "../components/compose/attachmentStore.js";
+import { isHomeserverAccount } from "./avatars.js";
 
 const SIGNING_URL_WAIT_MS = 8000;
 const SKEW_LIMIT_S = 300;
@@ -240,9 +241,23 @@ function warnNoSigningPermission(error) {
   });
 }
 
+/**
+ * Only Rotur accounts sign. Accounts from other home servers (and server-local
+ * accounts) are marked `cracked`: the server ignores proof fields for them and
+ * stores what they send as unsigned, so don't try to sign for them.
+ */
+export function canSign(src = currentSrc(), kind = "message") {
+  const me = viewFor(src)?.me?.();
+  if (!me || me.cracked || isHomeserverAccount(me.username)) return false;
+  return (
+    hasCapability(`${kind}_signatures_v2`, src) ||
+    hasCapability(`${kind}_signatures_v1`, src)
+  );
+}
+
 async function dispatch(payload, kind, signFn, src = currentSrc()) {
   checkStillOn(src);
-  if (hasCapability(`${kind}_signatures_v2`, src) || hasCapability(`${kind}_signatures_v1`, src)) {
+  if (canSign(src, kind)) {
     try {
       payload = await signFn(getServerTime(), signingUrlFor(src));
     } catch (error) {

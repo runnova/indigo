@@ -13,6 +13,7 @@ import ServersPage from "./ServersPage.jsx";
 import { importFromOriginChats } from "./transfer.js";
 import { GROUP_COLORS, genId } from "../serverSidebar/groups.js";
 import { notify } from "../utility/notifications/Notifications.jsx";
+import { avatarUrl } from "../../core/avatars.js";
 import "./onboarding.css";
 
 const BASE = import.meta.env.BASE_URL;
@@ -116,9 +117,9 @@ function MemberCardPreview(props) {
   const displayName = () =>
     me()?.display_name || user()?.display_name || username();
   const avatar = () =>
-    me()?.pfp ||
-    user()?.pfp ||
-    `https://avatars.rotur.dev/${encodeURIComponent(username())}`;
+    avatarUrl(username(), {
+      pfp: me()?.pfp || user()?.pfp,
+    });
 
   return (
     <div class="onboarding_preview">

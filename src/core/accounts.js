@@ -1,6 +1,7 @@
 
 import { state } from "../state";
 import { fetchBlockedUsers } from "./blocked";
+import { avatarUrl } from "./avatars.js";
 import {
   setItem,
   removeItem,
@@ -104,7 +105,7 @@ export function saveAccount({ username, pfp, data }) {
 
   const entry = {
     username: cleanName,
-    pfp: pfp || `https://avatars.rotur.dev/${cleanName}`,
+    pfp: avatarUrl(cleanName, { pfp }),
     userId:
       data?.user?.id ??
       (existingIdx >= 0 ? accounts[existingIdx].userId : undefined),
@@ -201,10 +202,9 @@ export function syncCurrentAccount() {
   const username = roturUser?.username;
   if (!username) return getAccounts();
 
-  const pfp =
-    roturUser?.pfp ||
-    roturUser?.avatar ||
-    `https://avatars.rotur.dev/${username}`;
+  const pfp = avatarUrl(username, {
+    pfp: roturUser?.pfp || roturUser?.avatar,
+  });
 
   return saveAccount({ username, pfp, data });
 }

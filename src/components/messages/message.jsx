@@ -11,6 +11,8 @@ import {
 import { openFile } from "../../core/e2ee.js";
 import { tempState, state, setState, setPreview } from "../../App.jsx";
 import { openPopout } from "../rightSidebar/memberList/popout.jsx";
+import { avatarUrl, isHomeserverAccount, overlayUrl } from "../../core/avatars.js";
+import AvatarImage from "../AvatarImage.jsx";
 import { parseMarkdown, Embed } from "./ParseMarkdown.jsx";
 import { twemojiUrl } from "./twemoji.js";
 import {
@@ -44,16 +46,20 @@ const roleIconCache = new WeakMap();
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const findMember = (username) => {
-  const members = tempState?.conn?.members?.();
-  if (!members) return null;
-  let index = memberIndexCache.get(members);
-  if (!index) {
-    index = new Map();
-    for (const m of members) index.set(m.username, m);
-    memberIndexCache.set(members, index);
+const findMember = (username, conn) => {
+  for (const source of [conn, tempState?.conn]) {
+    const members = source?.members?.();
+    if (!members?.length) continue;
+    let index = memberIndexCache.get(members);
+    if (!index) {
+      index = new Map();
+      for (const m of members) index.set(m.username, m);
+      memberIndexCache.set(members, index);
+    }
+    const found = index.get(username);
+    if (found) return found;
   }
-  return index.get(username) ?? null;
+  return null;
 };
 
 const computeRoleIcon = (member, roles) => {
@@ -401,7 +407,7 @@ export function Message(props) {
     ? { ...props.reply, username: props.reply.user }
     : null;
 
-  const member = !props.webhook ? findMember(props.username) : null;
+  const member = !props.webhook ? findMember(props.username, props.conn) : null;
   const gradient = member?.gradient;
 
   const [editValue, setEditValue] = createSignal("");
@@ -513,7 +519,14 @@ export function Message(props) {
     props.username;
 
   const displayAvatar = () =>
-    props.alias?.avatar || props.webhook?.avatar || props.avatar;
+    props.alias?.avatar ||
+    props.webhook?.avatar ||
+    avatarUrl(props.username, {
+      pfp: member?.pfp ?? props.avatar,
+      serverSrc: props.serverSrc,
+    });
+
+  const overlaySrc = () => overlayUrl(props.username, member?.overlay);
 
   const usernameStyle = () => {
     if (props.webhook) return {};
@@ -634,7 +647,10 @@ export function Message(props) {
                     <>
                       <div class="reply_author x">
                         <img
-                          src={`https://avatars.rotur.dev/${props.interaction.username}`}
+                          src={avatarUrl(props.interaction.username, {
+                            pfp: findMember(props.interaction.username, props.conn)?.pfp,
+                            serverSrc: props.serverSrc,
+                          })}
                           alt=""
                           class="pfp"
                           loading="lazy"
@@ -654,7 +670,10 @@ export function Message(props) {
                     onClick={(e) => openPopout(replyUser, e.currentTarget)}
                   >
                     <img
-                      src={`https://avatars.rotur.dev/${replyUser.user}`}
+                      src={avatarUrl(replyUser.user, {
+                        pfp: findMember(replyUser.user, props.conn)?.pfp,
+                        serverSrc: props.serverSrc,
+                      })}
                       alt=""
                       class="pfp"
                       loading="lazy"
@@ -692,21 +711,18 @@ export function Message(props) {
                       props.webhook ? null : openPopout(props, e.currentTarget)
                     }
                   >
-                    <img
+                    <AvatarImage
                       src={displayAvatar()}
-                      alt=""
                       class={`pfp ${!props.renderOverlay ? "overlayless" : ""}`}
-                      loading="lazy"
-                      decoding="async"
+                      row=".message_single"
                     />
 
-                    <Show when={props.renderOverlay && !props.webhook}>
-                      <img
-                        src={`https://avatars.rotur.dev/.overlay/${props.username}`}
-                        alt=""
+                    <Show when={props.renderOverlay && !props.webhook && overlaySrc()}>
+                      <AvatarImage
+                        src={overlaySrc()}
                         class="overlay"
-                        loading="lazy"
-                        decoding="async"
+                        kind="overlay"
+                        row=".message_single"
                       />
                     </Show>
                   </div>
@@ -729,6 +745,7 @@ export function Message(props) {
                       class={`username ${props.webhook ? "webhook" : ""}`}
                       data-context="member_profile"
                       data-user={props.username}
+                      data-username={props.username}
                       style={usernameStyle()}
                       onClick={(e) =>
                         !props.webhook && openPopout(props, e.currentTarget)
@@ -756,7 +773,11 @@ export function Message(props) {
                         signed() !== "verified" &&
                         signed() !== "pending" &&
                         signed() !== "unavailable" &&
-                        !props.webhook
+                        !props.webhook &&
+                        // Only Rotur accounts sign, so there is nothing to
+                        // warn about on a home-server account's message.
+                        !member?.cracked &&
+                        !isHomeserverAccount(props.username)
                       }
                     >
                       <HiOutlineExclamationTriangle

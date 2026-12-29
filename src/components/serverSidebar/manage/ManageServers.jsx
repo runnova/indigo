@@ -295,11 +295,14 @@ export default function ManageServers() {
     const srcs = selectedList();
     if (!srcs.length || busy()) return;
 
-    const confirmed = await window.confirm(
-      srcs.length === 1
-        ? `Remove ${serverBySrc(srcs[0])?.name ?? srcs[0]} from your list? You'll stay joined on the server.`
-        : `Remove ${plural(srcs.length, "server")} from your list? You'll stay joined on the servers.`,
-    );
+    const confirmed = await window.makesure({
+      title:
+        srcs.length === 1
+          ? `Remove ${serverBySrc(srcs[0])?.name ?? srcs[0]} from your list?`
+          : `Remove ${plural(srcs.length, "server")} from your list?`,
+      description: "You'll stay joined on the server, it just comes off your list.",
+      confirm: "Remove",
+    });
     if (!confirmed) return;
 
     setBusy(true);

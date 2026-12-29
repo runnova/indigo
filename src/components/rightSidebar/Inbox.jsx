@@ -1,6 +1,7 @@
 import { createSignal, createEffect, For } from "solid-js";
 import { Message } from "../messages/message";
 import { formatTime } from "../../core/formatTimestamp.js";
+import { avatarUrl } from "../../core/avatars.js";
 
 export default function Inbox(props) {
   const [messages, setMessages] = createSignal([]);
@@ -53,7 +54,7 @@ export default function Inbox(props) {
             attachments={msg.attachments}
             reactions={msg.reactions}
             reply={msg.reply_to}
-            avatar={`https://avatars.rotur.dev/${msg.user}`}
+            avatar={avatarUrl(msg.user, { serverSrc: props.conn?.src })}
             time={formatTime(msg.timestamp)}
             grouped={false}
           />

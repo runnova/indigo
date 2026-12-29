@@ -8,6 +8,8 @@ import {
 import { Dynamic, Portal } from "solid-js/web";
 import { conn, tempState } from "../../App";
 import { presenceStore } from "../../state.js";
+import { avatarUrl, overlayUrl } from "../../core/avatars.js";
+import AvatarImage from "../AvatarImage.jsx";
 
 import {
   HiOutlineArrowsRightLeft,
@@ -200,21 +202,19 @@ export default function UserDisplay() {
           title="View profile"
         >
           <div class="pfpWO">
-            <img
-              src={
-                conn.me()?.pfp ||
-                `https://avatars.rotur.dev/${conn.me()?.username}`
-              }
-              alt=""
+            <AvatarImage
+              src={avatarUrl(conn.me()?.username, { pfp: conn.me()?.pfp })}
               class="pfp"
-              loading="lazy"
+              row={null}
             />
-            <img
-              src={`https://avatars.rotur.dev/.overlay/${conn.me()?.username}`}
-              alt=""
-              class="overlay"
-              loading="lazy"
-            />
+            <Show when={overlayUrl(conn.me()?.username)}>
+              <AvatarImage
+                src={overlayUrl(conn.me()?.username)}
+                class="overlay"
+                kind="overlay"
+                row={null}
+              />
+            </Show>
             <span
               class="user_display_dot"
               style={{ "background-color": presenceColor(myPresence()) }}
@@ -274,10 +274,7 @@ export default function UserDisplay() {
                   <div class="you-account">
                     <div class="you-account-info">
                       <img
-                        src={
-                          account.pfp ||
-                          `https://avatars.rotur.dev/${account.username}`
-                        }
+                        src={avatarUrl(account.username, { pfp: account.pfp })}
                         alt={account.username}
                         class="you-account-avatar"
                       />

@@ -1,8 +1,8 @@
 import { createSignal } from "solid-js";
 import { tempState, presenceStore } from "../../state.js";
 import { openDm } from "../../core/dmActions.js";
+import { avatarUrl } from "../../core/avatars.js";
 
-const AVATAR_BASE = "https://avatars.rotur.dev";
 const OFFLINE_STATUSES = ["offline", "invisible"];
 
 const [friends, setFriends] = createSignal([]);
@@ -24,11 +24,10 @@ function normalize(entry) {
 
 export function getAvatar(username) {
   const entry = presenceStore?.[username];
-  const base =
-    entry?.pfp || `${AVATAR_BASE}/${encodeURIComponent(username)}`;
-  const version = entry?.pfpVersion;
-  if (version == null || version === "") return base;
-  return `${base}${base.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
+  return avatarUrl(username, {
+    pfp: entry?.pfp,
+    version: entry?.pfpVersion,
+  });
 }
 
 export function getPresence(username) {

@@ -46,9 +46,10 @@ function StateBackup() {
                 const when = parsed.exportedAt
                     ? ` from ${new Date(parsed.exportedAt).toLocaleString()}`
                     : "";
-                const confirmed = await window.confirm({
+                const confirmed = await window.makesure({
                     title: "Restore state backup?",
                     description: `This replaces your current servers, settings, themes and accounts with the ${parsed.entries.length} entries${when}, then reloads Indigo.`,
+                    confirm: "Restore",
                 });
                 if (!confirmed) {
                     setBusy(false);

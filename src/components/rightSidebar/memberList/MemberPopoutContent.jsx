@@ -23,7 +23,20 @@ import {
 import { renderICN } from "./renderICN";
 import { ActivityCard } from "./ActivityCard";
 import SystemContextMenu from "../../Systemcontextmenu";
+import AvatarImage from "../../AvatarImage.jsx";
 import { presenceStore } from "../../../state.js";
+import {
+  avatarUrl,
+  homeServerHost,
+  overlayUrl,
+  roturBackgroundUrl,
+  roturBannerUrl,
+  splitHomeserverUsername,
+} from "../../../core/avatars.js";
+import {
+  fetchHomeProfile,
+  homeProfileUrl,
+} from "../../../core/homeServers.js";
 import {
   getProfileNote,
   getProfileNoteLimit,
@@ -48,20 +61,57 @@ function formatMonthYear(utcMs) {
 }
 
 export default function MemberProfile(props) {
-  const [profile] = createResource(
-    () => props.username,
-    async (username) => {
-      console.log("loading profile:", username);
+  const member = () =>
+    props.member ??
+    props.conn
+      ?.members?.()
+      ?.find((m) => m.username === props.username) ??
+    tempState.conn?.members?.()?.find((m) => m.username === props.username) ??
+    null;
 
-      if (!username) return null;
+  const homeHost = () => homeServerHost(props.username);
+  const isHomeserver = () => !!homeHost();
+  const homeProfile = () => homeProfileUrl(member(), props.username);
 
-      const res = await fetch(
-        `https://api.rotur.dev/profile?name=${username}&include_posts=0`,
-      );
+  const profileSource = () => {
+    if (!props.username) return null;
+    if (isHomeserver()) return `home:${homeProfile() ?? homeHost()}`;
+    return `rotur:${props.username}`;
+  };
 
-      return await res.json();
-    },
-  );
+  const [profile] = createResource(profileSource, async (source) => {
+    if (!source) return null;
+
+    if (source.startsWith("home:")) {
+      const url = homeProfile();
+      console.log("loading home server profile:", url);
+      if (!url) return null;
+      return await fetchHomeProfile(url);
+    }
+
+    const username = props.username;
+    console.log("loading profile:", username);
+
+    const res = await fetch(
+      `https://api.rotur.dev/profile?name=${encodeURIComponent(username)}&include_posts=0`,
+    );
+
+    return await res.json().catch(() => null);
+  });
+
+  // The chat server leaves `profile` off until it has the home server's
+  // well-known document, and never re-sends it. Ask it for the member list
+  // again once, in case the document has arrived since we joined.
+  const refreshedHosts = new Set();
+  createEffect(() => {
+    const name = props.username;
+    if (!name || !isHomeserver() || homeProfile()) return;
+    if (refreshedHosts.has(name)) return;
+    refreshedHosts.add(name);
+    const connection = props.conn ?? tempState.conn;
+    if (!connection?.send) return;
+    setTimeout(() => connection.send({ cmd: "users_list" }), 300);
+  });
 
   const [showAllRoles, setShowAllRoles] = createSignal(false);
 
@@ -109,7 +159,10 @@ export default function MemberProfile(props) {
     const value = noteDraft();
     setEditingNote(false);
     try {
-      await setProfileNote(props.username, value);
+      // Notes live on Rotur, so accounts from other home servers stay local.
+      await setProfileNote(props.username, value, {
+        remote: !isHomeserver(),
+      });
     } catch (error) {
       notify({
         icon: "error",
@@ -157,12 +210,30 @@ export default function MemberProfile(props) {
     live().display_name ||
     profile()?.display_name ||
     profile()?.username ||
+    member()?.nickname ||
+    member()?.display_name ||
+    splitHomeserverUsername(props.username)?.local ||
     props.username;
+  const accountUsername = () => profile()?.username || props.username;
   const pfpSrc = () => {
-    const base = live().pfp || `https://avatars.rotur.dev/${props.username}`;
-    const version = live().pfpVersion;
-    if (version == null || version === "") return base;
-    return `${base}${base.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
+    const base = avatarUrl(props.username, {
+      pfp: live().pfp || profile()?.pfp || member()?.pfp,
+      serverSrc: props.serverSrc ?? props.conn?.src,
+      version: live().pfpVersion,
+    });
+    return base;
+  };
+  const backgroundSrc = () => roturBackgroundUrl(props.username);
+  const bannerSrc = () =>
+    isHomeserver()
+      ? profile()?.banner ?? member()?.banner ?? null
+      : roturBannerUrl(props.username);
+  const overlaySrc = () => overlayUrl(props.username, member()?.overlay);
+  const profileLink = () => {
+    if (isHomeserver()) return homeProfile();
+    return profile()?.username
+      ? `https://rotur.dev/profile/${encodeURIComponent(profile().username)}`
+      : null;
   };
 
   const dropdownActions = [
@@ -195,15 +266,17 @@ export default function MemberProfile(props) {
           </div>
         </Show>
         <div classList={{ popup_content: true, loading: profile.loading }}>
-          <video
-            src={`https://avatars.rotur.dev/.backgrounds/${props.username}`}
-            autoplay
-            loop
-            playsinline
-            aria-hidden="true"
-            class="profile_video_background"
-            style="opacity: 0.65; filter: brightness(0.45);"
-          />
+          <Show when={backgroundSrc()}>
+            <video
+              src={backgroundSrc()}
+              autoplay
+              loop
+              playsinline
+              aria-hidden="true"
+              class="profile_video_background"
+              style="opacity: 0.65; filter: brightness(0.45);"
+            />
+          </Show>
           <div className="float_top_right x">
             <div class="icon_ball_button">
               {() => {
@@ -232,11 +305,9 @@ export default function MemberProfile(props) {
               <HiOutlineEllipsisVertical></HiOutlineEllipsisVertical>
             </div>
           </div>
-          <img
-            src={`https://avatars.rotur.dev/.banners/${props.username}`}
-            alt=""
-            class="banner"
-          />
+          <Show when={bannerSrc()}>
+            <img src={bannerSrc()} alt="" class="banner" />
+          </Show>
           <Show when={liveStatusText() || props.editable}>
             <div className="status">
               <Show
@@ -304,17 +375,16 @@ export default function MemberProfile(props) {
 
           <div class="popupMemberHeader x">
             <div class="pfpWO">
-              <img
-                src={pfpSrc()}
-                alt=""
-                class="pfp"
-              />
-              <img
-                src={`https://avatars.rotur.dev/.overlay/${props.username}`}
-                alt=""
-                class="overlay"
-                onError={(e) => (e.currentTarget.style.display = "none")}
-              />
+              <AvatarImage src={pfpSrc()} class="pfp" row={null} />
+              <Show when={overlaySrc()}>
+                <AvatarImage
+                  src={overlaySrc()}
+                  class="overlay"
+                  kind="overlay"
+                  row={null}
+                  onError={(e) => (e.currentTarget.style.display = "none")}
+                />
+              </Show>
               {livePresence() && (
                 <span
                   class="status_dot"
@@ -339,17 +409,16 @@ export default function MemberProfile(props) {
                 }}
               >
                 <span
-                  onClick={() =>
-                    window.open(
-                      "https://rotur.dev/profile/" + profile()?.username,
-                    )
-                  }
+                  onClick={() => {
+                    const link = profileLink();
+                    if (link) window.open(link);
+                  }}
                   class="username_clickable"
                   style={{ "margin-right": ".3em" }}
                 >
                   {displayName()}
                 </span>
-                {profile()?.group_tag ? (
+                {!isHomeserver() && profile()?.group_tag ? (
                   <button
                     class="group_button"
                     onClick={() => {
@@ -373,7 +442,8 @@ export default function MemberProfile(props) {
                 </small>
               </div>
               <span class="user_byline">
-                {displayName() !== profile()?.username ? profile()?.username : ""}
+                {displayName() !== accountUsername() ? accountUsername() : ""}
+                {homeHost() && <> &bull; @{homeHost()}</>}
                 {profile()?.pronouns && <> &bull; {profile()?.pronouns}</>}
               </span>
             </div>
@@ -488,28 +558,30 @@ export default function MemberProfile(props) {
                       <HiOutlineCalendar />
                       {p()?.created && formatMonthYear(p()?.created)}
                     </div>
-                    <div
-                      class="x"
-                      style={{
-                        "align-items": "center",
-                        gap: ".3em",
-                        opacity: ".5",
-                      }}
-                    >
-                      <HiOutlineUser />#{p().index}
-                    </div>
+                    <Show when={!isHomeserver()}>
+                      <div
+                        class="x"
+                        style={{
+                          "align-items": "center",
+                          gap: ".3em",
+                          opacity: ".5",
+                        }}
+                      >
+                        <HiOutlineUser />#{p().index}
+                      </div>
 
-                    <div
-                      class="x"
-                      style={{
-                        "align-items": "center",
-                        gap: ".3em",
-                        opacity: ".5",
-                      }}
-                    >
-                      <HiOutlineBanknotes />
-                      {p().currency} RC
-                    </div>
+                      <div
+                        class="x"
+                        style={{
+                          "align-items": "center",
+                          gap: ".3em",
+                          opacity: ".5",
+                        }}
+                      >
+                        <HiOutlineBanknotes />
+                        {p().currency} RC
+                      </div>
+                    </Show>
                   </small>
                 </>
               )}

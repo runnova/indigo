@@ -36,6 +36,7 @@ import {
 import { createHoverPreloadHandlers } from "../useHoverPreload";
 import { state, conn, unreads, setState } from "../../App";
 import { isChannelPinned } from "../../state.js";
+import { avatarUrl } from "../../core/avatars.js";
 import { channelDragProps } from "../../layout/layoutStore.js";
 
 const channelIcons = {
@@ -345,7 +346,9 @@ export default function ChannelList(props) {
                       {(t) => (
                         <img
                           class="channel_yapper_avatar"
-                          src={"https://avatars.rotur.dev/" + t.id}
+                          src={avatarUrl(t.user ?? t.id, {
+                            serverSrc: props.serverSrc ?? state.current.server?.src,
+                          })}
                           title={t.user}
                           alt=""
                         />
@@ -396,7 +399,13 @@ export default function ChannelList(props) {
                       data-username={user.username}
                     >
                       <span class="channel_icon">
-                        <img className="channel_icon_image" src={"https://avatars.rotur.dev/" + user.username} alt="" />
+                        <img
+                          className="channel_icon_image"
+                          src={avatarUrl(user, {
+                            serverSrc: props.serverSrc ?? state.current.server?.src,
+                          })}
+                          alt=""
+                        />
                       </span>
                       <div class="y channel_name channel_voice_user_name fill">
                         {user.username}

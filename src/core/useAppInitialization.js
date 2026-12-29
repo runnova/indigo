@@ -4,6 +4,7 @@ import { fetchBlockedUsers } from "./blocked";
 import { ROTUR_APP, ROTUR_PERMISSIONS } from "./server_connection";
 import { restoreAddons } from "./addons/AddonsSystem.jsx";
 import { refreshUserCosmetics } from "./cosmetics.js";
+import { initPushNotifications } from "./pushNotifications.js";
 import { loadProfileNotes, syncProfileNotes } from "./profileNotes.js";
 import { removeItem } from "./storage/kv.js";
 import { connectUntilReady } from "../state.js";
@@ -38,8 +39,10 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
   tempState.rotur.onChange((user) => {
     if (isSwitchingAccount()) return;
     syncActiveAccountData();
+    void initPushNotifications();
     if (!!user !== signedIn) location.reload();
   });
+  void initPushNotifications();
   if (tempState.rotur.token) {
     fetchBlockedUsers();
     loadProfileNotes();

@@ -150,9 +150,10 @@ export async function promptAddMember(channel) {
 }
 
 export async function removeGroupMember(channel, username) {
-  const confirmed = await window.confirm({
+  const confirmed = await window.makesure({
     title: `Remove ${username}?`,
     description: `Remove ${username} from ${channel.display_name}? You can add them back later.`,
+    confirm: "Remove",
   });
   if (!confirmed) return;
 
@@ -188,9 +189,10 @@ export async function promptRenameGroup(channel) {
 }
 
 export async function deleteGroup(channel) {
-  const confirmed = await window.confirm({
+  const confirmed = await window.makesure({
     title: `Delete ${channel.display_name}?`,
     description: `Delete the group for everyone? Its messages cannot be recovered.`,
+    confirm: "Delete group",
   });
   if (!confirmed) return;
 
@@ -208,11 +210,12 @@ export async function deleteGroup(channel) {
 export async function leaveChannel(channel) {
   const group = isGroupChannel(channel);
   const name = channel.display_name || channel.name;
-  const confirmed = await window.confirm({
+  const confirmed = await window.makesure({
     title: group ? `Leave ${name}?` : `Leave your DM with ${name}?`,
     description: group
       ? `Are you sure you want to leave ${name}?`
       : `You'll leave your conversation with ${name}.`,
+    confirm: "Leave",
   });
   if (!confirmed) return;
 

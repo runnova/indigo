@@ -21,6 +21,9 @@ import { formatTime } from "./core/formatTimestamp.js";
 import { tempState, state, setState, setEmojiPicker, unreads } from "./App.jsx";
 import { verifyMessage } from "./core/useMessageSigning.js";
 import { isEncryptedServer } from "./core/e2ee.js";
+import { isMessagePing } from "./core/messagePings.js";
+import { isDmsServer } from "./state.js";
+import { avatarUrl } from "./core/avatars.js";
 import { createUnreadTracking } from "./core/UseUnreadTracking.jsx";
 import { fetchCosmeticsForUsers } from "./core/cosmetics.js";
 
@@ -149,6 +152,7 @@ export function VirtualMessageList(props) {
   const [hoverRect, setHoverRect] = createSignal(null);
   const [showScrollButton, setShowScrollButton] = createSignal(false);
   const [unreadCount, setUnreadCount] = createSignal(0);
+  const [mentionCount, setMentionCount] = createSignal(0);
   const [pendingJumpId, setPendingJumpId] = createSignal(null);
   const [pendingReadSnapshot, setPendingReadSnapshot] = createSignal(null);
   const [unreadDividerId, setUnreadDividerId] = createSignal(null);
@@ -671,6 +675,18 @@ export function VirtualMessageList(props) {
     });
   }
 
+  function isMissedPing(message) {
+    if (!message) return false;
+    if (isDmsServer(props.serverSrc)) return true;
+    const me = props.conn?.me?.();
+    return isMessagePing(message, me, props.conn?.roles?.());
+  }
+
+  function countMissed(message) {
+    setUnreadCount((c) => c + 1);
+    if (isMissedPing(message)) setMentionCount((c) => c + 1);
+  }
+
   function onScroll() {
     if (!scrollEl) return;
 
@@ -682,6 +698,7 @@ export function VirtualMessageList(props) {
 
     if (nearBottom) {
       setUnreadCount(0);
+      setMentionCount(0);
       if (isActive()) {
         const msgs = messages();
         if (msgs.length > 0) {
@@ -923,7 +940,7 @@ export function VirtualMessageList(props) {
 
       if (update.type === "behind") {
         setShowScrollButton(true);
-        setUnreadCount((c) => c + 1);
+        countMissed(update.message);
         return;
       }
 
@@ -943,7 +960,7 @@ export function VirtualMessageList(props) {
           rebuildSectionsFromMessages(false, anchor?.id);
           restoreAnchor(anchor);
           setShowScrollButton(true);
-          setUnreadCount((c) => c + 1);
+          countMissed(update.message);
         }
         return;
       }
@@ -1030,7 +1047,9 @@ export function VirtualMessageList(props) {
           >
             <HiOutlineChevronDown />
             <Show when={unreadCount() > 0}>
-              <span class="badge">{unreadCount()}</span>
+              <span class="badge">
+                {mentionCount() > 0 ? mentionCount() : unreadCount()}
+              </span>
             </Show>
           </button>
         </Show>
@@ -1197,10 +1216,10 @@ export function VirtualMessageList(props) {
                           >
                             <Message
                               username={msg()?.user}
-                              avatar={
-                                msg()?.avatar ??
-                                `https://avatars.rotur.dev/${msg()?.user}`
-                              }
+                              avatar={avatarUrl(msg()?.user, {
+                                pfp: msg()?.avatar,
+                                serverSrc: props.serverSrc,
+                              })}
                               timeRaw={timestamp}
                               time={
                                 msg()?.time ??
@@ -1331,7 +1350,9 @@ export function VirtualMessageList(props) {
                     >
                       <Message
                         username={item.user}
-                        avatar={`https://avatars.rotur.dev/${item.user}`}
+                        avatar={avatarUrl(item.user, {
+                          serverSrc: props.serverSrc,
+                        })}
                         timeRaw={toMs(item.timestamp)}
                         time={formatTime(toMs(item.timestamp), {
                           hour: "2-digit",

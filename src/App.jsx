@@ -66,6 +66,7 @@ import {
 } from "./core/server_connection.jsx";
 import MediaPreview from "./components/MediaPreview";
 import useAppInitialization from "./core/useAppInitialization.js";
+import { syncPushNotifications } from "./core/pushNotifications.js";
 import { setItem } from "./core/storage/kv.js";
 import { pruneServerCaches } from "./core/storage/serverCache.js";
 import { pruneStoredChannels } from "./core/storage/channelStore.js";
@@ -95,6 +96,7 @@ import "./core/Hotkeys.jsx";
 import "./components/utility/dialogs/dialogs.jsx"
 
 import Spotlight from "./components/spotlight/Spotlight.jsx";
+import HotkeysDialog from "./components/utility/hotkeysDialog/HotkeysDialog.jsx";
 import { updateClockOffset } from "./core/useMessageSigning.js";
 import { isEncryptedServer } from "./core/e2ee.js";
 import ServerJoinDialog from "./components/dialogs/ServerJoinDialog.jsx";
@@ -441,6 +443,7 @@ function App() {
     const query = params.toString();
     const newUrl = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
 
+    document.title = `#${state.current?.channel} in ${state.current.server?.name} | Indigo`
     if (
       newUrl !==
       `${window.location.pathname}${window.location.search}${window.location.hash}`
@@ -734,6 +737,10 @@ function App() {
     }
   }
 
+  function showSettingsPage(id = "general") {
+    if (openSettings(id)) setActivePage("settings");
+  }
+
   function toggleFavoritesSpace() {
     if (state.current.inFavorites) {
       setState("current", "inFavorites", false);
@@ -762,6 +769,28 @@ function App() {
 
     window.addEventListener("keydown", onHotkey);
     onCleanup(() => window.removeEventListener("keydown", onHotkey));
+
+    if ("serviceWorker" in navigator) {
+      const onSwMessage = (event) => {
+        if (event.data?.type === "PUSH_SUBSCRIPTION_CHANGED") {
+          void syncPushNotifications();
+          return;
+        }
+        if (event.data?.type !== "NOTIFICATION_CLICK") return;
+        const route = event.data.route;
+        if (route?.server) {
+          void switchToChannel(
+            route.server,
+            route.channel || null,
+            route.thread || undefined,
+          );
+        }
+      };
+      navigator.serviceWorker.addEventListener("message", onSwMessage);
+      onCleanup(() =>
+        navigator.serviceWorker.removeEventListener("message", onSwMessage),
+      );
+    }
   });
 
   return (
@@ -1204,7 +1233,8 @@ function App() {
         )}
       </Show>
       <ContextMenu />
-      <Spotlight />
+      <Spotlight onOpenSettings={showSettingsPage} />
+      <HotkeysDialog />
       <Tooltip />
       <Show when={onboardingOpen()}>
         <OnboardingDialog onClose={closeOnboarding} />

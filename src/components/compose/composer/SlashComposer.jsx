@@ -1,9 +1,14 @@
 import { For, Show, createSignal, createEffect, onMount, on } from "solid-js";
 import { createStore } from "solid-js/store";
-import { tempState } from "../../../App";
+import { tempState, state } from "../../../App";
 import { HiOutlineXMark, HiOutlinePaperAirplane } from "solid-icons/hi";
+import {
+  setServerSlashCommands,
+  addServerSlashCommands,
+  removeServerSlashCommands,
+} from "../../../core/slashCommands.js";
 
-export function createSlashCommands() {
+export function createSlashCommands(conn) {
   const [slashCommands, setSlashCommands] = createSignal([]);
   const [slashState, setSlashState] = createStore({
     active: false,
@@ -15,15 +20,20 @@ export function createSlashCommands() {
   });
   const [providerFilter, setProviderFilter] = createSignal(null);
 
+  const getConn = () => (typeof conn === "function" ? conn() : conn) ?? tempState?.conn;
+  const serverSrc = () => getConn()?.src ?? state.current?.server?.src;
+
   onMount(() => {
-    tempState?.conn?.send({
+    getConn()?.send({
       cmd: "slash_list"
     });
   });
 
   createEffect(() => {
-    const event = tempState?.conn?.lastEvent();
+    const event = getConn()?.lastEvent();
     if (!event) return;
+
+    const src = serverSrc();
 
     if (event.cmd === "slash_list" || event.cmd === "slashes_get") {
       // the server replies with the list in `val` (older builds sent `commands`)
@@ -33,6 +43,7 @@ export function createSlashCommands() {
           ? event.commands
           : [];
       setSlashCommands(list);
+      setServerSlashCommands(src, list);
       return;
     }
 
@@ -43,11 +54,13 @@ export function createSlashCommands() {
         );
         return [...next, ...event.val];
       });
+      addServerSlashCommands(src, event.val);
     } else if (event.cmd === "slash_remove" && Array.isArray(event.val)) {
       const removed = new Set(event.val.map(c => `${c.registeredBy ?? ""}:${c.name}`));
       setSlashCommands(prev =>
         (prev ?? []).filter(c => !removed.has(`${c.registeredBy ?? ""}:${c.name}`))
       );
+      removeServerSlashCommands(src, event.val);
     }
   });
 

@@ -102,7 +102,7 @@ async function pushProfileNote(key, value) {
   }
 }
 
-export function setProfileNote(username, text) {
+export function setProfileNote(username, text, { remote = true } = {}) {
   const key = noteKey(username);
   if (!key) return Promise.resolve();
   const value = String(text ?? "").trim();
@@ -111,6 +111,9 @@ export function setProfileNote(username, text) {
   if (value) next[key] = value;
   else delete next[key];
   replaceProfileNotes(next);
+
+  // Notes only exist on Rotur; accounts from other home servers keep them here.
+  if (!remote) return Promise.resolve();
 
   // The local copy stays either way; a failed push only means it didn't reach
   // Rotur yet.

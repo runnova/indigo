@@ -1,6 +1,7 @@
 import { createSignal, createEffect, onMount, For } from "solid-js";
 import { Message } from "../messages/message";
 import { formatTime } from "../../core/formatTimestamp.js";
+import { avatarUrl } from "../../core/avatars.js";
 import { tempState } from "../../App";
 
 export default function PinnedList(props) {
@@ -55,7 +56,7 @@ export default function PinnedList(props) {
             edited_by={msg.edited_by}
             original={msg.original}
             attachments={msg.attachments}
-            avatar={`https://avatars.rotur.dev/${msg.user}`}
+            avatar={avatarUrl(msg.user, { serverSrc: props.conn?.src })}
             reactions={msg.reactions}
             reply={msg.reply}
             time={formatTime(msg.timestamp)}

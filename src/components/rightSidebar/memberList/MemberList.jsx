@@ -534,6 +534,7 @@ export default function MemberList(props) {
                     getHoistedRole={getHoistedRole}
                     owner={owner() === row.user.username}
                     renderOverlay={renderOverlay}
+                    serverSrc={props.conn?.src}
                   />
                 ) : (
                   <div

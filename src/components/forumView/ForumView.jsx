@@ -10,6 +10,7 @@ import { createForumThreads } from "../../core/useChannelMessages";
 import { VirtualMessageList } from "../../scrolling";
 import { timeAgo } from "../Utility";
 import { state, setState, conn } from "../../App";
+import { avatarUrl } from "../../core/avatars.js";
 import MessageComposer from "../compose/MessageComposer";
 import "./style.css";
 import { getPaneConn } from "../../layout/paneConn";
@@ -165,7 +166,7 @@ function ForumThreadList(props) {
     <div class="forum-thread-item y" onClick={() => props.onSelect(thread)}>
       <small>
         <img
-          src={`https://avatars.rotur.dev/${thread.created_by}`}
+          src={avatarUrl(thread.created_by)}
           alt=""
           class="pfp"
           loading="lazy"

@@ -49,6 +49,7 @@ import { createMentionAutocomplete } from "./mentionAutocomplete";
 import { createChannelAutocomplete } from "./channelAutocomplete";
 import { createEmojiAutocomplete } from "./emojiAutocomplete.js";
 import { sendMessage, sendSlashCall } from "../../core/useMessageSigning";
+import { slashRequest, clearSlashRequest } from "../../core/slashCommands.js";
 
 import { enqueue, flushQueue } from "../../core/pendingQueue.js";
 
@@ -61,6 +62,7 @@ export default function MessageComposer(props) {
   let textarea;
   let fileInput;
   let dropdownRef;
+  let rootEl;
   let typingTimer;
   let lastTypingSent = 0;
   let waitingForUploads = false;
@@ -129,7 +131,41 @@ export default function MessageComposer(props) {
     closeSlash,
     buildContent,
     sendSlash,
-  } = createSlashCommands();
+  } = createSlashCommands(conn);
+
+  createEffect(
+    on(slashRequest, (req) => {
+      if (!req || !textarea) return;
+
+      if (req.target && req.target !== rootEl) return;
+      if (
+        !req.target &&
+        (req.src !== src() ||
+          req.channel !== props.channel ||
+          (req.threadId ?? "") !== (props.thread?.id ?? ""))
+      )
+        return;
+
+      textarea.value = `/${req.command.name}`;
+
+      const values = {};
+      for (const option of req.command.options ?? []) {
+        values[option.name] = req.values?.[option.name] ?? "";
+      }
+
+      setSlashState({
+        active: true,
+        command: req.command,
+        values,
+        suggestions: [],
+        selected: 0,
+      });
+
+      autoResize();
+      requestAnimationFrame(() => textarea?.focus());
+      clearSlashRequest(req.id);
+    }),
+  );
 
   const handleSlashSend = async () => {
     const result = sendSlash(textarea);
@@ -315,7 +351,7 @@ export default function MessageComposer(props) {
   };
 
   return (
-    <div class="text_box_wrapper y">
+    <div class="text_box_wrapper y" ref={rootEl} data-server-src={src()}>
       <Typing channel={props.channel} conn={props.conn}></Typing>
       <Show when={state.replying}>
         <div class="reply_bar x">

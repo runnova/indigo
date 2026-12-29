@@ -38,7 +38,7 @@ export async function clearCacheAndReload() {
 
 window.appCache = { register: registerSW, clearCacheAndReload };
 
-window.addEventListener('load', async () => {
+async function registerOnAppLoad() {
   const reg = await registerSW();
 
   if (state.settings.disableClientCache) {
@@ -67,4 +67,12 @@ window.addEventListener('load', async () => {
       console.error('Auto-apply updates failed:', err);
     }
   }
-});
+}
+
+// App.jsx is imported after the async boot, which can be after the load event
+// already fired; register straight away in that case.
+if (document.readyState === 'complete') {
+  registerOnAppLoad();
+} else {
+  window.addEventListener('load', registerOnAppLoad, { once: true });
+}

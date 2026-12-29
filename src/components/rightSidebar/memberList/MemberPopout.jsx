@@ -167,6 +167,9 @@ export default function MemberPopout() {
             >
               <MemberProfile
                 username={user.username}
+                member={connMember}
+                conn={tempState.conn}
+                serverSrc={tempState.conn?.src}
                 status={data.status?.()}
                 roles={roles}
                 editable={!!data.editable}

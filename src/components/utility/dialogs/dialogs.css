@@ -60,6 +60,14 @@
 .dlg .pos:hover {
     background: var(--hl-three);
 }
+.dlg .pos.danger {
+    background: var(--danger);
+    color: #fff;
+}
+.dlg .pos.danger:hover {
+    background: var(--danger);
+    filter: brightness(1.15);
+}
 .dlg .x {
     position: absolute;
     top: 1em;

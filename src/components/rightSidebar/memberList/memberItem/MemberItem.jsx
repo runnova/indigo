@@ -3,6 +3,7 @@ import { openPopout } from "../popout";
 import { createMember } from "./member";
 import { HiOutlinePlay } from "solid-icons/hi";
 import { Dynamic } from "solid-js/web";
+import AvatarImage from "../../../AvatarImage.jsx";
 
 export default function MemberItem(props) {
   const data = createMember(props);
@@ -18,16 +19,19 @@ export default function MemberItem(props) {
       }
     >
       <div class="pfpWO">
-        <img
+        <AvatarImage
           src={data.avatar()}
-          alt=""
           class={"pfp " + (!props.renderOverlay ? "overlayless" : "")}
-          loading="lazy"
-          decoding="async"
+          row=".member_item"
         />
 
-        <Show when={props.renderOverlay}>
-          <img src={data.overlay()} alt="" class="overlay" loading="lazy" decoding="async" />
+        <Show when={props.renderOverlay && data.overlay()}>
+          <AvatarImage
+            src={data.overlay()}
+            class="overlay"
+            kind="overlay"
+            row=".member_item"
+          />
         </Show>
 
         <Show when={data.bestDevice()}>
