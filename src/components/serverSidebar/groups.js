@@ -26,6 +26,7 @@ export function getColorNames() {
 }
 
 export function getColorValue(name) {
+  if (/^#[0-9a-f]{6}$/i.test(name)) return name;
   return GROUP_COLORS[name] ?? GROUP_COLORS.blurple;
 }
 

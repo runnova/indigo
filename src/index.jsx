@@ -12,10 +12,10 @@ import { migrateLegacyStorage } from './core/storage/migrateLegacy.js'
 const root = document.getElementById('root')
 const SDK_STORAGE_KEY = 'rotur:app_8e2233f6e4b5a577'
 
-function activeToken() {
+function activeAccount() {
   try {
     const raw = window.localStorage.getItem(SDK_STORAGE_KEY)
-    return raw ? JSON.parse(raw)?.access_token ?? null : null
+    return raw ? JSON.parse(raw) : null
   } catch {
     return null
   }
@@ -30,10 +30,11 @@ async function boot() {
 
   await initStorage()
 
-  const token = activeToken()
+  const { access_token: token, user } = activeAccount() ?? {}
   await loadBootData({
     keys: [
       'state',
+      user?.id ? `indigo_user_state:${user.id}` : null,
       token ? `indigo_user_state:${token}` : null,
       'themes',
       'workspace',

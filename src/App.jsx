@@ -151,6 +151,7 @@ import {
   logout,
   emojiPicker,
   setEmojiPicker,
+  sidebarOwner,
 } from "./state.js";
 import {
   isMobile,
@@ -455,9 +456,7 @@ function App() {
   useAppInitialization(conn, setState, state, Rotur, setLoadingProgress);
   function getPersistedState() {
     return {
-      servers: state.servers,
-      serverGroups: state.serverGroups,
-      current: state.current,
+      ...(!sidebarOwner && {servers: state.servers, serverGroups: state.serverGroups, current: state.current}),
       serverChannels: state.serverChannels,
       theme: state.theme,
       settings: state.settings,
@@ -470,13 +469,13 @@ function App() {
   }
   createEffect(() => {
     setItem("state", JSON.stringify(getPersistedState()));
-    const token = tempState.rotur?.token;
-    if (token) {
+    if (sidebarOwner) {
       setItem(
-        `indigo_user_state:${token}`,
+        `indigo_user_state:${sidebarOwner}`,
         JSON.stringify({
           servers: state.servers,
           serverGroups: state.serverGroups,
+          current: state.current,
           profileNotes: state.profileNotes,
         }),
       );

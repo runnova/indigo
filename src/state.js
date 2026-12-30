@@ -1,6 +1,6 @@
 import { createSignal, createEffect, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
-import { getActiveAccountToken, cleanupOrphanedUserStates, patchAccountProfile } from "./core/accounts.js";
+import { getActiveAccountData, cleanupOrphanedUserStates, patchAccountProfile } from "./core/accounts.js";
 import { setItem } from "./core/storage/kv.js";
 import { takeBootItem } from "./core/storage/bootData.js";
 import {
@@ -215,12 +215,12 @@ try {
     savedState = {};
 }
 void cleanupOrphanedUserStates();
-const activeToken = getActiveAccountToken();
+const {access_token: activeToken, user: activeUser} = getActiveAccountData() ?? {};
+export const sidebarOwner = activeUser?.id;
 let savedUserState = {};
 try {
-  const rawUserState = activeToken
-    ? takeBootItem(`indigo_user_state:${activeToken}`)
-    : null;
+  const rawUserState = (sidebarOwner ? takeBootItem(`indigo_user_state:${sidebarOwner}`) : null)
+    ?? (activeToken ? takeBootItem(`indigo_user_state:${activeToken}`) : null);
   savedUserState = JSON.parse(rawUserState || "{}");
 } catch {
   savedUserState = {};
@@ -234,14 +234,14 @@ const savedValidators = Object.fromEntries(
 );
 
 export const [state, setState] = createStore({
-  servers: savedUserState.servers ?? savedState.servers ?? defaultState.servers,
+  servers: savedUserState.servers ?? (activeToken ? null : savedState.servers) ?? defaultState.servers,
   serverGroups:
     savedUserState.serverGroups ??
-    savedState.serverGroups ??
+    (activeToken ? null : savedState.serverGroups) ??
     defaultState.serverGroups,
   current: {
     ...defaultState.current,
-    ...(savedState.current ?? {}),
+    ...((activeToken ? savedUserState.current : savedState.current) ?? {}),
   },
   serverChannels: {
     ...defaultState.serverChannels,

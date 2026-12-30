@@ -1,3 +1,4 @@
+import { startServerListSync } from "./serverListSync.js";
 import { setSocketReady, applyRoomState, applyStatusUpdate, applyProfileUpdate, applyMemberJoin } from "../App";
 import { isSwitchingAccount, syncActiveAccountData } from "./accounts";
 import { lockDMs } from "./e2ee.js";
@@ -64,6 +65,7 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
   }
 
   setLoadingProgress(50);
+  void startServerListSync(tempState.rotur);
   await tempState.rotur.connectSocket();
   setLoadingProgress(80);
 
