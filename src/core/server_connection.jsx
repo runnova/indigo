@@ -1,3 +1,4 @@
+import { serverListScope } from "./serverListSync.js";
 import { createSignal } from "solid-js";
 
 import { state, setState, setUnreads, setLoaded, unreads, isDmsServer } from "../App";
@@ -23,6 +24,7 @@ export const connections = new Map();
 
 export const ROTUR_APP = "app_8e2233f6e4b5a577";
 export const ROTUR_PERMISSIONS = [
+  serverListScope,
   "account:profile",
   "account:settings",
   "account:view",

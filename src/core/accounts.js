@@ -136,12 +136,15 @@ export function saveAccount({ username, pfp, data }) {
 }
 
 export function removeAccount(token) {
+  const removed = getAccounts().find(a => a.data?.access_token === token);
   const accounts = getAccounts().filter(
     (a) => a.data?.access_token !== token,
   );
 
   setAccounts(accounts);
   removeItem(`indigo_user_state:${token}`);
+  const id = removed?.userId ?? removed?.data?.user?.id;
+  if (id) removeItem(`indigo_user_state:${id}`);
 
   if (getActiveAccountToken() === token) {
     setActiveAccountData(null);
@@ -152,10 +155,12 @@ export function removeAccount(token) {
 
 export async function cleanupOrphanedUserStates() {
   const validTokens = new Set(
-    getAccounts().map((a) => a.data?.access_token).filter(Boolean),
+    getAccounts().flatMap((a) => [a.userId ?? a.data?.user?.id, a.data?.access_token]).filter(Boolean),
   );
   const activeToken = getActiveAccountToken();
   if (activeToken) validTokens.add(activeToken);
+  const activeId = getActiveAccountData()?.user?.id;
+  if (activeId) validTokens.add(activeId);
 
   const toRemove = [];
   for (const key of await storageKeys()) {

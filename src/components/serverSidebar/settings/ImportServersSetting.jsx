@@ -3,7 +3,8 @@ import { HiOutlineArrowDownTray } from "solid-icons/hi";
 import { SettingIcon } from "./settingsIcons.jsx";
 import { importFromOriginChats } from "../../onboardingDialog/transfer.js";
 import { GROUP_COLORS, genId } from "../groups.js";
-import { state, setState } from "../../../state.js";
+import { canSync, serverListScope } from "../../../core/serverListSync.js";
+import { state, setState, tempState } from "../../../state.js";
 import { notify } from "../../utility/notifications/Notifications";
 
 const groupColorName = (value) => {
@@ -28,6 +29,19 @@ const importErrorMessage = (error) => {
 export function ImportServersSetting() {
   const [importing, setImporting] = createSignal(false);
   const [error, setError] = createSignal(null);
+
+  const enableSync = async () => {
+    setImporting(true);
+    try {
+      await tempState.rotur.signIn({ scope: [serverListScope] });
+      if (canSync(tempState.rotur)) location.reload();
+      else setError("Server sync is off. Allow the server list on Rotur to turn it on.");
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const handleImport = async () => {
     if (importing()) return;
@@ -104,6 +118,11 @@ export function ImportServersSetting() {
           <small class="settings_import_error">{error()}</small>
         </Show>
       </div>
+      <Show when={tempState.rotur.user && !canSync(tempState.rotur)}>
+        <button type="button" class="hl" disabled={importing()} onClick={enableSync}>
+          Sync with Rotur
+        </button>
+      </Show>
       <button
         type="button"
         class="hl"
