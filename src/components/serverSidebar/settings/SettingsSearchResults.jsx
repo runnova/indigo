@@ -5,6 +5,7 @@ import {
   SettingSelect,
 } from "./Settings.jsx";
 import { ImportServersSetting } from "./ImportServersSetting.jsx";
+import LoaderImageSetting from "./LoaderImageSetting.jsx";
 import { SettingIcon } from "./settingsIcons.jsx";
 import {
   searchSettings,
@@ -16,6 +17,10 @@ function ResultControl(props) {
 
   if (item.action === "import-servers") {
     return <ImportServersSetting />;
+  }
+
+  if (item.action === "loader-image") {
+    return <LoaderImageSetting />;
   }
 
   return (

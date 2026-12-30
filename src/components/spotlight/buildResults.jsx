@@ -45,13 +45,18 @@ function bestScore(query, labels) {
 
 export function buildResults(query) {
     const entries = collectServerEntries();
+    const entriesBySrc = new Map(entries.map((entry) => [entry.src, entry]));
     const actionResults = [];
     const settingResults = [];
     const dmResults = [];
     const peopleResults = [];
+    const recentChannelResults = [];
+    const currentChannelResults = [];
     const channelResults = [];
     const serverResults = [];
+    const recentKeys = new Set();
     const dmsSrc = state.settings.dmsServer;
+    const currentSrc = state.current.server?.src;
 
     for (const action of ACTIONS) {
         const score = bestScore(query, [action.title, ...action.keywords]);
@@ -95,8 +100,44 @@ export function buildResults(query) {
     }
     settingResults.sort((a, b) => a.score - b.score);
 
+    // recently visited channels, newest first, across every server
+    for (const [index, recent] of (state.recentChannels ?? []).entries()) {
+        if (!recent?.src || !recent?.channel) continue;
+        const entry = entriesBySrc.get(recent.src);
+        if (!entry) continue;
+
+        const channels = entry.connection?.state?.channels;
+        if (Array.isArray(channels) && channels.length > 0) {
+            if (!channels.some((c) => c?.name === recent.channel)) continue;
+        }
+
+        const channel =
+            channels?.find((c) => c?.name === recent.channel) ?? {
+                name: recent.channel,
+            };
+        const label = channel.display_name || channel.name;
+        const serverLabel = entry.name || entry.src;
+        const score = bestScore(query, [label, channel.name, serverLabel]);
+        if (score === -1) continue;
+
+        recentKeys.add(`${recent.src}\u0000${recent.channel}`);
+        recentChannelResults.push({
+            kind: "channel",
+            key: `recent:${recent.src}:${recent.channel}`,
+            score,
+            recentIndex: index,
+            server: entry,
+            channel,
+            label,
+        });
+    }
+    recentChannelResults.sort(
+        (a, b) => a.score - b.score || a.recentIndex - b.recentIndex,
+    );
+
     for (const channel of dmsChannels()) {
         if (!channel || channel.name === "cmds") continue;
+        if (recentKeys.has(`${dmsSrc}\u0000${channel.name}`)) continue;
         const label = channel.display_name || channel.name;
         const score = bestScore(query, [label, channel.name]);
         if (score === -1) continue;
@@ -143,14 +184,22 @@ export function buildResults(query) {
             const score = Math.min(...candidates);
             const label = displayLabel || nameLabel;
 
-            channelResults.push({
+            if (recentKeys.has(`${entry.src}\u0000${channel.name}`)) continue;
+
+            const result = {
                 kind: "channel",
                 key: `channel:${entry.src}:${channel.name}`,
                 score,
                 server: entry,
                 channel,
                 label
-            });
+            };
+
+            if (entry.src === currentSrc) {
+                currentChannelResults.push(result);
+            } else {
+                channelResults.push(result);
+            }
         }
     }
 
@@ -184,6 +233,7 @@ export function buildResults(query) {
     }
 
     serverResults.sort((a, b) => a.score - b.score);
+    currentChannelResults.sort((a, b) => a.score - b.score);
     channelResults.sort((a, b) => a.score - b.score);
 
     return {
@@ -191,6 +241,8 @@ export function buildResults(query) {
         settingResults,
         dmResults,
         peopleResults,
+        recentChannelResults,
+        currentChannelResults,
         channelResults,
         serverResults,
     };

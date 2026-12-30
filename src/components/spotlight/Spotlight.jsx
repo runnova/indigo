@@ -194,27 +194,28 @@ export default function Spotlight(props) {
 
   const sections = createMemo(() => {
     const r = results();
+    const currentName =
+      state.current.server?.name || state.current.server?.src || "current server";
     return [
       { title: "Actions", items: r.actionResults },
-      { title: "Settings", items: r.settingResults },
+      { title: "Recent channels", items: r.recentChannelResults },
+      {
+        title: `Channels in ${currentName}`,
+        items: r.currentChannelResults,
+      },
+      {
+        title: "Servers and channels",
+        items: [...r.serverResults, ...r.channelResults],
+      },
       { title: "Direct messages", items: r.dmResults },
       { title: "People", items: r.peopleResults },
-      { title: "Channels", items: r.channelResults },
-      { title: "Servers", items: r.serverResults }
+      { title: "Settings", items: r.settingResults },
     ].filter((section) => section.items.length > 0);
   });
 
-  const flatResults = createMemo(() => {
-    const r = results();
-    return [
-      ...r.actionResults,
-      ...r.settingResults,
-      ...r.dmResults,
-      ...r.peopleResults,
-      ...r.channelResults,
-      ...r.serverResults
-    ];
-  });
+  const flatResults = createMemo(() =>
+    sections().flatMap((section) => section.items),
+  );
 
   createEffect(() => {
     flatResults();

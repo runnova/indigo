@@ -2072,9 +2072,11 @@ img.channel_icon_image {
 }
 
 img.logo {
-    max-width: 400px;
-    width: 80vw;
-    height: 80vh;
+    width: auto;
+    height: auto;
+    max-width: min(400px, 80vw);
+    max-height: 80vh;
+    object-fit: contain;
     animation:
         bltocolor 0.5s,
         flicker 1s infinite;
@@ -2099,6 +2101,24 @@ img.logo {
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding-bottom: 5em;
+    box-sizing: border-box;
+}
+
+.loaderBottom {
+    position: absolute;
+    left: 50%;
+    bottom: 2.5em;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.loaderBottom .loaderProgress {
+    margin-top: 0;
 }
 
 .appLoader.fade-out {

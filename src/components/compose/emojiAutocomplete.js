@@ -103,7 +103,7 @@ export function createEmojiAutocomplete() {
     const query = match[3];
     const triggerPos = match.index + match[1].length;
 
-    if (query.length < 1) {
+    if (query.length < 2) {
       setState({ active: false, query: "", triggerPos });
       setItems([]);
       return;

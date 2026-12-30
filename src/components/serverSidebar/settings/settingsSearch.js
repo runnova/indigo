@@ -65,6 +65,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   select("general", "translateLanguage", "Translate language", "Language the message context menu translates into.", TRANSLATE_LANGUAGES.map((lang) => ({ value: lang.code, label: lang.name })), ["translation", "language"]),
 
   // General: Display
+  { page: "general", action: "loader-image", title: "Startup loader image", desc: "Replace the logo shown while Indigo starts up. A transparent PNG or SVG works best.", keywords: ["splash", "loader", "startup", "logo", "image", "loading"] },
   checkbox("general", "profileOverlays", "Profile Overlays", "Show profile overlays.", ["avatar", "cosmetics"]),
   checkbox("general", "customProfileThemes", "Strictly follow the user theme in popouts", "Use user theme from their Rotur profile.", ["profile", "theme", "popouts"]),
   select("general", "timestampFormat", "Timestamp clock", "How timestamps are formatted.", [

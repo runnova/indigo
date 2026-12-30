@@ -16,6 +16,7 @@ import {
   syncPushNotifications,
 } from "../../../core/pushNotifications.js";
 import { SettingIcon } from "./settingsIcons.jsx";
+import LoaderImageSetting from "./LoaderImageSetting.jsx";
 
 function DesktopNotificationsSetting() {
   const [permission, setPermission] = createSignal(notificationPermission());
@@ -279,6 +280,7 @@ export function GeneralSettings() {
 
       <h2 class="settings_title">Display</h2>
 
+      <LoaderImageSetting />
       <div class="settings_item x">
         <SettingIcon setting="profileOverlays" />
         <div class="settings_section_label">Profile Overlays</div>

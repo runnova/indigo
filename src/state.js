@@ -30,6 +30,7 @@ export const defaultState = {
   },
   serverChannels: {},
   savedEmojis: [],
+  recentChannels: [],
   replying: null,
   editing: null,
   blocked: [],
@@ -78,7 +79,8 @@ export const defaultState = {
     animatedAvatars: "hover",
     animatedOverlays: "hover",
     parsemdinstatuses: false,
-    blocklists: []
+    blocklists: [],
+    loaderImage: "",
   },
 };
 
@@ -152,6 +154,17 @@ export function setChannelDraft(serverSrc, channelName, draft) {
 export function getChannelDraft(serverSrc, channelName) {
   if (!serverSrc || !channelName) return "";
   return unreads.servers?.[serverSrc]?.[channelName]?.draft || "";
+}
+
+const MAX_RECENT_CHANNELS = 20;
+
+export function recordRecentChannel(serverSrc, channelName) {
+  if (!serverSrc || !channelName) return;
+  const entry = { src: serverSrc, channel: channelName, ts: Date.now() };
+  const rest = (state.recentChannels ?? []).filter(
+    (item) => !(item.src === serverSrc && item.channel === channelName),
+  );
+  setState("recentChannels", [entry, ...rest].slice(0, MAX_RECENT_CHANNELS));
 }
 
 export function isChannelPinned(serverSrc, channelName) {
@@ -239,6 +252,9 @@ export const [state, setState] = createStore({
   profileNotes: savedUserState.profileNotes ?? savedState.profileNotes ?? {},
   savedEmojis: Array.isArray(savedState.savedEmojis)
     ? savedState.savedEmojis
+    : [],
+  recentChannels: Array.isArray(savedState.recentChannels)
+    ? savedState.recentChannels
     : [],
   replying: null,
   editing: null,
@@ -668,6 +684,7 @@ export async function switchToChannel(server, channel, threadId, messageId) {
   setState("current", "channel", resolvedChannel);
   if (normalizedServer.src && resolvedChannel) {
     setState("serverChannels", normalizedServer.src, resolvedChannel);
+    recordRecentChannel(normalizedServer.src, resolvedChannel);
   }
 
   if (threadId) {

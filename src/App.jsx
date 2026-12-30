@@ -140,6 +140,7 @@ import {
   openMessageLink,
   clearJoinUrl,
   switchToChannel,
+  recordRecentChannel,
   connectFailed,
   thirdBarCollapsed,
   setThirdBarCollapsed,
@@ -464,6 +465,7 @@ function App() {
       channelNicknames: state.channelNicknames,
       pinnedChannels: state.pinnedChannels,
       savedEmojis: state.savedEmojis,
+      recentChannels: state.recentChannels,
     };
   }
   createEffect(() => {
@@ -694,7 +696,10 @@ function App() {
       setState("current", "thread", null);
 
       const serverSrc = state.current.server?.src;
-      if (serverSrc) setState("serverChannels", serverSrc, channelName);
+      if (serverSrc) {
+        setState("serverChannels", serverSrc, channelName);
+        recordRecentChannel(serverSrc, channelName);
+      }
 
       if (isMobile()) {
         setMobileView("chat");
@@ -1267,8 +1272,13 @@ function App() {
       <Show when={showLoader()}>
         <div class={`appLoader ${fadeOut() ? "fade-out" : ""}`}>
           <div class="logoLoader">
-            <img src={appIcon} alt="Indigo" class="logo" />
-
+            <img
+              src={state.settings.loaderImage || appIcon}
+              alt="Indigo"
+              class="logo"
+            />
+          </div>
+          <div class="loaderBottom">
             <div class="loaderProgress">
               <div
                 class="loaderProgressFill"
