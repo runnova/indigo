@@ -35,6 +35,7 @@ import {
 
 import { createHoverPreloadHandlers } from "../useHoverPreload";
 import { state, conn, unreads, setState } from "../../App";
+import { getConnectionView } from "../../core/server_connection.jsx";
 import { isChannelPinned } from "../../state.js";
 import { avatarUrl } from "../../core/avatars.js";
 import { channelDragProps } from "../../layout/layoutStore.js";
@@ -131,6 +132,18 @@ function getRecentTalkers(key) {
   return (recentTalkers()[key] ?? [])
     .filter((t) => now - t.ts < RECENT_WINDOW_MS)
     .sort((a, b) => a.ts - b.ts);
+}
+
+function talkerName(talker, serverSrc) {
+  if (talker.user) return talker.user;
+  const view = getConnectionView(serverSrc) ?? conn;
+  for (const list of [view?.members?.(), view?.membersOnline?.()]) {
+    const found = (Array.isArray(list) ? list : []).find(
+      (m) => m?.id === talker.id && m?.username,
+    );
+    if (found) return found.username;
+  }
+  return null;
 }
 
 export default function ChannelList(props) {
@@ -344,14 +357,24 @@ export default function ChannelList(props) {
                   <span class="channel_yappers">
                     <For each={talkers()}>
                       {(t) => (
-                        <img
-                          class="channel_yapper_avatar"
-                          src={avatarUrl(t.user ?? t.id, {
-                            serverSrc: props.serverSrc ?? state.current.server?.src,
-                          })}
-                          title={t.user}
-                          alt=""
-                        />
+                        <Show
+                          when={talkerName(
+                            t,
+                            props.serverSrc ?? state.current.server?.src,
+                          )}
+                        >
+                          {(name) => (
+                            <img
+                              class="channel_yapper_avatar"
+                              src={avatarUrl(name(), {
+                                serverSrc:
+                                  props.serverSrc ?? state.current.server?.src,
+                              })}
+                              title={name()}
+                              alt=""
+                            />
+                          )}
+                        </Show>
                       )}
                     </For>
                   </span>

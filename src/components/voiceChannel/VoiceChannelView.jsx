@@ -497,7 +497,7 @@ export function VoiceChannelView(props) {
             {inThisChannel()
               ? "Leave voice"
               : joining()
-                ? "Joining…"
+                ? "Joining ..."
                 : inOtherChannel()
                   ? "Switch to this channel"
                   : "Join voice"}

@@ -4,7 +4,7 @@ import { exportState, importState, parseStateExport } from "../../../core/stateT
 import { notify } from "../../utility/notifications/Notifications";
 import { HiOutlineArrowDownTray, HiOutlineArrowUpTray } from "solid-icons/hi";
 import { SettingIcon } from "./settingsIcons.jsx";
-import { ImportServersSetting } from "./ImportServersSetting.jsx";
+import { SyncServersSetting } from "./SyncServersSetting.jsx";
 
 function StateBackup() {
     const [busy, setBusy] = createSignal(false);
@@ -58,7 +58,7 @@ function StateBackup() {
                 const { keys } = await importState(parsed);
                 notify({
                     icon: "success",
-                    text: `Restored ${keys} entries, reloading…`,
+                    text: `Restored ${keys} entries, reloading ...`,
                 });
                 setTimeout(() => window.location.reload(), 500);
             } catch (error) {
@@ -176,7 +176,7 @@ export function ConfigSettings() {
             <h2 class="settings_title">Data</h2>
 
             <StateBackup />
-            <ImportServersSetting />
+            <SyncServersSetting />
         </>
     );
 }

@@ -250,7 +250,7 @@ function ForumThreadList(props) {
 
       <div class="forum-thread-list y">
         <Show when={props.loading()}>
-          <div>Loading threads…</div>
+          <div>Loading threads ...</div>
         </Show>
 
         <Show

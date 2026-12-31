@@ -9,6 +9,19 @@
 
 export const ROTUR_AVATAR_BASE = "https://avatars.rotur.dev";
 
+const USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function looksLikeUserId(value) {
+  return typeof value === "string" && USER_ID.test(value.trim());
+}
+
+function roturName(value) {
+  if (typeof value !== "string") return null;
+  const name = value.trim();
+  if (!name || USER_ID.test(name)) return null;
+  return name;
+}
+
 const HTTP_URL = /^https?:\/\//i;
 
 export function isHttpUrl(value) {
@@ -80,11 +93,11 @@ export function withPfpVersion(url, version) {
 }
 
 export function roturAvatarUrl(username) {
-  if (!username) return null;
-  return `${ROTUR_AVATAR_BASE}/${encodeURIComponent(username)}`;
+  const name = roturName(username);
+  if (!name) return null;
+  return `${ROTUR_AVATAR_BASE}/${encodeURIComponent(name)}`;
 }
 
-// `no_animate=1` asks Rotur for the first frame of an animated avatar.
 export function stillAvatarUrl(url) {
   if (!isHttpUrl(url)) return null;
   let parsed;
@@ -133,16 +146,19 @@ export function avatarUrl(input, opts = {}) {
 
 export function overlayUrl(username, overlay) {
   if (isHttpUrl(overlay)) return overlay;
-  if (!username || isHomeserverAccount(username)) return null;
-  return `${ROTUR_AVATAR_BASE}/.overlay/${encodeURIComponent(username)}`;
+  const name = roturName(username);
+  if (!name || isHomeserverAccount(name)) return null;
+  return `${ROTUR_AVATAR_BASE}/.overlay/${encodeURIComponent(name)}`;
 }
 
 export function roturBannerUrl(username) {
-  if (!username || isHomeserverAccount(username)) return null;
-  return `${ROTUR_AVATAR_BASE}/.banners/${encodeURIComponent(username)}`;
+  const name = roturName(username);
+  if (!name || isHomeserverAccount(name)) return null;
+  return `${ROTUR_AVATAR_BASE}/.banners/${encodeURIComponent(name)}`;
 }
 
 export function roturBackgroundUrl(username) {
-  if (!username || isHomeserverAccount(username)) return null;
-  return `${ROTUR_AVATAR_BASE}/.backgrounds/${encodeURIComponent(username)}`;
+  const name = roturName(username);
+  if (!name || isHomeserverAccount(name)) return null;
+  return `${ROTUR_AVATAR_BASE}/.backgrounds/${encodeURIComponent(name)}`;
 }

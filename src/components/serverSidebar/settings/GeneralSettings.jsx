@@ -63,7 +63,7 @@ function DesktopNotificationsSetting() {
         if (status.state === "permission")
           return "Shown while Indigo is open. Allow background notifications to get them while it's closed too.";
         if (status.state === "registering")
-          return "Setting up notifications while Indigo is closed…";
+          return "Setting up notifications while Indigo is closed ...";
         if (status.state === "conflict")
           return "Shown while Indigo is open. Another originChats app (like the official client) already registered this account for originChats push, and Rotur lets one app register for that source. Remove that device on rotur.dev to let Indigo take over.";
         if (status.state === "error")

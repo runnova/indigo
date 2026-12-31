@@ -121,7 +121,7 @@ export default function LoaderImageSetting() {
           disabled={busy()}
           onClick={() => inputRef.click()}
         >
-          {busy() ? "Loading…" : custom() ? "Change" : "Choose image"}
+          {busy() ? "Loading ..." : custom() ? "Change" : "Choose image"}
         </button>
         <Show when={custom()}>
           <button

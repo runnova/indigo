@@ -711,14 +711,14 @@ function App() {
 
   const statusLabel = () =>
     ({
-      idle: "Switching…",
-      connecting: "Connecting…",
-      handshake: "Handshaking…",
-      authenticating: "Authenticating…",
+      idle: "Switching ...",
+      connecting: "Connecting ...",
+      handshake: "Handshaking ...",
+      authenticating: "Authenticating ...",
       ready: "",
       error: `Error: ${conn?.error()}`,
       closed: "Disconnected",
-    })[conn.status()] ?? "Switching…";
+    })[conn.status()] ?? "Switching ...";
 
   const serverReady = () => conn.status() === "ready" && !!state.current.server;
   // keep cached channels/members visible while a sleeping server reconnects

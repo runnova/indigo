@@ -2,6 +2,7 @@ import { For, Show, createMemo, createResource, createSignal } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import {
   HiOutlineArrowLeft,
+  HiOutlineArrowPath,
   HiOutlineArrowRight,
   HiOutlineCheck,
   HiOutlineUser,
@@ -10,9 +11,10 @@ import { state, setState, tempState } from "../../state.js";
 import { addTheme, resetThemes } from "../../themeManager.js";
 import { markOnboarded } from "./onboarding.js";
 import ServersPage from "./ServersPage.jsx";
-import { importFromOriginChats } from "./transfer.js";
-import { GROUP_COLORS, genId } from "../serverSidebar/groups.js";
-import { notify } from "../utility/notifications/Notifications.jsx";
+import {
+  enableServerSync,
+  serverSyncStatus,
+} from "../../core/roturServerSync.js";
 import { avatarUrl } from "../../core/avatars.js";
 import "./onboarding.css";
 
@@ -20,25 +22,6 @@ const BASE = import.meta.env.BASE_URL;
 const INDIGO_ICON = `${BASE}icon_small.svg`;
 const ORIGINCHATS_ICON = "https://originchats.com/dms.png";
 const THEME_BASE = `${BASE}themes/themes/`;
-
-const groupColorName = (value) => {
-  const hex = String(value ?? "").trim().toLowerCase();
-  if (!hex) return "blurple";
-  const match = Object.keys(GROUP_COLORS).find(
-    (name) => GROUP_COLORS[name].toLowerCase() === hex,
-  );
-  return match ?? "blurple";
-};
-
-const importErrorMessage = (error) => {
-  const message = error?.message ?? "";
-  if (message === "denied") return "Nothing was imported.";
-  if (message === "signed_out")
-    return "Sign in to originchats.com in the popup, then try again.";
-  if (message === "The popup was blocked")
-    return "Your browser blocked the popup. Allow popups for Indigo and try again.";
-  return message || "The import failed.";
-};
 
 const THEME_OPTIONS = [
   {
@@ -156,8 +139,7 @@ export default function OnboardingDialog(props) {
   );
   const [themeChoice, setThemeChoice] = createSignal(null);
   const [pickedServers, setPickedServers] = createSignal([]);
-  const [importing, setImporting] = createSignal(false);
-  const [importError, setImportError] = createSignal(null);
+  const [syncing, setSyncing] = createSignal(false);
 
   const [themeIndex] = createResource(fetchThemeIndex);
 
@@ -231,72 +213,20 @@ export default function OnboardingDialog(props) {
     finish();
   };
 
-  const importServers = async () => {
-    if (importing()) return;
-    setImportError(null);
-    setImporting(true);
+  const syncProblem = () => {
+    const status = serverSyncStatus();
+    return status.state === "error" || status.state === "signed-out"
+      ? status.error
+      : null;
+  };
 
+  const syncServers = async () => {
+    if (syncing()) return;
+    setSyncing(true);
     try {
-      const file = await importFromOriginChats(["servers", "folders"]);
-      const imported = (Array.isArray(file?.servers) ? file.servers : [])
-        .filter((server) => typeof server?.url === "string" && server.url.trim())
-        .map((server) => ({
-          src: server.url.trim(),
-          name: server.name?.trim() || server.url.trim(),
-          icon: server.icon || null,
-        }));
-
-      if (!imported.length) {
-        setImportError("There were no servers to import.");
-        return;
-      }
-
-      const known = new Set([
-        ...state.servers.map((server) => server.src),
-        ...imported.map((server) => server.src),
-      ]);
-
-      setState("servers", (servers) => [
-        ...servers,
-        ...imported.filter((server) =>
-          !servers.some((existing) => existing.src === server.src),
-        ),
-      ]);
-
-      const groups = (
-        Array.isArray(file?.folders) ? file.folders : []
-      )
-        .map((folder) => {
-          const servers = (
-            Array.isArray(folder?.serverUrls) ? folder.serverUrls : []
-          ).filter((url) => known.has(url));
-
-          if (!servers.length) return null;
-
-          return {
-            id: genId(),
-            name: folder.name?.trim() || "Folder",
-            color: groupColorName(folder.color),
-            collapsed: false,
-            servers,
-          };
-        })
-        .filter(Boolean);
-
-      if (groups.length) {
-        setState("serverGroups", (existing) => [...(existing ?? []), ...groups]);
-      }
-
-      notify({
-        icon: "success",
-        text: `Imported ${imported.length} server${imported.length === 1 ? "" : "s"} from originchats.com`,
-      });
-
-      finish();
-    } catch (error) {
-      setImportError(importErrorMessage(error));
+      if (await enableServerSync()) finish();
     } finally {
-      setImporting(false);
+      setSyncing(false);
     }
   };
 
@@ -436,21 +366,18 @@ export default function OnboardingDialog(props) {
               <div class="onboarding_section y">
                 <h2>Bring your servers</h2>
                 <p class="onboarding_note">
-                  Copy your server list from your originchats.com account, or
-                  pick servers yourself.
+                  Sync your server list through Rotur, or pick servers yourself.
                 </p>
               </div>
 
               <div class="onboarding_options x">
                 <OptionButton
-                  title="Import servers from originchats.com"
-                  text={
-                    importing()
-                      ? "Waiting for originchats.com…"
-                      : "Copies your servers and folders from your originchats.com account."
+                  title={
+                    syncing() ? "Waiting for Rotur ..." : "Sync servers with Rotur"
                   }
-                  icon={ORIGINCHATS_ICON}
-                  onClick={importServers}
+                  text="Shares your server list and folders between Indigo and originchats.com."
+                  icon={HiOutlineArrowPath}
+                  onClick={syncServers}
                 />
                 <OptionButton
                   title="I'll choose the servers myself"
@@ -460,9 +387,9 @@ export default function OnboardingDialog(props) {
                 />
               </div>
 
-              <Show when={importError()}>
+              <Show when={syncProblem()}>
                 <p class="onboarding_note onboarding_import_error">
-                  {importError()}
+                  {syncProblem()}
                 </p>
               </Show>
             </div>

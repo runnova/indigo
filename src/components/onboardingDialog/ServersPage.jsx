@@ -53,7 +53,7 @@ export default function ServersPage(props) {
 
       <Show
         when={!servers.loading}
-        fallback={<p class="onboarding_servers_note">Loading servers…</p>}
+        fallback={<p class="onboarding_servers_note">Loading servers ...</p>}
       >
         <Show
           when={!servers.error}

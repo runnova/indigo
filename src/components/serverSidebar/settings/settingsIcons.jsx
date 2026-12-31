@@ -8,7 +8,6 @@ import {
   HiOutlineChatBubbleBottomCenterText,
   HiOutlineCircleStack,
   HiOutlineClock,
-  HiOutlineCloudArrowDown,
   HiOutlineCog6Tooth,
   HiOutlineComputerDesktop,
   HiOutlineCursorArrowRays,
@@ -74,9 +73,8 @@ export const SETTING_PAGE_ICONS = {
   search: { icon: HiOutlineMagnifyingGlass, color: "#94a3b8" },
 };
 
-const IMPORT_ICON = { icon: HiOutlineCloudArrowDown, color: "#38bdf8" };
+const SYNC_ICON = { icon: HiOutlineArrowPath, color: "#4ade80" };
 
-// one icon + colour per setting, keyed by the setting name
 export const SETTING_ICONS = {
   // general
   profileOverlays: { icon: HiOutlineSparkles, color: "#a78bfa" },
@@ -102,8 +100,8 @@ export const SETTING_ICONS = {
   displayChannelName: { icon: HiOutlineTag, color: "#60a5fa" },
   loaderImage: { icon: HiOutlinePhoto, color: "#f472b6" },
   showNicknames: { icon: HiOutlineIdentification, color: "#a78bfa" },
-  importServers: IMPORT_ICON,
-  "import-servers": IMPORT_ICON,
+  syncServers: SYNC_ICON,
+  "sync-servers": SYNC_ICON,
 
   // client
   clientName: { icon: HiOutlineComputerDesktop, color: "#60a5fa" },

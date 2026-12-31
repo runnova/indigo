@@ -7,6 +7,7 @@ import { restoreAddons } from "./addons/AddonsSystem.jsx";
 import { refreshUserCosmetics } from "./cosmetics.js";
 import { initPushNotifications } from "./pushNotifications.js";
 import { loadProfileNotes, syncProfileNotes } from "./profileNotes.js";
+import { initServerSync } from "./roturServerSync.js";
 import { removeItem } from "./storage/kv.js";
 import { connectUntilReady } from "../state.js";
 import { getLatestVersion } from "../components/serverSidebar/settings/VersionUpdate.jsx";
@@ -42,6 +43,7 @@ export default async function (conn, setState, state, Rotur, setLoadingProgress)
     if (isSwitchingAccount()) return;
     syncActiveAccountData();
     void initPushNotifications();
+    initServerSync();
     if (user?.id !== accountId) location.reload();
   });
   void initPushNotifications();

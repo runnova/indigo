@@ -20,7 +20,7 @@ import { switchToChannel, openMessageLink } from "../../state.js";
 import { customEmojiUrl, customStickerUrl } from "../../core/emojiUrls.js";
 import { openEmojiContextMenu } from "../../core/emojiContextMenu.js";
 import { HiOutlineHashtag } from "solid-icons/hi";
-import { avatarUrl } from "../../core/avatars.js";
+import { avatarUrl, looksLikeUserId } from "../../core/avatars.js";
 
 const markdownCache = new Map();
 
@@ -29,11 +29,17 @@ function emojiOwnerLabel(host = "") {
 }
 
 function resolveUsername(id) {
-  const me = tempState.conn?.me?.();
-  if (me?.id === id) return me.username;
-  const users = tempState.conn?.users?.();
-  const list = Array.isArray(users) ? users : Object.values(users ?? {});
-  return list.find((u) => u?.id === id)?.username ?? null;
+  const needle = String(id ?? "").toLowerCase();
+  const conn = tempState.conn;
+  const me = conn?.me?.();
+  if (me?.id === id || me?.username?.toLowerCase() === needle) return me.username;
+  for (const list of [conn?.members?.(), conn?.membersOnline?.()]) {
+    const found = (Array.isArray(list) ? list : []).find(
+      (u) => u?.id === id || u?.username?.toLowerCase() === needle,
+    );
+    if (found?.username) return found.username;
+  }
+  return null;
 }
 
 function resolveMention(id) {
@@ -51,9 +57,11 @@ function resolveMention(id) {
         displayName: me.nickname || me.username || id,
       };
     }
+    const resolved = resolveUsername(id);
+    const raw = id == null ? null : String(id);
     return {
-      username: id,
-      displayName: id,
+      username: resolved ?? (looksLikeUserId(raw) ? null : raw),
+      displayName: resolved ?? raw,
     };
   }
 
@@ -729,7 +737,7 @@ function renderToken(token, depth = 0) {
         me?.username?.toLowerCase() === String(token.id).toLowerCase();
 
       const name = member.displayName;
-      const username = member.username || name;
+      const hasUsername = !!member.username;
 
       return (
         <a
@@ -738,16 +746,18 @@ function renderToken(token, depth = 0) {
           class={`mention ${isMe ? "is-self" : ""}`}
           onClick={(e) => {
             e.preventDefault();
-            openPopout(username, e.currentTarget);
+            if (hasUsername) openPopout(member.username, e.currentTarget);
           }}
         >
           @
-          <img
-            src={resolveMentionAvatar(username)}
-            alt=""
-            class="pfp"
-            loading="lazy"
-          />
+          <Show when={hasUsername}>
+            <img
+              src={resolveMentionAvatar(member.username)}
+              alt=""
+              class="pfp"
+              loading="lazy"
+            />
+          </Show>
           {name}
         </a>
       );

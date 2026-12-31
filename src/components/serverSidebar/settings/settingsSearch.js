@@ -122,7 +122,7 @@ export const SETTINGS_SEARCH_ITEMS = [
 
   // Client: Data
   { page: "config", title: "State backup", desc: "Export or restore all Indigo data as JSON.", keywords: ["export", "import", "backup", "restore", "state"] },
-  { page: "config", action: "import-servers", title: "Import servers from official client", desc: "Copies your servers and folders from your originchats.com account.", keywords: ["originchats", "import", "servers", "folders", "transfer"] },
+  { page: "config", action: "sync-servers", title: "Sync servers with Rotur", desc: "Keep your server list and folders in sync with originchats.com through your Rotur account.", keywords: ["rotur", "sync", "servers", "folders", "bucket", "originchats"] },
 
   // Appearance
   { page: "themes", title: "Themes", desc: "Apply themes and mix them together.", keywords: ["theme", "appearance", "style", "mods"] },

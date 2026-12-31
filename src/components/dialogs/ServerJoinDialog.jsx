@@ -67,7 +67,7 @@ export default function ServerJoinDialog(props) {
             </button>
 
             <button onClick={handleJoin} disabled={joining()}>
-              {joining() ? "Joining…" : "Join Server"}
+              {joining() ? "Joining ..." : "Join Server"}
             </button>
           </div>
         </div>

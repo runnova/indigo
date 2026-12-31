@@ -17,7 +17,7 @@ const ARRPC_STATUS = {
   off: { label: "Off", tone: "neutral" },
   "needs-permission": { label: "Waiting for permission", tone: "warning" },
   blocked: { label: "Blocked by browser", tone: "danger" },
-  connecting: { label: "Connecting…", tone: "warning" },
+  connecting: { label: "Connecting ...", tone: "warning" },
   connected: { label: "Connected", tone: "success" },
   disconnected: { label: "Not reachable", tone: "danger" },
 };
@@ -32,7 +32,7 @@ const PERMISSION_STATUS = {
 
 const ROTUR_STATUS = {
   idle: { label: "Waiting for activity sharing", tone: "neutral" },
-  connecting: { label: "Connecting…", tone: "warning" },
+  connecting: { label: "Connecting ...", tone: "warning" },
   connected: { label: "Publishing", tone: "success" },
   "no-token": { label: "Not signed in", tone: "danger" },
 };

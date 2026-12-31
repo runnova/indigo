@@ -80,6 +80,7 @@ export const defaultState = {
     animatedOverlays: "hover",
     parsemdinstatuses: false,
     blocklists: [],
+    roturServerSync: false,
     loaderImage: "",
   },
 };

@@ -335,7 +335,7 @@ export default function Spotlight(props) {
               ref={inputRef}
               type="text"
               class="spotlight_input"
-              placeholder="Search servers, channels, people and settings…"
+              placeholder="Search servers, channels, people and settings ..."
               value={query()}
               onInput={(e) => setQuery(e.currentTarget.value)}
               onKeyDown={onKeyDown}
@@ -348,7 +348,7 @@ export default function Spotlight(props) {
               when={flatResults().length > 0}
               fallback={
                 <div class="spotlight_empty">
-                  <Show when={query().trim()} fallback="Start typing to search…">
+                  <Show when={query().trim()} fallback="Start typing to search ...">
                     No matches for "{query()}"
                   </Show>
                 </div>

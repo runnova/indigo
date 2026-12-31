@@ -124,7 +124,7 @@ async function migrateLegacyData() {
 
   if (result.migrated) {
     notify({
-      text: `Moved ${result.migrated} entries to IndexedDB. Reloading…`,
+      text: `Moved ${result.migrated} entries to IndexedDB. Reloading ...`,
     });
     setTimeout(() => window.location.reload(), 400);
     return;
