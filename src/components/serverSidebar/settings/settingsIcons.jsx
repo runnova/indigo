@@ -78,6 +78,8 @@ const SYNC_ICON = { icon: HiOutlineArrowPath, color: "#4ade80" };
 export const SETTING_ICONS = {
   // general
   profileOverlays: { icon: HiOutlineSparkles, color: "#a78bfa" },
+  nameplates: { icon: HiOutlineSparkles, color: "#e879f9" },
+  nameplateFade: { icon: HiOutlineSparkles, color: "#f0abfc" },
   sendTypingStatus: { icon: KeyboardSendIcon, color: "#60a5fa" },
   customProfileThemes: { icon: HiOutlineSwatch, color: "#f472b6" },
   showSendButton: { icon: HiOutlinePaperAirplane, color: "#22d3ee" },
@@ -88,6 +90,7 @@ export const SETTING_ICONS = {
   smoothMessageActions: { icon: HiOutlineCursorArrowRays, color: "#4ade80" },
   animatedAvatars: { icon: HiOutlinePlayCircle, color: "#38bdf8" },
   animatedOverlays: { icon: HiOutlinePlayCircle, color: "#38bdf8" },
+  animatedNameplates: { icon: HiOutlinePlayCircle, color: "#38bdf8" },
   reducedMotion: { icon: HiOutlineVideoCameraSlash, color: "#94a3b8" },
   parseMarkdown: { icon: HiOutlineDocumentText, color: "#34d399" },
   parsemdinstatuses: { icon: HiOutlineChatBubbleBottomCenterText, color: "#2dd4bf" },

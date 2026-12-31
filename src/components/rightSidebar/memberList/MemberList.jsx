@@ -4,6 +4,7 @@ import MemberItem from "./memberItem/MemberItem";
 import { HiOutlineArrowDown, HiOutlineArrowUp, HiOutlineMagnifyingGlass, HiOutlineXMark } from "solid-icons/hi";
 import { state } from "../../../state.js";
 import SearchBox from "../../utility/SearchBox.jsx";
+import { fetchCosmeticsForUsers } from "../../../core/cosmetics.js";
 
 const MEMBER_EVENT_TYPES = new Set([
   "user_join",
@@ -41,6 +42,12 @@ export default function MemberList(props) {
   const members = createMemo(() => {
     memberVersion();
     return props.conn.members();
+  });
+
+  createEffect(() => {
+    if (!state.settings.nameplates) return;
+    const usernames = members().map(user => user?.username).filter(Boolean);
+    if (usernames.length) fetchCosmeticsForUsers(usernames);
   });
 
   const roles = createMemo(() => {
@@ -534,6 +541,8 @@ export default function MemberList(props) {
                     getHoistedRole={getHoistedRole}
                     owner={owner() === row.user.username}
                     renderOverlay={renderOverlay}
+                    showNameplate={state.settings.nameplates}
+                    nameplateFade={state.settings.nameplateFade}
                     serverSrc={props.conn?.src}
                   />
                 ) : (

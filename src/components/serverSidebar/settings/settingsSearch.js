@@ -67,6 +67,8 @@ export const SETTINGS_SEARCH_ITEMS = [
   // General: Display
   { page: "general", action: "loader-image", title: "Startup loader image", desc: "Replace the logo shown while Indigo starts up. A transparent PNG or SVG works best.", keywords: ["splash", "loader", "startup", "logo", "image", "loading"] },
   checkbox("general", "profileOverlays", "Profile Overlays", "Show profile overlays.", ["avatar", "cosmetics"]),
+  checkbox("general", "nameplates", "Show nameplates", "Show nameplate cosmetics in the member list.", ["cosmetics", "nameplates", "members"]),
+  checkbox("general", "nameplateFade", "Fade nameplates", "Fade the nameplate into the row. Turn off to show the full image.", ["cosmetics", "nameplates", "mask", "gradient"]),
   checkbox("general", "customProfileThemes", "Strictly follow the user theme in popouts", "Use user theme from their Rotur profile.", ["profile", "theme", "popouts"]),
   select("general", "timestampFormat", "Timestamp clock", "How timestamps are formatted.", [
     { value: "12h", label: "12-hour" },
@@ -94,6 +96,11 @@ export const SETTINGS_SEARCH_ITEMS = [
     { value: "hover", label: "When row is hovered" },
     { value: "off", label: "Off" },
   ], ["overlay", "overlays", "avatar", "gif", "animations", "hover"]),
+  select("general", "animatedNameplates", "Animated nameplates", "Play moving nameplates always, once then while their row is hovered, or never.", [
+    { value: "always", label: "Always" },
+    { value: "hover", label: "When row is hovered" },
+    { value: "off", label: "Off" },
+  ], ["nameplate", "nameplates", "cosmetics", "gif", "animations", "hover"]),
   checkbox("general", "reducedMotion", "Disable animations", "Turn off all transitions and animations.", ["motion", "animations"]),
 
   // Client

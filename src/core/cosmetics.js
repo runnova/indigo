@@ -64,6 +64,12 @@ function extractCosmetics(activeCosmetics) {
     if (cosmetic.typing_text !== undefined) {
       filtered.typing_text = cosmetic.typing_text;
     }
+    if (cosmetic.thumb_url !== undefined) {
+      filtered.thumb_url = cosmetic.thumb_url;
+    }
+    if (cosmetic.animated !== undefined) {
+      filtered.animated = cosmetic.animated;
+    }
     result[key] = filtered;
   }
   return result;
@@ -143,31 +149,36 @@ export async function fetchCosmeticsForUsers(usernames) {
   if (needed.length === 0) return;
 
   try {
-    const res = await fetch("https://api.rotur.dev/v3/users/cosmetics", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ usernames: needed }),
-    });
+    const CHUNK = 100;
+    for (let i = 0; i < needed.length; i += CHUNK) {
+      const res = await fetch("https://api.rotur.dev/v3/users/cosmetics", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ usernames: needed.slice(i, i + CHUNK) }),
+      });
 
-    if (!res.ok) return;
+      if (!res.ok) continue;
 
-    const data = await res.json();
-    if (!data || typeof data !== "object") return;
+      const data = await res.json();
+      if (!data || typeof data !== "object") continue;
 
-    const now = Date.now();
-    for (const key of keys) loadedCosmeticsAt.set(key, now);
+      const now = Date.now();
+      for (const key of keys.slice(i, i + CHUNK)) {
+        loadedCosmeticsAt.set(key, now);
+      }
 
-    for (const [key, val] of Object.entries(data)) {
-      if (!val) continue;
-      const uname = val.username || key;
-      const activeCosmetics =
-        val.active_cosmetics ||
-        val[uname]?.active_cosmetics ||
-        val[key.toLowerCase()]?.active_cosmetics;
+      for (const [key, val] of Object.entries(data)) {
+        if (!val) continue;
+        const uname = val.username || key;
+        const activeCosmetics =
+          val.active_cosmetics ||
+          val[uname]?.active_cosmetics ||
+          val[key.toLowerCase()]?.active_cosmetics;
 
-      if (activeCosmetics) applyCosmetics(uname, activeCosmetics);
+        if (activeCosmetics) applyCosmetics(uname, activeCosmetics);
+      }
     }
   } catch (err) {
     console.error("Failed to fetch cosmetics:", err);

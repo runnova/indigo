@@ -835,6 +835,8 @@ iframe#rotur-auth {
     margin: 0;
 
     & .member_item {
+        position: relative;
+        isolation: isolate;
         gap: 0.5em;
         align-items: center;
         padding: 0.2em;
@@ -854,6 +856,26 @@ iframe#rotur-auth {
             overflow: hidden;
             white-space: nowrap;
             text-overflow: ellipsis;
+        }
+
+        & .member_nameplate {
+            position: absolute;
+            top: 0;
+            right: 0;
+            height: 100%;
+            width: 100%;
+            max-width: 20rem;
+            object-fit: cover;
+            object-position: right;
+            pointer-events: none;
+            user-select: none;
+            z-index: -1;
+            border-radius: inherit;
+        }
+
+        & .member_nameplate.faded {
+            -webkit-mask-image: linear-gradient(to left, #000 7%, #0009 26%, #0002 50%, transparent 80%);
+            mask-image: linear-gradient(to left, #000 7%, #0009 26%, #0002 50%, transparent 80%);
         }
 
         & .device_indicator {

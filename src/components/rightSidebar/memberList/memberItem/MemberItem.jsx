@@ -18,6 +18,27 @@ export default function MemberItem(props) {
         openPopout(data.member(), e.currentTarget, data.userStatus)
       }
     >
+      <Show when={props.showNameplate && data.nameplate()}>
+        {(plate) => (
+          <AvatarImage
+            src={plate().src}
+            still={plate().still}
+            kind="nameplate"
+            class={"member_nameplate" + (props.nameplateFade ? " faded" : "")}
+            row=".member_item"
+            onError={(event) => {
+              const img = event.currentTarget;
+              const fallback = plate().still;
+              if (fallback && img.getAttribute("src") !== fallback) {
+                img.src = fallback;
+              } else {
+                img.style.display = "none";
+              }
+            }}
+          />
+        )}
+      </Show>
+
       <div class="pfpWO">
         <AvatarImage
           src={data.avatar()}

@@ -46,6 +46,8 @@ export const defaultState = {
     version: 0,
     dmsServer: "dms.mistium.com",
     profileOverlays: true,
+    nameplates: true,
+    nameplateFade: true,
     sendTypingStatus: true,
     ownerCrown: false,
     channelPreload: false,
@@ -76,8 +78,9 @@ export const defaultState = {
     autoApplyUpdates: false,
     disableClientCache: false,
     smoothMessageActions: false,
-    animatedAvatars: "hover",
-    animatedOverlays: "hover",
+    animatedAvatars: "always",
+    animatedOverlays: "always",
+    animatedNameplates: "always",
     parsemdinstatuses: false,
     blocklists: [],
     roturServerSync: false,
@@ -234,6 +237,22 @@ const savedValidators = Object.fromEntries(
   ),
 );
 
+const settings = {
+  ...defaultState.settings,
+  ...(savedState.settings ?? {}),
+};
+// These used to default to "hover"; move saved defaults to the new "always" once.
+if (!settings.animationsDefaultAlways) {
+  for (const key of [
+    "animatedAvatars",
+    "animatedOverlays",
+    "animatedNameplates",
+  ]) {
+    if (settings[key] === "hover") settings[key] = "always";
+  }
+  settings.animationsDefaultAlways = true;
+}
+
 export const [state, setState] = createStore({
   servers: savedUserState.servers ?? savedState.servers ?? defaultState.servers,
   serverGroups:
@@ -266,10 +285,7 @@ export const [state, setState] = createStore({
     ...defaultState.theme,
     ...(savedState.theme ?? {}),
   },
-  settings: {
-    ...defaultState.settings,
-    ...(savedState.settings ?? {}),
-  },
+  settings,
   validators: savedValidators,
 });
 
