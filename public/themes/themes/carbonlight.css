@@ -1,0 +1,69 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+  --hl-one: #8d2aff;
+  --hl-two: #1862FC;
+  --hl-three: #0645CD;
+  --hl-four: #0645CD;
+
+  --bg-one: #F4F4F4;
+  --bg-two: #FFFFFF;
+  --bg-three: #B9E5FE;
+  --bg-four: #1862FC;
+
+  --fg-one: rgb(0, 0, 0);
+  --fg-two: rgba(0, 0, 0, 0.48);
+  --fg-dim: rgba(0, 0, 0, 0.72);
+  --fg-three: #cfa4ff;
+
+  --gap-big: 1em;
+  --gap-mid: .5em;
+  --gap-tiny: .3em;
+  --gap-min: .2em;
+
+  --br-big: .3em;
+  --br-mid: 3px;
+  --br-tiny: 0em;
+  --br-min: 0em;
+
+}
+
+body {
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 14px;
+}
+
+.server_bar.expanded {
+    padding: 0;
+    gap: 0;
+    height: 100%;
+    width: 100%;
+}
+
+.server_single {
+    &.server_single--expanded:not(.server_single--active) {
+            background-color: transparent !important;
+    }
+}
+.floatbox.expanded {
+    gap: 0;
+}
+
+.ws-pane-inner {
+    padding: 0;
+    width: 100%;
+}
+.text_box {
+    border-radius: 0;
+    background-color: transparent;
+    border-top: 1px solid var(--diff-three);
+}
+
+.user_display {
+    border-radius: 0;
+    padding: 0;
+    padding-top: .2em;
+    width: calc(100% - .8em);
+    background-color: transparent;
+    border-top: 1px solid var(--diff-three);
+}

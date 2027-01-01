@@ -1093,6 +1093,26 @@ function patchChannelVoiceState(connection, channelName, updater) {
   }
 }
 
+// The chat server's user objects don't carry cosmetics (nameplates, typing
+// text, ...): the client fetches those from Rotur. Keep the ones we already
+// have on the members when the server sends a fresh list, so the list doesn't
+// wipe every nameplate until the next fetch.
+function withKnownCosmetics(previous, next) {
+  if (!Array.isArray(next)) return next;
+  const cosmeticsByName = new Map();
+  for (const user of previous ?? []) {
+    if (user?.username && user.cosmetics) {
+      cosmeticsByName.set(user.username.toLowerCase(), user.cosmetics);
+    }
+  }
+  if (!cosmeticsByName.size) return next;
+  return next.map((user) => {
+    if (user?.username === undefined || user.cosmetics) return user;
+    const cosmetics = cosmeticsByName.get(user.username.toLowerCase());
+    return cosmetics ? { ...user, cosmetics } : user;
+  });
+}
+
 export function patchConnectionMembers(username, patch) {
   if (!username || !patch) return;
   const target = username.toLowerCase();
@@ -1600,14 +1620,20 @@ function handlePacketInner(connection, packet) {
 
     case "users_list":
       if (skipDroppedList(connection, "members")) break;
-      connection.state.members = packet.users ?? packet.val?.users ?? packet.val ?? [];
+      connection.state.members = withKnownCosmetics(
+        connection.state.members,
+        packet.users ?? packet.val?.users ?? packet.val ?? [],
+      );
 
       syncActive(connection);
       break;
 
     case "users_online":
       if (skipDroppedList(connection, "membersOnline")) break;
-      connection.state.membersOnline = packet.users ?? packet.val?.users ?? packet.val ?? [];
+      connection.state.membersOnline = withKnownCosmetics(
+        connection.state.membersOnline,
+        packet.users ?? packet.val?.users ?? packet.val ?? [],
+      );
       syncActive(connection);
       break;
 

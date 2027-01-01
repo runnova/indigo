@@ -85,6 +85,7 @@ export const defaultState = {
     blocklists: [],
     roturServerSync: false,
     loaderImage: "",
+    autoContrast: true,
   },
 };
 

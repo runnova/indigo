@@ -71,6 +71,7 @@ import { setItem } from "./core/storage/kv.js";
 import { pruneServerCaches } from "./core/storage/serverCache.js";
 import { pruneStoredChannels } from "./core/storage/channelStore.js";
 import { applyRichPresence } from "./core/richPresence.js";
+import { setContrastFix } from "./core/contrastFix.js";
 
 import { Rotur } from "rotur-sdk";
 import "./styles/fun.css";
@@ -533,6 +534,11 @@ function App() {
 
   createEffect(() => {
     applyRichPresence(!!state.settings.richPresence);
+  });
+
+  createEffect(() => {
+    // swap unreadable text onto the closest theme colour that reads
+    setContrastFix(state.settings.autoContrast !== false);
   });
 
   createEffect(() => {

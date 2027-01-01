@@ -4,6 +4,10 @@ import { patchConnectionMembers } from "./server_connection.jsx";
 const pendingCosmeticsFetches = new Set();
 const loadedCosmeticsAt = new Map();
 const COSMETICS_TTL = 5 * 60 * 1000;
+// what we last saw active for each user, so a member list that gets replaced
+// (users_list / users_online / cache hydration) gets its cosmetics back
+// without another network round trip
+const knownCosmetics = new Map();
 
 function isFresh(key) {
   const at = loadedCosmeticsAt.get(key);
@@ -86,19 +90,49 @@ function mergeCosmetics(existing, extracted) {
   return result;
 }
 
+function sameValue(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") {
+    return false;
+  }
+  const aKeys = Object.keys(a);
+  if (aKeys.length !== Object.keys(b).length) return false;
+  return aKeys.every((key) => sameValue(a[key], b[key]));
+}
+
+function patchCosmetics(username, extracted) {
+  patchConnectionMembers(username, (member) => {
+    const merged = mergeCosmetics(member.cosmetics, extracted);
+    // returning nothing keeps patchConnectionMembers from creating a new
+    // member object (and a new members array) when nothing actually changed
+    if (sameValue(member.cosmetics, merged)) return null;
+    return { cosmetics: merged };
+  });
+}
+
 function applyCosmetics(username, activeCosmetics) {
   const extracted = extractCosmetics(activeCosmetics);
   if (!extracted) return;
-  patchConnectionMembers(username, (member) => ({
-    cosmetics: mergeCosmetics(member.cosmetics, extracted),
-  }));
+  knownCosmetics.set(username.toLowerCase(), extracted);
+  patchCosmetics(username, extracted);
+}
+
+// puts the cosmetics we already know about back on a member, for when the
+// server sent a fresh member list without them
+function applyKnownCosmetics(username) {
+  if (!username) return;
+  const extracted = knownCosmetics.get(username.toLowerCase());
+  if (extracted) patchCosmetics(username, extracted);
 }
 
 export async function fetchUserCosmetics(username, { force = false } = {}) {
   if (!username) return;
   const key = username.toLowerCase();
   if (pendingCosmeticsFetches.has(key)) return;
-  if (!force && isFresh(key)) return;
+  if (!force && isFresh(key)) {
+    applyKnownCosmetics(username);
+    return;
+  }
   pendingCosmeticsFetches.add(key);
 
   try {
@@ -141,7 +175,13 @@ export async function fetchCosmeticsForUsers(usernames) {
   for (const name of usernames) {
     if (!name) continue;
     const key = name.toLowerCase();
-    if (pendingCosmeticsFetches.has(key) || isFresh(key)) continue;
+    if (pendingCosmeticsFetches.has(key)) continue;
+    if (isFresh(key)) {
+      // already fetched: put the known cosmetics back on the member (a fresh
+      // member list from the server comes without them)
+      applyKnownCosmetics(name);
+      continue;
+    }
     pendingCosmeticsFetches.add(key);
     needed.push(name);
     keys.push(key);

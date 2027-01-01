@@ -14,6 +14,7 @@ import {
 
 import { addTheme, removeTheme, listThemes, resetThemes } from "../../../themeManager";
 import ThemeCustomizer from "./customizer/ThemeCustomizer";
+import { SettingCheckbox } from "./Settings";
 
 const STRIP_ROWS = 2;
 const STRIP_MIN_CARD = 190; // px, keep in sync with .theme-strip in theme.css
@@ -342,6 +343,17 @@ export default function ThemeSettings() {
           />
 
           <h3 class="theme-section-head x">Customize</h3>
+
+          <div class="settings_item x">
+            <div class="settings_section_label y">
+              <span>Fix low contrast text</span>
+              <small>
+                Text that's too hard to read gets swapped to the closest theme
+                colour that isn't.
+              </small>
+            </div>
+            <SettingCheckbox setting="autoContrast" />
+          </div>
 
           <ThemeCustomizer />
         </>

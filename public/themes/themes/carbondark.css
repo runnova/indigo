@@ -1,0 +1,77 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+
+/* IBM Carbon Design System, Gray 100 (dark) palette */
+:root {
+  --hl-one: #0f62fe; /* interactive / blue 60 */
+  --hl-two: #78a9ff; /* link primary / blue 40 */
+  --hl-three: #0043ce; /* blue 70 (pressed) */
+  --hl-four: #002d9c; /* blue 80 (selected panel) */
+
+  --bg-one: #161616; /* background */
+  --bg-two: #262626; /* layer 01 */
+  --bg-three: #393939; /* layer 02 */
+  --bg-four: #525252; /* layer 03 */
+
+  --diff-three: #393939; /* border subtle */
+
+  --border: 0px 0px 0 1px #393939;
+
+  --fg-one: #f4f4f4; /* text primary */
+  --fg-dim: #c6c6c6; /* text secondary */
+  --fg-two: #a8a8a8; /* text helper / gray 40 */
+  --fg-three: #78a9ff; /* accent text */
+
+  --danger: #fa4d56; /* support error */
+  --peace: #42be65; /* support success */
+
+  --gap-big: 1em;
+  --gap-mid: .5em;
+  --gap-tiny: .3em;
+  --gap-min: .2em;
+
+  --br-big: .3em;
+  --br-mid: 3px;
+  --br-tiny: 0em;
+  --br-min: 0em;
+
+}
+
+body {
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 14px;
+}
+
+.server_bar.expanded {
+    padding: 0;
+    gap: 0;
+    height: 100%;
+    width: 100%;
+}
+
+.server_single {
+    &.server_single--expanded:not(.server_single--active) {
+            background-color: transparent !important;
+    }
+}
+.floatbox.expanded {
+    gap: 0;
+}
+
+.ws-pane-inner {
+    padding: 0;
+    width: 100%;
+}
+.text_box {
+    border-radius: 0;
+    background-color: transparent;
+    border-top: 1px solid var(--diff-three);
+}
+
+.user_display {
+    border-radius: 0;
+    padding: 0;
+    padding-top: .2em;
+    width: calc(100% - .8em);
+    background-color: transparent;
+    border-top: 1px solid var(--diff-three);
+}

@@ -233,5 +233,27 @@
     "preview": "#ff5ca8",
     "category": "colour",
     "type": "theme"
+  },
+  {
+    "id": "carbondark",
+    "name": "Carbon Dark",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "Dark theme from the IBM Carbon Design System (Gray 100): layered grays with blue interactive accents.",
+    "file": "carbondark.css",
+    "preview": "#0f62fe",
+    "category": "dark",
+    "type": "theme"
+  },
+  {
+    "id": "carbonlight",
+    "name": "Carbon Light",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "Light theme from the IBM Carbon Design System.",
+    "file": "carbonlight.css",
+    "preview": "#f4f4f4",
+    "category": "light",
+    "type": "theme"
   }
 ]

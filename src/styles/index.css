@@ -780,6 +780,7 @@ iframe#rotur-auth {
 
     & img.banner {
         width: 100%;
+        border-radius: 0;
         aspect-ratio: 22 / 9;
         object-fit: cover;
         background-color: var(--hl-four);
