@@ -35,6 +35,8 @@ import {
   togglePinChannel,
   setUnreads,
   isDmsServer,
+  replyKey,
+  setReply,
 } from "../state.js";
 import { getMessageById } from "../scrolling.jsx";
 import { reconnectServer, leaveServer } from "./server_connection.jsx";
@@ -86,6 +88,11 @@ const composerForTarget = (el) => {
   if (pane) return pane.querySelector(".text_box_wrapper");
   return document.querySelector(".ws-pane-inner.ws-active .text_box_wrapper");
 };
+
+// the reply bar shows up in the composer of the pane the message was clicked in
+const replyTargetFor = (el) =>
+  composerForTarget(el)?.dataset.target ??
+  replyKey(state.current?.server?.src, state.current?.channel, state.current?.thread?.id);
 
 const appCommandIcon = (registeredBy, serverSrc) => {
   if (registeredBy.startsWith("plugin:")) return HiOutlineCommandLine;
@@ -671,7 +678,7 @@ SystemContextMenu.init([
         icon: HiOutlineArrowUturnLeft,
         fn: (el) => {
           const msg = getMessageById(el.dataset.id);
-          setState("replying", {
+          setReply(replyTargetFor(el), {
             id: el.dataset.id,
             user: msg.user,
             content: msg.content,

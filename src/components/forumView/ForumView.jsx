@@ -10,12 +10,14 @@ import { createForumThreads } from "../../core/useChannelMessages";
 import { VirtualMessageList } from "../../scrolling";
 import { timeAgo } from "../Utility";
 import { state, setState, conn } from "../../App";
+import { replyKey, getReply, setReply } from "../../state.js";
 import { avatarUrl } from "../../core/avatars.js";
 import MessageComposer from "../compose/MessageComposer";
 import "./style.css";
 import { getPaneConn } from "../../layout/paneConn";
 
 export function ForumView(props) {
+  const replyTarget = () => replyKey(props.serverSrc, props.channel, state.current.thread?.id);
   const { threads, loading } = createForumThreads({
     channel: () => props.channel,
     wsEvent: () => props.wsMessages?.(),
@@ -64,16 +66,17 @@ export function ForumView(props) {
         groupId={props.groupId}
         conn={props.conn}
         onSend={(content, attachments) => {
+          const reply = getReply(replyTarget());
           props.conn.send({
             cmd: "message_new",
             channel: props.channel,
             thread_id: state.current.thread.id,
             content,
             attachments,
-            ...(state.replying && { reply_to: state.replying.id }),
+            ...(reply && { reply_to: reply.id }),
           });
 
-          if (state.replying) setState("replying", null);
+          if (reply) setReply(replyTarget(), null);
         }}
       />
     </Show>

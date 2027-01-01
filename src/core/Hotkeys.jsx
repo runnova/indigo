@@ -1,10 +1,12 @@
+import { state, hasReply } from "../state.js";
+
 const handleKeyPress = (e) => {
   const isInputFocused =
     e.target instanceof HTMLInputElement ||
     e.target instanceof HTMLTextAreaElement ||
     e.target.contentEditable === "true";
 
-  if (isInputFocused || state.editing || state.replying) return;
+  if (isInputFocused || state.editing || hasReply()) return;
 
   if (
     e.key.length === 1 &&

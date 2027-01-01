@@ -18,7 +18,13 @@ import {
   setEmojiPicker,
   setPreview,
 } from "../../App";
-import { setChannelDraft, getChannelDraft } from "../../state.js";
+import {
+  setChannelDraft,
+  getChannelDraft,
+  replyKey,
+  getReply,
+  setReply,
+} from "../../state.js";
 import {
   HiOutlineXMark,
   HiOutlinePlus,
@@ -50,6 +56,8 @@ import { createChannelAutocomplete } from "./channelAutocomplete";
 import { createEmojiAutocomplete } from "./emojiAutocomplete.js";
 import { sendMessage, sendSlashCall } from "../../core/useMessageSigning";
 import { slashRequest, clearSlashRequest } from "../../core/slashCommands.js";
+import { getAddon } from "../../core/addons/AddonsSystem.jsx";
+import { runAddonCommand } from "../../core/addons/AddonCommands.js";
 
 import { enqueue, flushQueue } from "../../core/pendingQueue.js";
 
@@ -92,7 +100,9 @@ export default function MessageComposer(props) {
   const conn = () => props.conn ?? tempState?.conn;
   const src = () => conn()?.src ?? state.current.server?.src;
   const target = () => `${src()}|${props.channel}|${props.thread?.id ?? ""}`;
-  // files picked here, not in another pane's composer
+  const replyTarget = () => replyKey(src(), props.channel, props.thread?.id);
+  const replying = () => getReply(replyTarget());
+
   const ownAttachments = () =>
     attachments.filter((attachment) => attachment.target === target());
 
@@ -167,10 +177,51 @@ export default function MessageComposer(props) {
     }),
   );
 
+  const runLocalSlashCommand = async (command, args) => {
+    const addon = getAddon(command.addonId);
+    const me = conn()?.me?.();
+
+    const ctx = {
+      command: command.name,
+      args,
+      src: src(),
+      channel: props.channel,
+      threadId: props.thread?.id ?? null,
+      user: me?.username ?? null,
+      users: conn()?.members?.() ?? [],
+      online: conn()?.membersOnline?.() ?? [],
+      notify: (payload) => tempState?.notify?.(payload),
+      send: (content, options = {}) => {
+        const messages = addon?.api?.messages;
+        if (!messages) throw new Error("the addon is no longer loaded");
+        return messages.sendMessage(content, {
+          channel: props.channel,
+          src: src(),
+          ...(props.thread?.id ? { threadId: props.thread.id } : {}),
+          ...options,
+        });
+      },
+    };
+
+    try {
+      await runAddonCommand(command, args, ctx);
+    } catch (error) {
+      console.error(`[Addon] /${command.name} failed:`, error);
+      tempState?.notify?.({
+        icon: "error",
+        text: `/${command.name}: ${error?.message ?? "command failed"}`,
+      });
+    }
+  };
+
   const handleSlashSend = async () => {
     const result = sendSlash(null, textarea);
     if (result?.command && result?.args) {
-      await sendSlashCall(result.command, result.args, props.channel, src(), props.thread?.id ?? "");
+      if (result.command.addon) {
+        await runLocalSlashCommand(result.command, result.args);
+      } else {
+        await sendSlashCall(result.command, result.args, props.channel, src(), props.thread?.id ?? "");
+      }
     }
     textarea?.focus();
   };
@@ -218,6 +269,8 @@ export default function MessageComposer(props) {
 
     if (!content && files.length === 0) return;
 
+    const reply = replying();
+
     enqueue({
       serverSrc: src(),
       channel: props.channel,
@@ -225,8 +278,11 @@ export default function MessageComposer(props) {
       user: conn()?.me?.()?.username,
       content,
       attachments: files,
+      replyTo: reply?.id ?? null,
     });
     flush();
+
+    if (reply) setReply(replyTarget(), null);
 
     clearAttachments(target());
     textarea.value = "";
@@ -293,7 +349,7 @@ export default function MessageComposer(props) {
 
   createEffect(
     on(
-      () => state.replying?.id,
+      () => replying()?.id,
       (id) => {
         if (!id || !textarea) return;
 
@@ -353,18 +409,25 @@ export default function MessageComposer(props) {
   };
 
   return (
-    <div class="text_box_wrapper y" ref={rootEl} data-server-src={src()}>
+    <div
+      class="text_box_wrapper y"
+      ref={rootEl}
+      data-server-src={src()}
+      data-target={replyTarget()}
+    >
       <Typing channel={props.channel} conn={props.conn}></Typing>
-      <Show when={state.replying}>
-        <div class="reply_bar x">
-          <span>Replying to @{state.replying.user}</span>
-          <button
-            onPointerDown={(e) => e.preventDefault()}
-            onClick={() => setState("replying", null)}
-          >
-            <HiOutlineXMark />
-          </button>
-        </div>
+      <Show when={replying()}>
+        {(reply) => (
+          <div class="reply_bar x">
+            <span>Replying to @{reply().user}</span>
+            <button
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => setReply(replyTarget(), null)}
+            >
+              <HiOutlineXMark />
+            </button>
+          </div>
+        )}
       </Show>
       <Show when={ownAttachments().length > 0}>
         <div className="x attachment_queue">
@@ -768,10 +831,10 @@ export default function MessageComposer(props) {
                 }
               }
 
-              if (state.replying) {
+              if (replying()) {
                 if (e.key === "Escape") {
                   e.preventDefault();
-                  setState("replying", null);
+                  setReply(replyTarget(), null);
                   return;
                 }
               }

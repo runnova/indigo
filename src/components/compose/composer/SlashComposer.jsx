@@ -1,5 +1,6 @@
-import { For, Show, createSignal, createEffect, onMount, on } from "solid-js";
+import { For, Show, createSignal, createEffect, createMemo, onMount, on } from "solid-js";
 import { createStore } from "solid-js/store";
+import { getAddonCommands } from "../../../core/addons/AddonCommands.js";
 import { tempState, state } from "../../../App";
 import { HiOutlineXMark, HiOutlinePaperAirplane } from "solid-icons/hi";
 import {
@@ -9,7 +10,11 @@ import {
 } from "../../../core/slashCommands.js";
 
 export function createSlashCommands(conn) {
-  const [slashCommands, setSlashCommands] = createSignal([]);
+  const [serverCommands, setSlashCommands] = createSignal([]);
+  const slashCommands = createMemo(() => [
+    ...(serverCommands() ?? []),
+    ...getAddonCommands(),
+  ]);
   const [slashState, setSlashState] = createStore({
     active: false,
     command: null,
@@ -166,17 +171,18 @@ export function createSlashCommands(conn) {
 
 export function SlashSuggestions(props) {
   const providers = () => {
-    const seen = new Set();
-    const list = [];
+    const seen = new Map();
 
     for (const c of props.slashCommands()) {
       if (c.registeredBy && !seen.has(c.registeredBy)) {
-        seen.add(c.registeredBy);
-        list.push(c.registeredBy);
+        seen.set(
+          c.registeredBy,
+          c.providerIcon || `https://avatars.rotur.dev/${c.registeredBy}`,
+        );
       }
     }
 
-    return list;
+    return Array.from(seen, ([name, icon]) => ({ name, icon }));
   };
 
   const filteredSuggestions = () => {
@@ -293,18 +299,18 @@ export function SlashSuggestions(props) {
             {(provider) => (
               <button
                 class={`provider_filter_button${
-                  props.providerFilter() === provider ? " active" : ""
+                  props.providerFilter() === provider.name ? " active" : ""
                 }`}
-                title={provider}
+                title={provider.name}
                 onClick={() =>
                   props.setProviderFilter(
-                    props.providerFilter() === provider ? null : provider
+                    props.providerFilter() === provider.name ? null : provider.name
                   )
                 }
               >
                 <img
-                  src={`https://avatars.rotur.dev/${provider}`}
-                  alt={provider}
+                  src={provider.icon}
+                  alt={provider.name}
                   class="provider_filter_avatar"
                 />
               </button>
@@ -352,15 +358,31 @@ export function SlashSuggestions(props) {
 }
 
 export function SlashForm(props) {
+  let formEl;
+
+  createEffect(() => {
+    if (!props.slashState.active || !props.slashState.command) return;
+    if ((props.slashState.command.options ?? []).length > 0) return;
+    requestAnimationFrame(() => formEl?.focus?.());
+  });
+
   return (
     <Show when={props.slashState.active && props.slashState.command}>
       <div
         class="slash-form"
         tabindex="0"
+        ref={formEl}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();
             props.onClose();
+          } else if (
+            e.key === "Enter" &&
+            !e.shiftKey &&
+            e.target === formEl
+          ) {
+            e.preventDefault();
+            props.onSend();
           }
         }}
       >
@@ -375,7 +397,7 @@ export function SlashForm(props) {
 
               <input
                 type="text"
-                placeholder={option.type}
+                placeholder={option.placeholder || option.type}
                 value={props.slashState.values[option.name] || ""}
                 autoFocus
                 onInput={(e) =>

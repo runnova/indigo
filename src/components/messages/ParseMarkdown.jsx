@@ -17,7 +17,12 @@ import "highlight.js/styles/atom-one-dark.css";
 import { state, tempState } from "../../App";
 import { parseMarkdown as tokenizeMarkdown } from "./markdown_tokenizer.js";
 import { switchToChannel, openMessageLink } from "../../state.js";
-import { customEmojiUrl, customStickerUrl } from "../../core/emojiUrls.js";
+import {
+  customEmojiUrl,
+  customStickerUrl,
+  customEmojiName,
+  customStickerName,
+} from "../../core/emojiUrls.js";
 import { openEmojiContextMenu } from "../../core/emojiContextMenu.js";
 import { HiOutlineHashtag } from "solid-icons/hi";
 import { avatarUrl, looksLikeUserId } from "../../core/avatars.js";
@@ -26,6 +31,17 @@ const markdownCache = new Map();
 
 function emojiOwnerLabel(host = "") {
   return host.startsWith("api.rotur") ? "User" : "Server";
+}
+
+// the emoji/sticker's own name when the server's list has it loaded
+function emojiTooltip(host, id) {
+  const title = customEmojiName(host, id) ?? `${emojiOwnerLabel(host)} Emoji`;
+  return `${title}: Emoji from ${host}`;
+}
+
+function stickerTooltip(host, id) {
+  const title = customStickerName(host, id) ?? `${emojiOwnerLabel(host)} Sticker`;
+  return `${title}: Sticker from ${host}`;
 }
 
 function resolveUsername(id) {
@@ -598,7 +614,7 @@ function renderToken(token, depth = 0) {
           class="inline_emoji"
           src={src}
           alt=""
-          data-tooltip={`${emojiOwnerLabel(token.host)} Emoji: Emoji from ${token.host}`}
+          data-tooltip={emojiTooltip(token.host, token.id)}
           data-tooltip-icon={src}
           on:contextmenu={(e) =>
             openEmojiContextMenu(e, {
@@ -663,7 +679,7 @@ function renderToken(token, depth = 0) {
           class="inline_sticker"
           src={src}
           alt=""
-          data-tooltip={`${emojiOwnerLabel(token.host)} Sticker: Sticker from ${token.host}`}
+          data-tooltip={stickerTooltip(token.host, token.id)}
           data-tooltip-icon={src}
         />
       );
@@ -960,7 +976,7 @@ export function parseMarkdown(input) {
               class="inline_emoji big_emoji"
               src={src}
               alt=""
-              data-tooltip={`${emojiOwnerLabel(host)} Emoji: Emoji from ${host}`}
+              data-tooltip={emojiTooltip(host, id)}
               data-tooltip-icon={src}
               on:contextmenu={(e) =>
                 openEmojiContextMenu(e, { custom: true, host, id })

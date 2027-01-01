@@ -1,4 +1,4 @@
-import { tempState, state, setState } from "../App";
+import { tempState, state } from "../App";
 import { executeHook } from "./addons/AddonsSystem.jsx";
 import { getConnectionView } from "./server_connection.jsx";
 import { isEncryptedServer, sealOutgoing, withPlainUploads } from "./e2ee.js";
@@ -272,13 +272,27 @@ async function dispatch(payload, kind, signFn, src = currentSrc()) {
   (viewFor(src) ?? tempState.conn).send(payload);
 }
 
+export function normalizeMessageAlias(alias) {
+  if (!alias || typeof alias !== "object") return null;
+  const name = typeof alias.name === "string" ? alias.name.trim() : "";
+  if (!name) return null;
+
+  const out = { name: name.slice(0, 80) };
+  if (typeof alias.avatar === "string" && alias.avatar.trim()) {
+    out.avatar = alias.avatar.trim().slice(0, 2048);
+  }
+  const color = alias.usercolor ?? alias.color;
+  if (typeof color === "string" && color.trim()) out.usercolor = color.trim();
+  return out;
+}
+
 export async function sendMessage(content, attachments = [], onPayload, options = {}) {
   const channel = options.channel ?? state.current.channel;
-  // null is the channel itself, whichever thread is open
   const threadId = options.threadId === undefined ? state.current.thread?.id : options.threadId;
   const src = options.src ?? currentSrc();
-  // null is no reply, whatever you're replying to
-  const replyTo = options.replyTo === undefined ? state.replying?.id : options.replyTo;
+
+  const replyTo = options.replyTo ?? null;
+  const alias = normalizeMessageAlias(options.alias);
 
   let basePayload = {
     cmd: "message_new",
@@ -287,6 +301,7 @@ export async function sendMessage(content, attachments = [], onPayload, options 
     content,
     attachments,
     ...(replyTo && { reply_to: replyTo }),
+    ...(alias && { alias }),
   };
 
   try {
@@ -308,7 +323,6 @@ export async function sendMessage(content, attachments = [], onPayload, options 
   onPayload?.(outgoing);
 
   await dispatch(outgoing, "message", (t, url) => signMessageNew(outgoing, t, url, src), src);
-  if (options.replyTo === undefined && state.replying) setState("replying", null);
 
   if (rest.length) {
     await sendMessage("", rest, onPayload, { ...options, src, channel, threadId: threadId ?? null, replyTo: null, continued: true });

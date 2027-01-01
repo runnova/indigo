@@ -1,4 +1,5 @@
 function onLoad(addon) {
+  addon.setName("Autoresponder");
   const { saveAddonData, getAddonData } = addon.persistence;
 
   const persistedRules = getAddonData("rules", []);

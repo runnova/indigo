@@ -19,6 +19,25 @@ export const [emojiPicker, setEmojiPicker] = createStore({
   height: null,
 });
 
+export const [replies, setReplies] = createStore({});
+
+export const replyKey = (serverSrc, channel, threadId) =>
+  `${serverSrc}|${channel}|${threadId ?? ""}`;
+
+export const getReply = (key) => (key ? replies[key] ?? null : null);
+
+export const hasReply = () => Object.values(replies).some(Boolean);
+
+export function setReply(key, reply) {
+  if (!key) return;
+  setReplies(
+    key,
+    reply
+      ? { id: reply.id, user: reply.user, content: reply.content }
+      : null,
+  );
+}
+
 export const defaultState = {
   servers: [{ src: "dms.mistium.com", icon: null, name: "dms" }],
   serverGroups: [],
@@ -31,7 +50,6 @@ export const defaultState = {
   serverChannels: {},
   savedEmojis: [],
   recentChannels: [],
-  replying: null,
   editing: null,
   blocked: [],
   profileNotes: {},
@@ -277,7 +295,6 @@ export const [state, setState] = createStore({
   recentChannels: Array.isArray(savedState.recentChannels)
     ? savedState.recentChannels
     : [],
-  replying: null,
   editing: null,
   blocked: [],
   thirdBarContext: "members",

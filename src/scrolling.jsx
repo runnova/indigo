@@ -22,7 +22,7 @@ import { tempState, state, setState, setEmojiPicker, unreads } from "./App.jsx";
 import { verifyMessage } from "./core/useMessageSigning.js";
 import { isEncryptedServer } from "./core/e2ee.js";
 import { isMessagePing } from "./core/messagePings.js";
-import { isDmsServer } from "./state.js";
+import { isDmsServer, replyKey, getReply, setReply } from "./state.js";
 import { avatarUrl } from "./core/avatars.js";
 import { createUnreadTracking } from "./core/UseUnreadTracking.jsx";
 import { fetchCosmeticsForUsers } from "./core/cosmetics.js";
@@ -132,6 +132,8 @@ export function VirtualMessageList(props) {
   // Only messages from an encrypted server are checked for made-up e2ee, sealed and signed fields.
   const encrypted = () => isEncryptedServer(props.serverSrc);
   const isActive = () => (props.active ? props.active() : true);
+  const replyTarget = () => replyKey(props.serverSrc, props.channel, props.threadId);
+  const replying = () => getReply(replyTarget());
 
   const [fetchedReplies, setFetchedReplies] = createSignal(new Map());
   const pendingReplyFetches = new Set();
@@ -420,7 +422,7 @@ export function VirtualMessageList(props) {
       if (
         e.key !== "ArrowUp" ||
         isInputFocused ||
-        state.replying ||
+        replying() ||
         state.editing
       ) {
         return;
@@ -832,13 +834,16 @@ export function VirtualMessageList(props) {
       const m = getLocalMessageById(messageId);
 
       if (m && !m.ephemeral && !m.__fake && !m.deleted) {
-        setState("replying", {
+        setReply(replyTarget(), {
           id: m.id,
           user: m.user,
           content: m.content,
         });
 
-        document.querySelector(".message_input, textarea")?.focus?.();
+        const pane = scrollEl?.closest?.(".ws-content");
+        (pane ?? document)
+          .querySelector(".message_composer_input")
+          ?.focus?.();
       }
     } else if (dx >= SWIPE_SIDEBAR_PX) {
       document.querySelector(".server_bar")?.scrollIntoView({
@@ -1195,7 +1200,7 @@ export function VirtualMessageList(props) {
                               "vml-item": true,
                               "is-grouped": grouped(),
                               "is-reply-target":
-                                state.replying?.id === msg()?.id,
+                                replying()?.id === msg()?.id,
                               "is-edit-target": state.editing?.id === msg()?.id,
                             }}
                             onMouseEnter={(e) => {
@@ -1428,7 +1433,7 @@ export function VirtualMessageList(props) {
               canDelete={hoveredMessage().user === props.conn.me()?.username}
               onReply={() => {
                 scrollToMessage(hoveredMessage().id);
-                setState("replying", {
+                setReply(replyTarget(), {
                   id: hoveredMessage().id,
                   user: hoveredMessage().user,
                   content: hoveredMessage().content,

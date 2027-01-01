@@ -10,5 +10,9 @@
   {
     "name": "autoresponder",
     "desc": "Automatically replies to incoming messages matching a string, with template support."
+  },
+  {
+    "name": "howareyou",
+    "desc": "How ??? are you: local slash commands /gay, /straight, /compatible, /truth and /dare."
   }
 ]
