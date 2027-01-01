@@ -14,5 +14,9 @@
   {
     "name": "howareyou",
     "desc": "How ??? are you: local slash commands /gay, /straight, /compatible, /truth and /dare."
+  },
+  {
+    "name": "sendwithalias",
+    "desc": "Send messages under a custom name and avatar with /sendwithalias."
   }
 ]

@@ -62,6 +62,11 @@ function toMs(timestamp) {
   return n > 1e12 ? n : n * 1000;
 }
 
+const sameAlias = (a, b) =>
+  (a?.name ?? "") === (b?.name ?? "") &&
+  (a?.avatar ?? "") === (b?.avatar ?? "") &&
+  (a?.usercolor ?? "") === (b?.usercolor ?? "");
+
 function startOfDay(ms) {
   const d = new Date(ms);
   d.setHours(0, 0, 0, 0);
@@ -1164,6 +1169,7 @@ export function VirtualMessageList(props) {
                         const prev = prevById().get(message.id);
                         if (!prev) return false;
                         if (prev.user !== message.user) return false;
+                        if (!sameAlias(prev.alias, message.alias)) return false;
                         if (isUnreadDivider()) return false;
                         if (dateLabel()) return false;
                         if (pauseGap()) return false;
@@ -1326,6 +1332,7 @@ export function VirtualMessageList(props) {
                   const prev = i > 0 ? list[i - 1] : all[all.length - 1];
                   if (!prev) return false;
                   if (prev.user !== item.user) return false;
+                  if (!sameAlias(prev.alias, item.alias)) return false;
                   if (dateLabel()) return false;
                   if (pauseGap()) return false;
                   return (

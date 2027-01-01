@@ -72,7 +72,7 @@ function otherName(ctx, exclude) {
 }
 
 function onLoad(addon) {
-  addon.setName("How ??? are you");
+  addon.setName("Fun");
 
   const GAY_TIERS = [
     [0, "too suspiciously straight."],
@@ -168,4 +168,11 @@ function onLoad(addon) {
     description: "Get a dare.",
     run: (args, ctx) => ctx.send(`**Dare:** ${pick(DARES)}`),
   });
+
+  addon.commands.register({
+    name: "explode",
+    description: "go boom",
+    run: (args, ctx) => ctx.send(`https://gifs.originchats.com/api/gif/3YlNDGIrRjRA3SLw7YbG`),
+  });
+
 }

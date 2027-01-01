@@ -1,8 +1,6 @@
 import { createSignal } from "solid-js";
 import { createStore } from "solid-js/store";
 
-// Slash commands each server last told us about, so things outside a
-// composer (the member context menu) can list an app's commands.
 const [commandsByServer, setCommandsByServer] = createStore({});
 
 export function setServerSlashCommands(src, list) {

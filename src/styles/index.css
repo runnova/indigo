@@ -2271,6 +2271,7 @@ img.big_emoji {
     align-items: center;
     flex-wrap: wrap;
     flex: 1;
+    align-self: center;
 
     & > * {
         display: inline-flex;
