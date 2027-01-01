@@ -21,7 +21,6 @@
 }
 
 .code_block_container {
-    background: var(--bg-two);
     border-radius: var(--br-mid);
     overflow: hidden;
     border: 1px solid var(--bg-three);
@@ -35,8 +34,7 @@
     align-items: center;
     padding: 0.3em;
     padding-left: 0.5em;
-    background: var(--bg-three);
-    border-bottom: var(--br-thicc) solid var(--bg-three);
+    background: var(--bg-two);
     gap: 1em;
 }
 
@@ -82,7 +80,6 @@
     overflow-x: auto;
     font-size: 13px;
     line-height: 1.5;
-    background: var(--bg-two);
     min-width: 200px;
 }
 

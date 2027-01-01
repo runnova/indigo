@@ -12,6 +12,8 @@ import "./embeds/ServerInviteEmbed.jsx";
 
 import osl from "../../lib/osl.js";
 hljs.registerLanguage("osl", osl);
+import koast from "highlightjs-koast";
+hljs.registerLanguage("koast", koast);
 
 import "highlight.js/styles/atom-one-dark.css";
 import { state, tempState } from "../../App";
@@ -477,6 +479,8 @@ const languageAliases = {
   wat: "wasm",
   osl: "osl",
   "origin-script-language": "osl",
+  koast: "koast",
+  ks: "koast",
 };
 
 function CodeBlockDisplay(props) {
