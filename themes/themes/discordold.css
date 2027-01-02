@@ -1,0 +1,243 @@
+:root {
+    --bg-one: #36393f;
+    --bg-two: #2f3136;
+    --bg-three: #40444b;
+    --bg-four: #4f545c;
+
+    --diff-one: rgba(255, 255, 255, 0.04);
+    --diff-two: rgba(255, 255, 255, 0.08);
+    --diff-three: rgba(0, 0, 0, 0.22);
+
+    --hl-one: #7289da;
+    --hl-two: #7289da;
+    --hl-three: #5b6eae;
+    --hl-four: #42464d;
+
+    --danger: #f04747;
+    --peace: #43b581;
+
+    --border: 0px 0px 0 1px rgba(0, 0, 0, 0.22);
+
+    --fg-one: #ffffff;
+    --fg-two: #b9bbbe;
+    --fg-dim: #99aab5;
+    --fg-three: #b9bbbe;
+
+    --br-big: 0.5em;
+    --br-mid: 0.35em;
+    --br-tiny: 0.25em;
+    --br-min: 0.15em;
+}
+
+body {
+    background-color: var(--bg-two);
+    font-family: "Whitney", "gg sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #202225;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #18191c;
+}
+
+.resize_handle {
+    background-color: transparent;
+}
+
+.server_bar {
+    background-color: #202225;
+    border-radius: 0;
+    border-right: 1px solid #1b1d20;
+}
+
+.server_bar:not(.expanded) .server_group .server_icon,
+.server_bar .server_single > img,
+.server_bar .server_single > svg {
+    border-radius: 50%;
+}
+
+.server_bar .server_single:hover,
+.server_bar .server_single.server_single--active {
+    background-color: transparent;
+}
+
+.server_bar .server_single:has(.server_bar_button),
+.server_bar .server_single:has(.legit_add_server),
+.server_bar .server_single:has(.dms) {
+    background-color: transparent;
+}
+
+.server_bar .server_single.server_single--expanded:hover,
+.server_bar .server_single.server_single--expanded.server_single--active {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.server_bar .server_single > .unread_badge:not(.unread_badge--ping) {
+    background-color: #ffffff;
+}
+
+.first_bar {
+    background-color: var(--bg-two);
+}
+
+.server_info {
+    border-radius: 0;
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.22);
+}
+
+.channel_list {
+    gap: 2px;
+
+    & > .channel_item,
+    .channel_thread_item {
+        position: relative;
+        margin: 0 0.55em;
+        border-radius: 4px;
+        background-color: transparent;
+        color: #8e9297;
+        opacity: 1;
+        overflow: visible;
+
+        & .channel_icon {
+            color: #72767d;
+        }
+
+        &:hover {
+            background-color: rgba(255, 255, 255, 0.04);
+            color: #dcddde;
+        }
+
+        &.channel_item--active,
+        &.channel_item.active {
+            background-color: #42464d;
+            color: #ffffff;
+            font-weight: 500;
+
+            & .channel_icon {
+                color: #ffffff;
+            }
+        }
+
+        &:has(.channel_badge) {
+            color: var(--fg-one);
+            font-weight: 600;
+
+            &::before {
+                content: "";
+                position: absolute;
+                left: -0.35em;
+                top: 50%;
+                width: 4px;
+                height: 4px;
+                margin-top: -2px;
+                border-radius: 50%;
+                background-color: #ffffff;
+            }
+
+            & .channel_badge.dot {
+                display: none;
+            }
+        }
+    }
+}
+
+.topbar {
+    background-color: var(--bg-one);
+    border-radius: 0;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.2);
+}
+
+.channelbar > svg {
+    color: var(--fg-dim);
+}
+
+.channelbar > span {
+    color: var(--fg-one);
+    font-weight: 600;
+}
+
+.searchbox {
+    background-color: #202225;
+    border-radius: 4px;
+}
+
+.third_bar {
+    background-color: var(--bg-two);
+}
+
+.text_box {
+    background-color: #40444b;
+    border-radius: 7px;
+    box-shadow: none;
+}
+
+.text_box textarea::placeholder {
+    color: #72767d;
+}
+
+.message_single {
+    border-radius: 0;
+}
+
+.message_text {
+    color: #dcddde;
+}
+
+.message_meta .username {
+    font-weight: 500;
+}
+
+.message_single.is-mention {
+    background-color: rgba(114, 137, 218, 0.08);
+    border-radius: 0;
+    box-shadow: 2px 0 0 0 var(--hl-one) inset;
+}
+
+.message_text a {
+    color: #00b0f4;
+}
+
+.mention {
+    background-color: rgba(114, 137, 218, 0.3);
+    border: none;
+    border-radius: 3px;
+    color: #c9cdfb;
+    padding: 0 3px;
+    font-weight: 500;
+}
+
+.mention.is-self {
+    background-color: rgba(114, 137, 218, 0.3);
+    color: #c9cdfb;
+}
+
+kbd,
+.code_block,
+code {
+    background-color: #2f3136;
+}
+
+.members_list .member_item {
+    border-radius: 4px;
+}
+
+.first_bar > .user_display {
+    background-color: #292b2f;
+    border-radius: 0;
+    width: auto;
+    margin: 0;
+    padding: 0.35em 0.5em;
+    border-top: 1px solid #23252a;
+}

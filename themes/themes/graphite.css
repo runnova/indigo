@@ -1,0 +1,45 @@
+:root {
+  --bg-one: #0b0c0e;
+  --bg-two: #0f1114;
+  --bg-three: #0F1115;
+  --bg-four: #1E2E60;
+
+  --hl-one: #429aff;
+  --hl-two: #429aff;
+  --hl-three: #45475A;
+  --hl-four: #244A76;
+
+  --fg-one: rgb(179, 203, 249);
+  --fg-dim: #B2C9F8;
+
+  --br-big: 14px;
+  --br-mid: 10px;
+  --br-tiny: 8px;
+  --br-min: 5px
+}
+
+path {
+    stroke-width: 3px;
+}
+
+.server_bar, .first_bar {
+    background-color: #090a0b;
+}
+
+.first_bar {
+  border-right: 1px solid var(--diff-three);
+}
+
+.topbar {
+  border-bottom: 1px solid var(--diff-three);
+}
+
+.pfpWO>* {
+    border-radius: 50% !important;
+}
+
+.text_box,
+.user_display {
+    outline: 1px solid var(--diff-three);
+    background-color: var(--bg-two);
+}

@@ -1,0 +1,18 @@
+.ws-pane-inner {
+    padding: 0;
+    width: 100%;
+}
+.text_box {
+    border-radius: 0;
+    background-color: transparent;
+    border-top: 1px solid var(--diff-three);
+}
+
+.user_display {
+    border-radius: 0;
+    padding: 0;
+    padding-top: .2em;
+    width: calc(100% - .8em);
+    background-color: transparent;
+    border-top: 1px solid var(--diff-three);
+}

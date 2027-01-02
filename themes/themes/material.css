@@ -1,0 +1,37 @@
+:root {
+  --bg-one: #0c0e13;
+  --bg-two: #191c20;
+  --bg-three: #2C2E32;
+  --bg-four: #3a3a3a;
+
+  --hl-one: #429aff;
+  --hl-two: #A3C7FC;
+  --hl-three: #45475A;
+  --hl-four: #244A76;
+
+  --br-big: 2em;
+  --br-mid: 1em;
+  --br-tiny: .5em;
+  --br-min: 1em
+}
+
+.pfpWO {
+  & .overlay {
+    border-radius: 0;
+  }
+}
+
+.popup_content {
+    padding: .5em;
+}
+
+.settings_item.x {
+    padding: 1em;
+    background-color: var(--bg-two);
+    margin-bottom: .3em;
+    border-radius: var(--br-mid);
+    &:hover {
+        filter: brightness(1.2);
+        box-shadow: none !important;
+    }
+}

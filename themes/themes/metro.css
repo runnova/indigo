@@ -1,0 +1,65 @@
+:root {
+    --bg-one: #000000;
+    --bg-two: #242424;
+    --bg-three: #2d2d30;
+    --bg-four: #333337;
+
+    --diff-one: color-mix(in srgb, white 6%, transparent);
+    --diff-two: color-mix(in srgb, white 12%, transparent);
+    --diff-three: color-mix(in srgb, white 18%, transparent);
+
+    --hl-one: #0078d7;
+    --hl-two: #4cc2ff;
+    --hl-three: #005a9e;
+    --hl-four: #0e639c33;
+
+    --danger: #e81123;
+    --peace: #16c60c;
+
+    --border: 0 0 0 1px rgb(255 255 255 / 12%);
+
+    --fg-one: #ffffff;
+    --fg-two: rgb(255 255 255 / 65%);
+    --fg-dim: rgb(255 255 255 / 82%);
+    --fg-three: #99d6ff;
+
+    --br-big: 0;
+    --br-mid: 0;
+    --br-tiny: 0;
+    --br-min: 0;
+}
+.topbar,
+.server_bar {
+    padding: 0;
+    gap: 0;
+}
+
+.server_bar {
+    height: 100%;
+    width: 100%;
+}
+
+.user_display {
+    margin: 0 !important;
+    width: calc(100% - 0.8em);
+}
+
+.interactive_section {
+    padding-bottom: 0;
+}
+
+.text_box_wrapper {
+    margin: 0;
+}
+
+.channel_item {
+    margin: 0 !important;
+}
+
+.searchbox {
+    margin: 0;
+}
+
+.inpgrp {
+    gap: 0 !important;
+}
