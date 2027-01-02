@@ -67,6 +67,7 @@ import {
   promptRenameGroup,
 } from "./dmActions.js";
 import { openTreeDialog } from "../components/utility/treeDialog/TreeDialog.jsx";
+import { messagePacketDetail } from "./messagePacket.js";
 import { openVoiceChat } from "../components/voiceChannel/voiceChat.js";
 import {
   getServerSlashCommands,
@@ -89,7 +90,6 @@ const composerForTarget = (el) => {
   return document.querySelector(".ws-pane-inner.ws-active .text_box_wrapper");
 };
 
-// the reply bar shows up in the composer of the pane the message was clicked in
 const replyTargetFor = (el) =>
   composerForTarget(el)?.dataset.target ??
   replyKey(state.current?.server?.src, state.current?.channel, state.current?.thread?.id);
@@ -693,9 +693,16 @@ SystemContextMenu.init([
           {
             label: "Packet inspect",
             icon: HiOutlineCommandLine,
-            fn: (el) => {
+            fn: async (el) => {
               const msg = getMessageById(el.dataset.id);
-              openTreeDialog("Message packet", <HiOutlineChatBubbleOvalLeft/>, msg)
+              if (!msg) return;
+              const detail = await messagePacketDetail(
+                msg,
+                state.current.server?.src,
+                state.current.channel,
+                state.current.thread?.id,
+              );
+              openTreeDialog("Message packet", <HiOutlineChatBubbleOvalLeft/>, detail, 2);
             },
           },
           {

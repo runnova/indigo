@@ -250,7 +250,7 @@
     "name": "Carbon Light",
     "author": "darkdot",
     "version": "1.0.0",
-    "description": "Light theme from the IBM Carbon Design System.",
+    "description": "Light theme from the IBM Carbon Design System (Gray 10): layered whites and grays with blue interactive accents.",
     "file": "carbonlight.css",
     "preview": "#f4f4f4",
     "category": "light",

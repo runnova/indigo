@@ -551,7 +551,6 @@ function App() {
   });
 
   createEffect(() => {
-    // swap unreadable text onto the closest theme colour that reads
     setContrastFix(state.settings.autoContrast !== false);
   });
 

@@ -54,7 +54,7 @@ const parseContent = (content) => {
 };
 
 function TreeNode(props) {
-  const [expanded, setExpanded] = createSignal(props.depth < 1);
+  const [expanded, setExpanded] = createSignal(props.depth < (props.initialDepth ?? 1));
 
   const value = () => props.value;
 
@@ -143,6 +143,7 @@ function TreeNode(props) {
                 label={String(key)}
                 value={child}
                 depth={props.depth + 1}
+                initialDepth={props.initialDepth}
               />
             )}
           </For>
@@ -223,6 +224,7 @@ function TreeDialog(props) {
             <TreeNode
               value={parseContent(props.content)}
               depth={0}
+              initialDepth={props.initialDepth}
             />
           </Show>
         </main>
@@ -231,7 +233,7 @@ function TreeDialog(props) {
   );
 }
 
-export function openTreeDialog(header, headerIcon, content) {
+export function openTreeDialog(header, headerIcon, content, initialDepth = 1) {
   if (closeDialog) closeDialog();
 
   const host = document.createElement("div");
@@ -254,6 +256,7 @@ export function openTreeDialog(header, headerIcon, content) {
         header={header}
         headerIcon={headerIcon}
         content={content}
+        initialDepth={initialDepth}
         onClose={close}
       />
     ),

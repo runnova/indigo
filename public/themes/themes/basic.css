@@ -21,7 +21,7 @@
         & .channel_thread_item {
             background-color: var(--bg-one);
             &.channel_item--active {
-                background-color: var(--hl-two);
+                background-color: var(--bg-one);
             }
         }
     }

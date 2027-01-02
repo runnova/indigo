@@ -1,8 +1,3 @@
-// Keeps text readable when a theme (or a customizer tweak, or a mod) leaves it
-// with too little contrast: text that doesn't reach WCAG AA gets swapped to the
-// closest variable the theme already defines that does. No new colours are
-// invented, so it follows the active theme and still respects its palette.
-
 const MIN_RATIO_TEXT = 4.5; // WCAG AA, normal text
 const MIN_RATIO_LARGE = 3; // WCAG AA, large text
 const MIN_RATIO_ICON = 3; // WCAG AA, non-text (icons, currentColor paint)
@@ -10,9 +5,6 @@ const MIN_RATIO_ICON = 3; // WCAG AA, non-text (icons, currentColor paint)
 const LARGE_PX = 24;
 const LARGE_BOLD_PX = 18.66;
 
-// variables text can be swapped to, best group first: the theme's own text
-// colours, then its panel colours (a hardcoded dark panel under a light theme
-// needs light text), then accents as a last resort
 const SWAP_TIERS = [
   ["--fg-one", "--fg-dim", "--fg-two", "--fg-three"],
   ["--bg-one", "--bg-two", "--bg-three", "--bg-four"],
@@ -20,7 +12,7 @@ const SWAP_TIERS = [
   ["--danger", "--peace"],
 ];
 
-const FIX_ATTR = "data-contrast"; // remembers which variable we swapped in
+const FIX_ATTR = "data-contrast";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -54,8 +46,6 @@ let attrObserver = null;
 let scheduled = null;
 let needsRemeasure = false;
 let probeEl = null;
-
-/* ---------------------------------------------------------------- colours */
 
 function clamp01(n) {
   return n < 0 ? 0 : n > 1 ? 1 : n;
@@ -135,8 +125,6 @@ function parseColor(input) {
   return null;
 }
 
-// computed colours can come back as color-mix()/oklch()/...; let canvas
-// resolve anything our own parser doesn't know
 function toRGBA(value) {
   return parseColor(value) ?? parseColor(normalizeWithCanvas(value));
 }
@@ -181,8 +169,6 @@ function sameColor(a, b) {
   return distance(a, b) < 1 && Math.abs((a.a ?? 1) - (b.a ?? 1)) < 0.01;
 }
 
-/* -------------------------------------------------------------- variables */
-
 function probe() {
   if (probeEl && probeEl.isConnected) return probeEl;
 
@@ -224,8 +210,6 @@ function collectCandidates() {
   return tiers;
 }
 
-/* -------------------------------------------------------------- measuring */
-
 function hasOwnText(el) {
   for (let node = el.firstChild; node; node = node.nextSibling) {
     if (node.nodeType === Node.TEXT_NODE && node.nodeValue.trim()) return true;
@@ -242,9 +226,6 @@ function isLargeText(cs) {
   return px >= LARGE_BOLD_PX && weight >= 700;
 }
 
-// what's actually painted behind this element, including translucent
-// backgrounds and opacity, or null when there's an image/gradient we'd be
-// guessing about
 function backgroundFor(el, cache) {
   const layers = [];
   let opacity = 1;
@@ -284,9 +265,6 @@ function backgroundFor(el, cache) {
   return { bg: base, opacity };
 }
 
-// picks which variable to swap in: the closest one that reaches the target,
-// trying the text colours first and only falling back to the rest of the
-// palette when none of those work
 function chooseSwap(tiers, { bg, opacity, shown, ratio, min }) {
   let strongest = null;
   let strongestRatio = ratio;
@@ -299,7 +277,6 @@ function chooseSwap(tiers, { bg, opacity, shown, ratio, min }) {
       const blended = over(candidate.color, bg, candidate.color.a * opacity);
       const candidateRatio = contrast(blended, bg);
 
-      // a colour that's the same, or barely better, isn't worth a swap
       if (candidateRatio <= ratio + 0.05 || distance(blended, shown) < 1) continue;
 
       if (candidateRatio >= min) {
@@ -323,9 +300,6 @@ function chooseSwap(tiers, { bg, opacity, shown, ratio, min }) {
 function check(el, tiers, cache) {
   if (SKIP_TAGS.has(el.tagName)) return;
   if (el.closest(SKIP_SELECTOR)) return;
-  // an icon draws with its own colour too, so check it even though it has no
-  // text (lucide-style icons paint with currentColor); nothing else inside an
-  // <svg> is ours to touch
   const isIcon = el.namespaceURI === SVG_NS && el.localName === "svg";
   if (!isIcon && el.closest("svg")) return;
   if (!isIcon && !hasOwnText(el)) return;
@@ -340,7 +314,6 @@ function check(el, tiers, cache) {
     fg = toRGBA(cs.color);
     if (!fg) return;
 
-    // if the icon hardcodes its own fill/stroke, recolouring it does nothing
     const stroke = toRGBA(cs.stroke);
     const fill = toRGBA(cs.fill);
     const fromColour = [stroke, fill].some((paint) => paint && sameColor(paint, fg));
@@ -363,7 +336,6 @@ function check(el, tiers, cache) {
   const shown = over(fg, bg, fg.a * opacity);
   const ratio = contrast(shown, bg);
 
-  // small margin so rounding doesn't cause needless swaps
   if (ratio + 0.02 >= min) return;
 
   const pick = chooseSwap(tiers, { bg, opacity, shown, ratio, min });
@@ -371,16 +343,11 @@ function check(el, tiers, cache) {
 
   applyFix(el, pick.name);
 
-  // an !important rule can beat the inline style; if it did, don't claim a fix
   const after = toRGBA(getComputedStyle(el).color);
   const afterShown = after ? over(after, bg, after.a * opacity) : null;
   if (!afterShown || distance(afterShown, pick.shown) > 2) undoFix(el);
 }
 
-/* ------------------------------------------------------------------ apply */
-
-// the inline colour the element had before we touched it, so turning the fix
-// off (or re-checking after a theme change) puts it back the way it was
 const previousInline = new WeakMap();
 
 function applyFix(el, name) {
@@ -404,8 +371,6 @@ function undoFix(el) {
   else el.style.removeProperty("color");
 }
 
-/* ------------------------------------------------------------------ scan  */
-
 function clearFixes() {
   for (const el of document.querySelectorAll(`[${FIX_ATTR}]`)) undoFix(el);
 }
@@ -422,8 +387,6 @@ function scan() {
 
   for (let el = walker.nextNode(); el; el = walker.nextNode()) {
     if (el.hasAttribute(FIX_ATTR)) {
-      // still carrying our colour? nothing to do. if the app restyled it in
-      // the meantime, forget the fix and measure it again
       const picked = el.getAttribute(FIX_ATTR);
       if (el.style.getPropertyValue("color").trim() === `var(${picked})`) continue;
 
@@ -442,7 +405,6 @@ function schedule(delay = 120) {
     scheduled = null;
     if (!enabled) return;
 
-    // clear and re-measure in the same task, so nothing flashes in between
     if (needsRemeasure) {
       needsRemeasure = false;
       clearFixes();
@@ -467,8 +429,6 @@ function watchThemeLink(node) {
   node.addEventListener("error", () => refresh());
 }
 
-/* -------------------------------------------------------------- lifecycle */
-
 function start() {
   if (bodyObserver) return;
 
@@ -479,7 +439,6 @@ function start() {
   });
   bodyObserver.observe(document.body, { childList: true, subtree: true });
 
-  // theme links, quick css, and variables set straight on html/body
   headObserver = new MutationObserver((records) => {
     for (const record of records) {
       for (const node of record.addedNodes) watchThemeLink(node);

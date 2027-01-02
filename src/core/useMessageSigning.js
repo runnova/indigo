@@ -424,18 +424,30 @@ export const serverSignsMessages = (serverSrc) => {
   return ["message_signatures_v1", "message_signatures_v2"].some((c) => capabilities.includes(c));
 };
 
+const appOf = (result) => {
+  const identity = result?.identity;
+  if (!identity) return null;
+  return {
+    id: identity.app_id,
+    name: identity.app_name,
+    official: !!identity.official,
+    revocation: result.revocation,
+    algorithm: identity.device_alg ?? "Ed25519+ML-DSA-44",
+  };
+};
+
 async function verifyMessageUncached(message, serverSrc, channelName, threadId) {
-  if (!message?.signature && !message?.certificate) return "unsigned";
+  if (!message?.signature && !message?.certificate) return { status: "unsigned", app: null };
 
   const urls = await signingUrlsFor(serverSrc);
-  if (!urls.length) return "unavailable";
+  if (!urls.length) return { status: "unavailable", app: null };
 
-  let status;
+  let result = { status: "invalid", app: null };
   for (const url of urls) {
-    status = await verifyUnder(url, message, serverSrc, channelName, threadId);
-    if (status !== "invalid") break;
+    result = await verifyUnder(url, message, serverSrc, channelName, threadId);
+    if (result.status !== "invalid") break;
   }
-  return status;
+  return result;
 }
 
 async function verifyUnder(signingUrl, message, serverSrc, channelName, threadId) {
@@ -448,7 +460,7 @@ async function verifyUnder(signingUrl, message, serverSrc, channelName, threadId
       !Number.isFinite(message.signed_at) ||
       Math.abs(received - message.signed_at) > SKEW_LIMIT_S
     ) {
-      return "invalid";
+      return { status: "invalid", app: null };
     }
 
     const result = await signing
@@ -465,12 +477,22 @@ async function verifyUnder(signingUrl, message, serverSrc, channelName, threadId
       )
       .catch(() => undefined);
 
-    if (result === undefined || result?.revocation === "unknown") return "unavailable";
-    return result?.username.toLowerCase() === message.user.toLowerCase() ? "verified" : "invalid";
+    const app = appOf(result);
+    if (result === undefined || result?.revocation === "unknown") {
+      return { status: "unavailable", app };
+    }
+    return {
+      status: result?.username.toLowerCase() === message.user.toLowerCase() ? "verified" : "invalid",
+      app,
+    };
   }
 
-  if (!message.author_id || !message.key_id || message.signed_at === undefined) return "unsigned";
-  if (!message.key_id.startsWith("rotur_sk_") || !signing?.verify) return "invalid";
+  if (!message.author_id || !message.key_id || message.signed_at === undefined) {
+    return { status: "unsigned", app: null };
+  }
+  if (!message.key_id.startsWith("rotur_sk_") || !signing?.verify) {
+    return { status: "invalid", app: null };
+  }
 
   try {
     const valid = await signing.verify(
@@ -490,14 +512,14 @@ async function verifyUnder(signingUrl, message, serverSrc, channelName, threadId
       ],
       { signedAt: received * 1000 },
     );
-    return valid ? "verified" : "invalid";
+    return { status: valid ? "verified" : "invalid", app: null };
   } catch (error) {
     console.error("Failed to verify message:", error);
-    return "unavailable";
+    return { status: "unavailable", app: null };
   }
 }
 
-export function verifyMessage(message, serverSrc, channelName, threadId) {
+function verifyDetail(message, serverSrc, channelName, threadId) {
   const channel = channelName ?? message?.channel ?? "";
   const thread = threadId ?? message?.thread_id ?? "";
   // Everything the answer depends on, so changed content never gets an earlier copy's answer.
@@ -523,10 +545,21 @@ export function verifyMessage(message, serverSrc, channelName, threadId) {
   if (cached) return cached;
 
   const promise = verifyMessageUncached(message, serverSrc, channelName, threadId).then((result) => {
-    if (result === "unavailable") verifyCache.delete(key);
+    if (result.status === "unavailable") verifyCache.delete(key);
     return result;
   });
 
   verifyCache.set(key, promise);
   return promise;
 }
+
+export function verifyMessage(message, serverSrc, channelName, threadId) {
+  return verifyDetail(message, serverSrc, channelName, threadId).then((result) => result.status);
+}
+
+export function inspectMessageSignature(message, serverSrc, channelName, threadId) {
+  return verifyDetail(message, serverSrc, channelName, threadId);
+}
+
+export const signingServerUrl = (src) =>
+  signingUrlFor(src) ?? (src ? `https://${src}` : "");
