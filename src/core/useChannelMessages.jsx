@@ -6,7 +6,7 @@ import { notifyForMessage } from "./osNotifications.js";
 import { isDmsServer } from "../state.js";
 import { verifyMessage, signingUrlsFor, serverSignsMessages } from "./useMessageSigning.js";
 import { executeHook } from "./addons/AddonsSystem.jsx";
-import { isEncryptedServer, isSealedMessage, openIncoming } from "./e2ee.js";
+import { isEncryptedServer, isSealedMessage, openIncoming, dmUnlockedAt } from "./e2ee.js";
 import {
   applyReactionToMessage,
   isReactionEvent,
@@ -906,6 +906,46 @@ export function createChannelMessages({
     const servers = urls.length ? urls : [src];
     return openIncoming(message, { ...where, servers, replyTo: message.reply_to?.id }, signed);
   }
+
+  // Messages shown locked open themselves once DMs are unlocked from the top bar alert.
+  const reopened = new Set();
+  async function reopenLocked(message, src, where) {
+    const source = message.e2ee?.source ?? {};
+    const opened = await openOne({
+      ...message,
+      content: message.sealed,
+      attachments: source.attachments ?? [],
+      embeds: source.embeds ?? [],
+    }).catch((error) => {
+      console.error(error);
+      return null;
+    });
+    const isHere = () =>
+      serverSrc() === src &&
+      channel() === where.channel &&
+      (threadId?.() || undefined) === where.thread;
+    const isSame = (m) => m.id === message.id && m.sealed === message.sealed && !!m.e2ee?.locked;
+    if (!opened || !isHere() || !messages().some(isSame)) return;
+    const { content, attachments, sealed, signed, e2ee } = opened;
+    setMessages((prev) =>
+      prev.map((m) => (isSame(m) ? { ...m, content, attachments, sealed, signed, e2ee } : m)),
+    );
+    setLastUpdate({ type: "update", id: message.id });
+  }
+
+  createEffect(() => {
+    const at = dmUnlockedAt();
+    if (!at) return;
+    const src = serverSrc();
+    const where = { channel: channel(), thread: threadId?.() || undefined };
+    for (const message of messages()) {
+      if (!message.e2ee?.locked || !message.sealed) continue;
+      const key = `${at}:${message.id}:${message.sealed}`;
+      if (reopened.has(key)) continue;
+      reopened.add(key);
+      reopenLocked(message, src, where);
+    }
+  });
 
   const messageKey = (event) => (event.message ? "message" : event.val ? "val" : "data");
 

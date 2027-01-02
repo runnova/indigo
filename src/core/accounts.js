@@ -136,34 +136,60 @@ export function saveAccount({ username, pfp, data }) {
 }
 
 export function removeAccount(token) {
-  const accounts = getAccounts().filter(
-    (a) => a.data?.access_token !== token,
-  );
+  const accounts = getAccounts();
+  const removed = accounts.find((a) => a.data?.access_token === token);
 
-  setAccounts(accounts);
+  setAccounts(accounts.filter((a) => a.data?.access_token !== token));
+
   removeItem(`indigo_user_state:${token}`);
+  for (const id of [removed?.userId, removed?.data?.user?.id]) {
+    if (id != null) removeItem(`indigo_user_state:${id}`);
+  }
 
   if (getActiveAccountToken() === token) {
     setActiveAccountData(null);
   }
 
-  return accounts;
+  return getAccounts();
 }
 
 export async function cleanupOrphanedUserStates() {
-  const validTokens = new Set(
-    getAccounts().map((a) => a.data?.access_token).filter(Boolean),
-  );
-  const activeToken = getActiveAccountToken();
-  if (activeToken) validTokens.add(activeToken);
+  const owners = new Set();
+  const addOwner = (value) => {
+    if (value != null && value !== "") owners.add(String(value));
+  };
+  for (const account of getAccounts()) {
+    addOwner(account?.data?.access_token);
+    addOwner(account?.userId);
+    addOwner(account?.data?.user?.id);
+  }
+  const active = getActiveAccountData();
+  addOwner(active?.access_token);
+  addOwner(active?.user?.id);
 
-  const toRemove = [];
-  for (const key of await storageKeys()) {
+  const existing = await storageKeys();
+  const toRemove = new Set();
+  for (const key of existing) {
     if (key?.startsWith("indigo_user_state:")) {
-      const token = key.slice("indigo_user_state:".length);
-      if (!validTokens.has(token)) {
-        toRemove.push(key);
+      const owner = key.slice("indigo_user_state:".length);
+      if (!owners.has(owner)) {
+        toRemove.add(key);
       }
+    }
+  }
+
+  // Once an account's state is stored under its stable user id, a leftover
+  // state keyed by a now-refreshed token is redundant.
+  for (const data of [
+    ...getAccounts().map((account) => ({
+      token: account?.data?.access_token,
+      id: account?.userId ?? account?.data?.user?.id,
+    })),
+    { token: active?.access_token, id: active?.user?.id },
+  ]) {
+    if (data.id == null || !data.token || String(data.id) === data.token) continue;
+    if (existing.includes(`indigo_user_state:${data.id}`)) {
+      toRemove.add(`indigo_user_state:${data.token}`);
     }
   }
 
@@ -171,7 +197,7 @@ export async function cleanupOrphanedUserStates() {
     removeItem(key);
   }
 
-  return toRemove.length;
+  return toRemove.size;
 }
 
 export function patchAccountProfile({ oldUsername, username, pfp }) {

@@ -1,23 +1,35 @@
 import { Show } from "solid-js";
 import {
   HiOutlineHome,
+  HiOutlineShoppingBag,
   HiOutlineChatBubbleLeftRight,
   HiOutlineUserGroup,
 } from "solid-icons/hi";
 import { setState, state } from "../../App";
+import { isMobile, setMobileView } from "../../state.js";
 import { promptNewDm, promptNewGroup } from "../../core/dmActions.js";
+
+function openDmsPage(page) {
+  setState("current", "channel_type", page);
+  if (isMobile()) setMobileView("chat");
+}
 
 export default function DMsServerBtns() {
   return (
     <Show when={state.settings.dmsServer == state.current?.server?.src}>
       <div
         className="channelList_button"
-        onClick={() => {
-          setState("current", "channel_type", "dms_home");
-        }}
+        onClick={() => openDmsPage("dms_home")}
       >
         <HiOutlineHome />
         Home
+      </div>
+      <div
+        className="channelList_button"
+        onClick={() => openDmsPage("dms_shop")}
+      >
+        <HiOutlineShoppingBag />
+        Shop
       </div>
       <div className="channelList_actions">
         <button

@@ -1,6 +1,6 @@
 import { createSignal, createEffect, createRoot } from "solid-js";
 import { createStore } from "solid-js/store";
-import { getActiveAccountToken, cleanupOrphanedUserStates, patchAccountProfile } from "./core/accounts.js";
+import { getActiveAccountData, cleanupOrphanedUserStates, patchAccountProfile } from "./core/accounts.js";
 import { setItem } from "./core/storage/kv.js";
 import { takeBootItem } from "./core/storage/bootData.js";
 import {
@@ -238,16 +238,24 @@ try {
     savedState = {};
 }
 void cleanupOrphanedUserStates();
-const activeToken = getActiveAccountToken();
-let savedUserState = {};
-try {
-  const rawUserState = activeToken
-    ? takeBootItem(`indigo_user_state:${activeToken}`)
-    : null;
-  savedUserState = JSON.parse(rawUserState || "{}");
-} catch {
-  savedUserState = {};
+const activeAccount = getActiveAccountData();
+const activeToken = activeAccount?.access_token || null;
+export const sidebarOwner = activeAccount?.user?.id ?? null;
+
+function readUserState(key) {
+  if (!key) return null;
+  try {
+    const raw = takeBootItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
 }
+
+const savedUserState =
+  readUserState(sidebarOwner != null ? `indigo_user_state:${sidebarOwner}` : null) ??
+  readUserState(activeToken ? `indigo_user_state:${activeToken}` : null) ??
+  {};
 
 const nowValidators = Date.now();
 const savedValidators = Object.fromEntries(
@@ -273,14 +281,17 @@ if (!settings.animationsDefaultAlways) {
 }
 
 export const [state, setState] = createStore({
-  servers: savedUserState.servers ?? savedState.servers ?? defaultState.servers,
+  servers:
+    savedUserState.servers ??
+    (activeToken ? null : savedState.servers) ??
+    defaultState.servers,
   serverGroups:
     savedUserState.serverGroups ??
-    savedState.serverGroups ??
+    (activeToken ? null : savedState.serverGroups) ??
     defaultState.serverGroups,
   current: {
     ...defaultState.current,
-    ...(savedState.current ?? {}),
+    ...((activeToken ? savedUserState.current : savedState.current) ?? {}),
   },
   serverChannels: {
     ...defaultState.serverChannels,

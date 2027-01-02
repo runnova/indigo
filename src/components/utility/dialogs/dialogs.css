@@ -5,10 +5,10 @@
     background: var(--bg-two);
     color: var(--fg-one);
     outline: 0;
+    border: 1px solid var(--diff-three);
     box-shadow:
-        var(--border),
         0 2em 4em #000a;
-    width: min(26em, calc(100vw - 2em));
+        width: min(800px, calc(100vw - 1em));
     font: inherit;
 }
 .dlg::backdrop {

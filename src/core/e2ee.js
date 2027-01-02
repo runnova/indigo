@@ -1,5 +1,7 @@
 import { x25519 } from "@noble/curves/ed25519.js";
 import { e2ee as oce5 } from "rotur-sdk";
+import { createSignal } from "solid-js";
+import { createStore } from "solid-js/store";
 import { tempState } from "../App";
 import { argon2id } from "hash-wasm";
 import { getItem, setItem } from "./storage/kv.js";
@@ -272,22 +274,44 @@ async function historyKeys({ userId, signal }) {
 let mePromise = null;
 let session = new AbortController();
 
+// The alert in the top bar: shown once a locked message is found, until it's unlocked or dismissed.
+export const [dmLockNotice, setDmLockNotice] = createStore({
+  visible: false,
+  dismissed: false,
+  busy: false,
+  error: null,
+});
+// When DMs were unlocked, so messages shown locked can open themselves.
+export const [dmUnlockedAt, setDmUnlockedAt] = createSignal(0);
+
+export function dismissDmLock() {
+  setDmLockNotice({ visible: false, dismissed: true });
+}
+
+const lockedError = () =>
+  Object.assign(new Error("Messages locked"), { locked: true, cancelled: true });
+
 export function lockDMs() {
   mePromise = null;
+  setDmUnlockedAt(0);
+  setDmLockNotice({ visible: false, dismissed: false, busy: false, error: null });
   session.abort(Object.assign(new Error("Messages locked"), { cancelled: true }));
   session = new AbortController();
 }
 
-async function loadMe(signal) {
-  const rotur = tempState.rotur;
-  const id = rotur.user?.id;
-  const approved = await window.sure({
-    title: "Unlock encrypted DMs",
-    description: "Allow Indigo to read messages encrypted to your Rotur account, including those from other apps.",
-    confirm: "Unlock with Rotur",
-  });
-  if (!approved || !id || rotur.user?.id !== id)
-    throw Object.assign(new Error("Messages locked"), { cancelled: true });
+function unlockErrorMessage(error) {
+  if (error?.name === "RoturPermissionError")
+    return "Rotur didn't allow Indigo to read your encrypted messages.";
+  if (error?.code === "popup_blocked")
+    return "Your browser blocked Rotur's window: allow pop-ups for Indigo, then try again.";
+  if (error?.code === "closed" || error?.code === "access_denied" || error?.code === "aborted")
+    return "The Rotur window closed before Indigo was allowed in.";
+  if (error?.message === "Sign in from the registered HTTPS app first")
+    return "Rotur only unlocks encrypted DMs on the https site, not on localhost.";
+  return error?.message || "Couldn't unlock your encrypted messages.";
+}
+
+async function keepMe(rotur, signal) {
   const me = await rotur.e2ee.unlock(signal);
   signal.addEventListener("abort", () => {
     me.privateKey.fill(0);
@@ -297,12 +321,44 @@ async function loadMe(signal) {
   return Object.assign(me, { signal });
 }
 
-export function getMe() {
+/**
+ * Asks Rotur for the account key that opens the encrypted DMs. Rotur answers in a window of its
+ * own, so this has to be called from a click: the alert's unlock button.
+ */
+export async function unlockDMs() {
+  const rotur = tempState.rotur;
+  const id = rotur?.user?.id;
+  if (!id || dmLockNotice.busy) return false;
   const { signal } = session;
-  return mePromise ??= loadMe(signal).catch((error) => {
-    if (!signal.aborted) mePromise = null;
-    throw Object.assign(error, { locked: true });
-  });
+  setDmLockNotice({ busy: true, error: null });
+  try {
+    let me;
+    try {
+      me = await keepMe(rotur, signal);
+    } catch (error) {
+      if (error?.name !== "RoturPermissionError") throw error;
+      // Signed in before Indigo asked for the encryption permission: Rotur has to grant that first.
+      await error.request();
+      me = await keepMe(rotur, signal);
+    }
+    if (signal.aborted || rotur.user?.id !== id) throw lockedError();
+    mePromise = Promise.resolve(me);
+    setDmLockNotice({ visible: false, busy: false, error: null });
+    setDmUnlockedAt(Date.now());
+    return true;
+  } catch (error) {
+    setDmLockNotice({
+      busy: false,
+      error: signal.aborted ? null : unlockErrorMessage(error),
+    });
+    return false;
+  }
+}
+
+export function getMe() {
+  if (mePromise) return mePromise;
+  if (!dmLockNotice.visible && !dmLockNotice.dismissed) setDmLockNotice("visible", true);
+  return Promise.reject(lockedError());
 }
 
 const knownIds = async (userId) => (await read(TRUST_KEY, {}))[userId] ?? [];
@@ -483,6 +539,7 @@ export async function openIncoming(message, { servers, ...where }, signed) {
       e2ee: { state: "untrusted", reveal: body.text, warnings: [] },
     };
   } catch (error) {
+    const locked = !!error.locked;
     return {
       ...message,
       sealed,
@@ -490,7 +547,13 @@ export async function openIncoming(message, { servers, ...where }, signed) {
       attachments: [],
       embeds: [],
       content: `🔒 Can't decrypt this message: ${error.message}`,
-      e2ee: { state: "failed", warnings: [] },
+      e2ee: {
+        state: "failed",
+        warnings: [],
+        locked,
+        // What opening it again after unlocking needs, since the message shown here has none of it.
+        ...(locked && { source: { attachments: message.attachments ?? [], embeds: message.embeds ?? [] } }),
+      },
     };
   }
 }

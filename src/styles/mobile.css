@@ -193,6 +193,10 @@
         padding: 0.5em;
     }
 
+    .dm_lock_alert {
+        margin: 0 0.5em 0.5em;
+    }
+
     .channel_data {
         width: 100%;
     }

@@ -9,6 +9,59 @@
     border-bottom: var(--br-thicc) solid var(--diff-three);
 }
 
+.dm_lock_alert {
+    align-items: center;
+    gap: 0.5em;
+    margin-top: 0.5em;
+    padding: 0;
+    padding-left: 1em;
+    border-radius: var(--br-mid);
+    background-color: var(--bg-three);
+    font-size: 0.9em;
+
+    & .dm_lock_alert_icon {
+        flex-shrink: 0;
+        color: var(--fg-dim);
+    }
+
+    & .dm_lock_alert_text {
+        flex: 1;
+        min-width: 0;
+    }
+
+    & .dm_lock_alert_error {
+        color: var(--fg-dim);
+    }
+
+    & .dm_lock_alert_unlock {
+        flex-shrink: 0;
+        padding: 0.3em 0.6em;
+        border-radius: var(--br-tiny);
+        background-color: var(--hl-one);
+        color: var(--fg-one);
+        white-space: nowrap;
+        cursor: pointer;
+
+        &:hover:not(:disabled) {
+            filter: brightness(1.15);
+        }
+
+        &:disabled {
+            opacity: 0.6;
+            cursor: default;
+        }
+    }
+
+    & .dm_lock_alert_close {
+        flex-shrink: 0;
+        color: var(--fg-two);
+
+        &:hover {
+            color: var(--fg-one);
+        }
+    }
+}
+
 .server_bar {
     border-radius: 0.5em 0 0 0.5em;
     padding: 0.5em;
@@ -3031,6 +3084,8 @@ img.big_emoji {
 .channelList_actions {
     display: flex;
     flex-direction: row;
+    border-top: 1px solid var(--diff-three);
+    padding-top: .5em;
     gap: 0.3em;
     margin: 0 0.3em 0.2em;
 }

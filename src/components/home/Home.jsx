@@ -9,6 +9,7 @@ import {
   HiOutlineUserGroup,
 } from "solid-icons/hi";
 import SearchBox from "../utility/SearchBox.jsx";
+import DmLockAlert from "../utility/DmLockAlert.jsx";
 
 import RightSidebar from "../rightSidebar/RightSidebar.jsx";
 import { state, conn, tempState } from "../../state.js";
@@ -142,6 +143,7 @@ export default function Home() {
             </button>
           </div>
         </div>
+        <DmLockAlert />
       </div>
       <div class="x fill server_content_box dmshome">
         <div class="home_friends y fill">

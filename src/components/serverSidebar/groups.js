@@ -25,12 +25,16 @@ export function getColorNames() {
   return Object.keys(GROUP_COLORS);
 }
 
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
 export function getColorValue(name) {
+  if (typeof name === "string" && HEX_COLOR.test(name)) return name;
   return GROUP_COLORS[name] ?? GROUP_COLORS.blurple;
 }
 
 export function colorToHex(colorName) {
-  return GROUP_COLORS[colorName];
+  if (GROUP_COLORS[colorName]) return GROUP_COLORS[colorName];
+  return HEX_COLOR.test(String(colorName ?? "")) ? colorName : undefined;
 }
 
 export function colorNameFromHex(value) {
@@ -39,7 +43,8 @@ export function colorNameFromHex(value) {
   const match = Object.keys(GROUP_COLORS).find(
     (name) => GROUP_COLORS[name].toLowerCase() === hex,
   );
-  return match ?? "blurple";
+  if (match) return match;
+  return HEX_COLOR.test(hex) ? hex : "blurple";
 }
 
 export function setGroupColor(groups, groupId, colorName) {

@@ -47,6 +47,7 @@ export const ROTUR_PERMISSIONS = [
   "blocked:manage",
   "cosmetics:view",
   "cosmetics:equip",
+  "cosmetics:buy",
 ];
 
 const pinned = new Set();

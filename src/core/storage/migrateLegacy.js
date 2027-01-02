@@ -39,18 +39,23 @@ function parseJSON(raw) {
   }
 }
 
-function validTokens(local, accountsRaw) {
-  const tokens = new Set();
+function validOwners(local, accountsRaw) {
+  const owners = new Set();
+  const add = (value) => {
+    if (value != null && value !== "") owners.add(String(value));
+  };
 
   for (const account of parseJSON(accountsRaw) ?? []) {
-    const token = account?.data?.access_token;
-    if (token) tokens.add(token);
+    add(account?.data?.access_token);
+    add(account?.userId);
+    add(account?.data?.user?.id);
   }
 
   const active = parseJSON(local.getItem(SDK_STORAGE_KEY));
-  if (active?.access_token) tokens.add(active.access_token);
+  add(active?.access_token);
+  add(active?.user?.id);
 
-  return tokens;
+  return owners;
 }
 
 async function extractEmojiCache(stateRaw) {
@@ -98,7 +103,7 @@ export async function migrateLegacyStorage({ force = false } = {}) {
   const accountsRaw =
     rows.find((row) => row.id === ACCOUNTS_KEY)?.value ??
     local.getItem(ACCOUNTS_KEY);
-  const tokens = validTokens(local, accountsRaw);
+  const tokens = validOwners(local, accountsRaw);
 
   let migrated = 0;
   let orphans = 0;
@@ -112,8 +117,8 @@ export async function migrateLegacyStorage({ force = false } = {}) {
     }
 
     if (key.startsWith(USER_STATE_PREFIX)) {
-      const token = key.slice(USER_STATE_PREFIX.length);
-      if (!tokens.has(token)) {
+      const owner = key.slice(USER_STATE_PREFIX.length);
+      if (!tokens.has(owner)) {
         local.removeItem(key);
         orphans++;
         continue;

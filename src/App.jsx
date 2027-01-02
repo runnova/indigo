@@ -77,6 +77,7 @@ import { Rotur } from "rotur-sdk";
 import "./styles/fun.css";
 
 import Home from "./components/home/Home.jsx";
+import Shop from "./components/shop/Shop.jsx";
 
 import { VoiceChannelView } from "./components/voiceChannel/VoiceChannelView.jsx";
 import { openVoiceChat } from "./components/voiceChannel/voiceChat.js";
@@ -100,6 +101,7 @@ import Spotlight from "./components/spotlight/Spotlight.jsx";
 import HotkeysDialog from "./components/utility/hotkeysDialog/HotkeysDialog.jsx";
 import { updateClockOffset } from "./core/useMessageSigning.js";
 import { isEncryptedServer } from "./core/e2ee.js";
+import DmLockAlert from "./components/utility/DmLockAlert.jsx";
 import ServerJoinDialog from "./components/dialogs/ServerJoinDialog.jsx";
 import OnboardingDialog from "./components/onboardingDialog/OnboardingDialog.jsx";
 import { onboardingOpen, closeOnboarding, openOnboarding, shouldOnboard } from "./components/onboardingDialog/onboarding.js";
@@ -149,6 +151,7 @@ import {
   setUrlDeepLinkActive,
   pendingServerJoin,
   setPendingServerJoin,
+  sidebarOwner,
   logout,
   emojiPicker,
   setEmojiPicker,
@@ -454,11 +457,21 @@ function App() {
     }
   });
   useAppInitialization(conn, setState, state, Rotur, setLoadingProgress);
+  function userStateKey() {
+    const owner = sidebarOwner ?? tempState.rotur?.user?.id;
+    if (owner != null && owner !== "") return `indigo_user_state:${owner}`;
+    const token = tempState.rotur?.token;
+    return token ? `indigo_user_state:${token}` : null;
+  }
   function getPersistedState() {
     return {
-      servers: state.servers,
-      serverGroups: state.serverGroups,
-      current: state.current,
+      ...(userStateKey()
+        ? {}
+        : {
+            servers: state.servers,
+            serverGroups: state.serverGroups,
+            current: state.current,
+          }),
       serverChannels: state.serverChannels,
       theme: state.theme,
       settings: state.settings,
@@ -471,13 +484,14 @@ function App() {
   }
   createEffect(() => {
     setItem("state", JSON.stringify(getPersistedState()));
-    const token = tempState.rotur?.token;
-    if (token) {
+    const key = userStateKey();
+    if (key) {
       setItem(
-        `indigo_user_state:${token}`,
+        key,
         JSON.stringify({
           servers: state.servers,
           serverGroups: state.serverGroups,
+          current: state.current,
           profileNotes: state.profileNotes,
         }),
       );
@@ -956,6 +970,10 @@ function App() {
                 <Home />
               </Show>
 
+              <Show when={state.current?.channel_type === "dms_shop"}>
+                <Shop />
+              </Show>
+
               <Show when={!state.current?.channel_type?.startsWith("dms_")}>
                 <Show when={showServer()} fallback={
                   <div class="empty_state fill y">
@@ -1169,6 +1187,7 @@ function App() {
                     </Show>
                   </Show>
                 </div>
+                <DmLockAlert />
               </div>
               <div class="x fill server_content_box">
                 <Workspace />
