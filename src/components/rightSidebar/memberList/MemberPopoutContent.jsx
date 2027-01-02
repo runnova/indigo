@@ -24,7 +24,11 @@ import { renderICN } from "./renderICN";
 import { ActivityCard } from "./ActivityCard";
 import SystemContextMenu from "../../Systemcontextmenu";
 import AvatarImage from "../../AvatarImage.jsx";
-import { presenceStore } from "../../../state.js";
+import { presenceStore, state } from "../../../state.js";
+import {
+  fetchUserCosmetics,
+  nameplateFor,
+} from "../../../core/cosmetics.js";
 import {
   avatarUrl,
   homeServerHost,
@@ -223,12 +227,35 @@ export default function MemberProfile(props) {
     });
     return base;
   };
-  const backgroundSrc = () => roturBackgroundUrl(props.username);
+  const backgroundSrc = () =>
+    state.settings.profileBackgrounds === false
+      ? null
+      : roturBackgroundUrl(props.username);
   const bannerSrc = () =>
-    isHomeserver()
-      ? profile()?.banner ?? member()?.banner ?? null
-      : roturBannerUrl(props.username);
+    state.settings.profileBanners === false
+      ? null
+      : isHomeserver()
+        ? profile()?.banner ?? member()?.banner ?? null
+        : roturBannerUrl(props.username);
   const overlaySrc = () => overlayUrl(props.username, member()?.overlay);
+  const nameplate = () =>
+    state.settings.nameplates === false ||
+    state.settings.profileNameplates === false
+      ? null
+      : nameplateFor(member());
+
+  // the popout can be opened before the member list asked for cosmetics
+  createEffect(
+    on(
+      () => props.username,
+      (username) => {
+        if (!username) return;
+        if (state.settings.nameplates === false) return;
+        if (state.settings.profileNameplates === false) return;
+        fetchUserCosmetics(username);
+      },
+    ),
+  );
   const profileLink = () => {
     if (isHomeserver()) return homeProfile();
     return profile()?.username
@@ -374,9 +401,32 @@ export default function MemberProfile(props) {
           </Show>
 
           <div class="popupMemberHeader x">
+            <Show when={nameplate()}>
+              {(plate) => (
+                <AvatarImage
+                  src={plate().src}
+                  still={plate().still}
+                  kind="nameplate"
+                  class={
+                    "popout_nameplate" +
+                    (state.settings.nameplateFade === false ? "" : " faded")
+                  }
+                  row={null}
+                  onError={(event) => {
+                    const img = event.currentTarget;
+                    const fallback = plate().still;
+                    if (fallback && img.getAttribute("src") !== fallback) {
+                      img.src = fallback;
+                    } else {
+                      img.style.display = "none";
+                    }
+                  }}
+                />
+              )}
+            </Show>
             <div class="pfpWO">
               <AvatarImage src={pfpSrc()} class="pfp" row={null} />
-              <Show when={overlaySrc()}>
+              <Show when={state.settings.profileOverlays !== false && overlaySrc()}>
                 <AvatarImage
                   src={overlaySrc()}
                   class="overlay"

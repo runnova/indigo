@@ -1,13 +1,24 @@
 [
   {
-    "id": "official",
-    "name": "Clean Dark",
+    "id": "carbondark",
+    "name": "Carbon Dark",
     "author": "darkdot",
     "version": "1.0.0",
-    "description": "A dark theme inspired by Official Client.",
-    "file": "official.css",
-    "preview": "#bd93f9",
+    "description": "Dark theme from the IBM Carbon Design System (Gray 100): layered grays with blue interactive accents.",
+    "file": "carbondark.css",
+    "preview": "#0f62fe",
     "category": "dark",
+    "type": "theme"
+  },
+  {
+    "id": "carbonlight",
+    "name": "Carbon Light",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "Light theme from the IBM Carbon Design System (Gray 10): layered whites and grays with blue interactive accents.",
+    "file": "carbonlight.css",
+    "preview": "#f4f4f4",
+    "category": "light",
     "type": "theme"
   },
   {
@@ -18,6 +29,17 @@
     "description": "A minimal dark theme inspired by early Official Client.",
     "file": "legacy.css",
     "preview": "#29FF86",
+    "category": "dark",
+    "type": "theme"
+  },
+  {
+    "id": "official",
+    "name": "Clean Dark",
+    "author": "darkdot",
+    "version": "1.0.0",
+    "description": "A dark theme inspired by Official Client.",
+    "file": "official.css",
+    "preview": "#bd93f9",
     "category": "dark",
     "type": "theme"
   },
@@ -235,25 +257,14 @@
     "type": "theme"
   },
   {
-    "id": "carbondark",
-    "name": "Carbon Dark",
+    "id": "discordold",
+    "name": "Old Discord",
     "author": "darkdot",
     "version": "1.0.0",
-    "description": "Dark theme from the IBM Carbon Design System (Gray 100): layered grays with blue interactive accents.",
-    "file": "carbondark.css",
-    "preview": "#0f62fe",
+    "description": "The classic 2016-2018 Discord client: dark gray panels, blurple accents and flat square-ish edges.",
+    "file": "discordold.css",
+    "preview": "#7289da",
     "category": "dark",
-    "type": "theme"
-  },
-  {
-    "id": "carbonlight",
-    "name": "Carbon Light",
-    "author": "darkdot",
-    "version": "1.0.0",
-    "description": "Light theme from the IBM Carbon Design System (Gray 10): layered whites and grays with blue interactive accents.",
-    "file": "carbonlight.css",
-    "preview": "#f4f4f4",
-    "category": "light",
     "type": "theme"
   }
 ]

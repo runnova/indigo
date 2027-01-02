@@ -24,13 +24,15 @@ export default function DMsServerBtns() {
         <HiOutlineHome />
         Home
       </div>
-      <div
-        className="channelList_button"
-        onClick={() => openDmsPage("dms_shop")}
-      >
-        <HiOutlineShoppingBag />
-        Shop
-      </div>
+      <Show when={state.settings.shopEnabled !== false}>
+        <div
+          className="channelList_button"
+          onClick={() => openDmsPage("dms_shop")}
+        >
+          <HiOutlineShoppingBag />
+          Shop
+        </div>
+      </Show>
       <div className="channelList_actions">
         <button
           className="channelList_button"

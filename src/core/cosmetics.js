@@ -36,6 +36,20 @@ export function getUserTypingText(username) {
   return member?.cosmetics?.typing_indicator?.typing_text || null;
 }
 
+// the nameplate cosmetic image for a member, using the still thumb when
+// the nameplate is not animated (or the full image when it is)
+export function nameplateFor(member) {
+  if (!member || member.cracked || !member.cosmetics) return null;
+  const plate = member.cosmetics.nameplate;
+  if (!plate) return null;
+  const isHttps = (value) =>
+    typeof value === "string" && value.startsWith("https://");
+  const still = isHttps(plate.thumb_url) ? plate.thumb_url : undefined;
+  const full = isHttps(plate.image_url) ? plate.image_url : undefined;
+  const src = plate.animated === false ? still || full : full || still;
+  return src ? { src, still } : null;
+}
+
 export function getUserDisplayName(username) {
   if (!username) return null;
   const membersList = tempState?.conn?.members?.() ?? [];

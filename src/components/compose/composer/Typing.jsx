@@ -45,7 +45,11 @@ export default function Typing(props) {
 
       if (event._ts != null && Date.now() - event._ts > duration) return;
 
-      if (user && !hasUserCosmetics(user)) {
+      if (
+        user &&
+        state.settings.typingCosmetics !== false &&
+        !hasUserCosmetics(user)
+      ) {
         fetchUserCosmetics(user);
       }
 
@@ -79,7 +83,10 @@ export default function Typing(props) {
     const getDisplayName = (username) => getUserDisplayName(username);
 
     if (users.length === 1) {
-      const customTypingText = getUserTypingText(users[0]);
+      const customTypingText =
+        state.settings.typingCosmetics === false
+          ? null
+          : getUserTypingText(users[0]);
       const displayName = getDisplayName(users[0]);
       if (customTypingText) {
         return `${displayName} ${customTypingText}`;

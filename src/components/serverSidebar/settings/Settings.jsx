@@ -12,6 +12,7 @@ import {
   HiOutlineArrowPathRoundedSquare,
   HiOutlineCog6Tooth,
   HiOutlineEllipsisVertical,
+  HiOutlineFire,
   HiOutlineMagnifyingGlass,
   HiOutlinePaintBrush,
   HiOutlinePuzzlePiece,
@@ -30,6 +31,7 @@ import VersionUpdate from "./VersionUpdate.jsx";
 import { clearCacheAndReload } from "../../../core/swClient.js";
 import { YouSettings } from "./YouSettings.jsx";
 import { RichPresenceSettings } from "./RichPresenceSettings.jsx";
+import { DripSettings } from "./DripSettings.jsx";
 import SettingsSearchResults from "./SettingsSearchResults.jsx";
 import SearchBox from "../../utility/SearchBox.jsx";
 import { lockDMs } from "../../../core/e2ee.js";
@@ -237,6 +239,12 @@ const tabs = [
     title: "Appearance",
     icon: HiOutlinePaintBrush,
     component: ThemeSettings,
+  },
+  {
+    id: "drip",
+    title: "Drip Settings",
+    icon: HiOutlineFire,
+    component: DripSettings,
   },
   {
     id: "addons",

@@ -15,6 +15,11 @@ import {
   updateAddonProvider,
 } from "./AddonCommands.js";
 import { getConnectionView } from "../server_connection.jsx";
+import {
+  setRoturStatus,
+  ownLiveStatus,
+  PRESENCE_OPTIONS,
+} from "../roturStatus.js";
 import { state, tempState } from "../../App";
 
 export const addons = new Map();
@@ -185,6 +190,25 @@ export async function loadAddon(url) {
             channel,
           });
         },
+        current: () => ({
+          src: addonContextSrc(),
+          channel: state.current?.channel ?? null,
+          threadId: state.current?.thread?.id ?? null,
+        }),
+      },
+      notify: (payload) =>
+        tempState?.notify?.(
+          typeof payload === "string" ? { text: payload } : (payload ?? {}),
+        ),
+      status: {
+        get: () => ownLiveStatus(),
+        presenceOptions: () => PRESENCE_OPTIONS.map((option) => option.id),
+        set: (value, presence) =>
+          setRoturStatus(
+            typeof value === "string"
+              ? { status: value, presence }
+              : { ...(value ?? {}) },
+          ),
       },
       commands: {
         register: (definition) => registerAddonCommand(provider, definition),

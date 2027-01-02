@@ -9,6 +9,7 @@ import { tempState, presenceStore } from "../../../../App";
 import { parseMarkdown } from "../../../messages/ParseMarkdown";
 import openable from "../../../../lib/openable.json";
 import { avatarUrl, overlayUrl } from "../../../../core/avatars.js";
+import { nameplateFor } from "../../../../core/cosmetics.js";
 
 export function createMember(props) {
   const member = () => props.user;
@@ -74,19 +75,7 @@ export function createMember(props) {
   const overlay = () =>
     overlayUrl(member()?.username ?? member()?.name, member()?.overlay);
 
-  const isHttps = (value) =>
-    typeof value === "string" && value.startsWith("https://");
-
-  const nameplate = createMemo(() => {
-    const m = member();
-    if (!m || m.cracked) return null;
-    const plate = m.cosmetics?.nameplate;
-    if (!plate) return null;
-    const still = isHttps(plate.thumb_url) ? plate.thumb_url : undefined;
-    const full = isHttps(plate.image_url) ? plate.image_url : undefined;
-    const src = plate.animated === false ? still || full : full || still;
-    return src ? { src, still } : null;
-  });
+  const nameplate = createMemo(() => nameplateFor(member()));
 
   const clients = () =>
     (props.user.clients ?? []).map((item) => {

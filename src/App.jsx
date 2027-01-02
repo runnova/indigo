@@ -765,6 +765,16 @@ function App() {
     if (openSettings(id)) setActivePage("settings");
   }
 
+  // turning the shop off while it's open sends you back to the DMs home
+  createEffect(() => {
+    if (
+      state.settings.shopEnabled === false &&
+      state.current?.channel_type === "dms_shop"
+    ) {
+      setState("current", "channel_type", "dms_home");
+    }
+  });
+
   function toggleFavoritesSpace() {
     if (state.current.inFavorites) {
       setState("current", "inFavorites", false);
@@ -969,7 +979,12 @@ function App() {
                 <Home />
               </Show>
 
-              <Show when={state.current?.channel_type === "dms_shop"}>
+              <Show
+                when={
+                  state.current?.channel_type === "dms_shop" &&
+                  state.settings.shopEnabled !== false
+                }
+              >
                 <Shop />
               </Show>
 

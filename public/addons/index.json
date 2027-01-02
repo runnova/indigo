@@ -18,5 +18,9 @@
   {
     "name": "sendwithalias",
     "desc": "Send messages under a custom name and avatar with /sendwithalias."
+  },
+  {
+    "name": "utility",
+    "desc": "Send later with /later, AFK auto-replies with /afk and /back, and status changes with /setstatus."
   }
 ]
